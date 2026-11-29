@@ -1,5 +1,5 @@
 {
-  "version": "7.0.33",
+  "version": "7.0.34",
   "date": "2026-11-26",
-  "notes": "Planning refondu : modes Standard et Personnalisé, paramètres sportifs dédiés et accès direct aux séances."
+  "notes": "Les activités réalisées du journal apparaissent dans le planning personnalisé."
 }

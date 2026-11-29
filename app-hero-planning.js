@@ -364,6 +364,26 @@
       ${window.FitnessRpgHeroDashboard?.html(checked.rule) || ""}
       ${window.FitnessRpgWeightDashboard?.heroRewardsHtml(rewardEligibility()) || ""}`;
 
+    const journalByDay = new Map(weekKeys.map((key) => [key, []]));
+    const trainingById = new Map(State.getAllEntries().map(entry => [entry.id, entry]));
+    for (const journalEntry of State.getJournal()) {
+      const training = trainingById.get(journalEntry.sessionId);
+      const entry = training ? { ...journalEntry, ...training, title: journalEntry.title || training.title } : journalEntry;
+      if (Render.getJournalGroup(entry.type) !== "training" && !["challenge", "program-complement"].includes(entry.type)) continue;
+      const key = training ? State.getEntryDateKey(training) : entry.at ? State.dateKeyFromDate(new Date(entry.at)) : State.getEntryDateKey(entry);
+      const rows = journalByDay.get(key);
+      if (rows) rows.push(entry);
+    }
+    const activityHtml = (key) => {
+      const rows = (journalByDay.get(key) || []).filter((entry) => {
+        const completed = completedThisWeek.get(weekKeys.indexOf(key));
+        return !(completed && entry.type === "program" && entry.programId === id
+          && Number(Programs.getProgramEntryPosition(entry).dayNumber) === Number(completed.day)
+          && Programs.getProgramEntryPosition(entry).weekNumber === weekNumber);
+      });
+      return rows.length ? '<section aria-label="Activités réalisées"><h3>Activités réalisées</h3>' +
+        rows.map((entry) => '<p>✓ ' + escape(entry.title || "Entraînement") + '</p>').join("") + '</section>' : "";
+    };
     grid.innerHTML = labels.map((label, index) => {
       const day = plannedDays[slots.essentials.indexOf(index)];
       const complement = optional[slots.extras.indexOf(index)];
@@ -380,7 +400,7 @@
         })}`
         : complement ? `<h2>${escape(complement.exercise.title)}</h2><p>Complément facultatif</p>
           ${complementButton(complement)}` : bossCard || "<h2>Repos</h2>";
-      return `<article class="planning-day-card card${weekKeys[index] === today ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong>${weekKeys[index] === today ? "<span>Aujourd’hui</span>" : ""}</div>${content}</article>`;
+      return `<article class="planning-day-card card${weekKeys[index] === today ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong>${weekKeys[index] === today ? "<span>Aujourd’hui</span>" : ""}</div>${content}${activityHtml(weekKeys[index])}</article>`;
     }).join("");
     return true;
   }
