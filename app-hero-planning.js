@@ -202,7 +202,13 @@
         item.unit === "min" ? Math.round(item.amount * factor * 2) / 2 : Math.round(item.amount * factor)) };
     });
     const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate" };
-    const results = moves.map((item) => Catalogue.resolveMovement(item, sport, options));
+    // Preserve campaign structure and boss rules; prioritize compatible movements
+    // when the available time requires a shorter session.
+    const preferred = item => rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family);
+    const ordered = !boss && moves.length > 1
+      ? [...moves.filter(preferred), ...moves.filter(item => !preferred(item))]
+      : moves;
+    const results = ordered.map((item) => Catalogue.resolveMovement(item, sport, options));
     const sets = new Map();
     const pieces = results.flatMap((result) => {
       const item = result.item;
