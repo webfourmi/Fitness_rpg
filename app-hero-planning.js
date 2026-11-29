@@ -364,6 +364,17 @@
       ${window.FitnessRpgHeroDashboard?.html(checked.rule) || ""}
       ${window.FitnessRpgWeightDashboard?.heroRewardsHtml(rewardEligibility()) || ""}`;
 
+    const journalByDay = new Map(weekKeys.map((key) => [key, []]));
+    for (const entry of State.getJournal()) {
+      if (Render.getJournalGroup(entry.type) !== "training" && !["challenge", "program-complement"].includes(entry.type)) continue;
+      const rows = journalByDay.get(State.getEntryDateKey(entry));
+      if (rows) rows.push(entry);
+    }
+    const activityHtml = (key) => {
+      const rows = journalByDay.get(key) || [];
+      return rows.length ? '<section aria-label="Activités réalisées"><h3>Activités réalisées</h3>' +
+        rows.map((entry) => '<p>✓ ' + escape(entry.title || "Entraînement") + '</p>').join("") + '</section>' : "";
+    };
     grid.innerHTML = labels.map((label, index) => {
       const day = plannedDays[slots.essentials.indexOf(index)];
       const complement = optional[slots.extras.indexOf(index)];
@@ -380,7 +391,7 @@
         })}`
         : complement ? `<h2>${escape(complement.exercise.title)}</h2><p>Complément facultatif</p>
           ${complementButton(complement)}` : bossCard || "<h2>Repos</h2>";
-      return `<article class="planning-day-card card${weekKeys[index] === today ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong>${weekKeys[index] === today ? "<span>Aujourd’hui</span>" : ""}</div>${content}</article>`;
+      return `<article class="planning-day-card card${weekKeys[index] === today ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong>${weekKeys[index] === today ? "<span>Aujourd’hui</span>" : ""}</div>${content}${activityHtml(weekKeys[index])}</article>`;
     }).join("");
     return true;
   }
