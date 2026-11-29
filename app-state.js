@@ -388,7 +388,14 @@ window.FitnessRpgState.setGoal = function setGoal(goalId) {
   window.FitnessRpgState.selectedGoalId = goalId || "reprise-douce";
 
   if (window.FitnessRpgState.profile) {
-    window.FitnessRpgState.profile.goalId = window.FitnessRpgState.selectedGoalId;
+    const profile = window.FitnessRpgState.profile;
+    const changed = profile.goalId !== window.FitnessRpgState.selectedGoalId;
+    profile.goalId = window.FitnessRpgState.selectedGoalId;
+    if (changed && profile.planningMode === "personalized" && profile.heroPlanning) {
+      const options = window.FitnessRpgGoalRules?.goalOptions(profile.goalId) || [];
+      const focus = options.includes(profile.heroPlanning.focus) ? profile.heroPlanning.focus : options[0];
+      if (focus && window.FitnessRpgHeroPlanning?.saveSettings(focus, window.FitnessRpgState.getSportProfile())) return;
+    }
     window.FitnessRpgState.saveProfile();
   }
 };
