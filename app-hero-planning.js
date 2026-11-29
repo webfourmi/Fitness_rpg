@@ -202,7 +202,7 @@
     const profileCap = window.FitnessRpgSport.getTrainingRecommendation(sport)?.initialMinutes ?? sport.preferredDuration;
     const minutes = Math.min(profileCap, rule.volume.kind.endsWith("Minutes") ? rule.volume.range[1] : profileCap)
       * Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
-    const levelFactor = { beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1;
+    const levelFactor = selection().programId ? ({ beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1) : 1;
     const moves = (workout.exercises || []).map(item => {
       if (boss || !rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)) return item;
       if (!["répétitions", "min", "sec"].includes(item.unit)) return item;
