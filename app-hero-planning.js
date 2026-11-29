@@ -193,7 +193,14 @@
     const profileCap = window.FitnessRpgSport.getTrainingRecommendation(sport)?.initialMinutes ?? sport.preferredDuration;
     const minutes = Math.min(profileCap, rule.volume.kind.endsWith("Minutes") ? rule.volume.range[1] : profileCap)
       * Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
-    const moves = workout.exercises || [];
+    const levelFactor = { beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1;
+    const moves = (workout.exercises || []).map(item => {
+      if (boss || !rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)) return item;
+      if (!["répétitions", "min", "sec"].includes(item.unit)) return item;
+      const factor = Math.min(levelFactor, readiness === "ready" ? 1.15 : 1, coach?.factor ?? 1);
+      return { ...item, amount: Math.max(item.unit === "min" ? 0.5 : 1,
+        item.unit === "min" ? Math.round(item.amount * factor * 2) / 2 : Math.round(item.amount * factor)) };
+    });
     const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate" };
     const results = moves.map((item) => Catalogue.resolveMovement(item, sport, options));
     const sets = new Map();
