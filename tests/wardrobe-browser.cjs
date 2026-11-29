@@ -299,7 +299,7 @@ async function exerciseWardrobe() {
 
 async function main() {
   const index = fs.readFileSync(path.join(root, "index.html"), "utf8").replace("</body>",
-    `<script>window.addEventListener("load", ${exerciseWardrobe.toString()});</script></body>`);
+    `<script>window.addEventListener("DOMContentLoaded", ${exerciseWardrobe.toString()});</script></body>`);
   const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json",
     ".webmanifest": "application/manifest+json", ".png": "image/png" };
   const server = http.createServer((req, res) => {
