@@ -256,6 +256,7 @@ async function exerciseWardrobe() {
     state.addTrainingEntry({ id: "endurance-browser", type: "exercise", title: "Marche", exerciseId: "walk",
       date: state.todayKey(), amount: 8, unit: "min" });
     render.renderPlanningPage();
+    check([...document.querySelectorAll('#planningWeekGrid [aria-label="Activités réalisées"]')].some(node => node.textContent.includes("Marche")), "La marche du journal apparaît dans le planning");
     const totals = document.querySelector("#planningEnduranceTotals");
     check(totals.textContent.includes("Endurance aujourd’hui · 8 min") &&
       totals.textContent.includes("Endurance cette semaine · 8 min"), "Le planning reprend automatiquement les minutes du journal");
@@ -308,7 +309,7 @@ async function main() {
         const { stdout } = await exec(process.env.CHROME_BIN || "google-chrome", [
           "--headless", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage",
           "--hide-scrollbars", `--user-data-dir=${profile}`, `--window-size=${width},850`,
-          "--virtual-time-budget=2500", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
+          "--virtual-time-budget=10000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
         ], { timeout: 35000, maxBuffer: 8 * 1024 * 1024 });
         assert.equal(stdout.match(/<body\b[^>]*data-wardrobe-test="([^"]+)"/)?.[1], "passed");
         console.log(`Vestiaire, trophées, profil sportif et variante du grimoire validés dans Chrome (fenêtre ${width} px).`);
