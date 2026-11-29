@@ -371,7 +371,12 @@
       if (rows) rows.push(entry);
     }
     const activityHtml = (key) => {
-      const rows = journalByDay.get(key) || [];
+      const rows = (journalByDay.get(key) || []).filter((entry) => {
+        const completed = completedThisWeek.get(weekKeys.indexOf(key));
+        return !(completed && entry.type === "program" && entry.programId === id
+          && Number(Programs.getProgramEntryPosition(entry).dayNumber) === Number(completed.day)
+          && Programs.getProgramEntryPosition(entry).weekNumber === weekNumber);
+      });
       return rows.length ? '<section aria-label="Activités réalisées"><h3>Activités réalisées</h3>' +
         rows.map((entry) => '<p>✓ ' + escape(entry.title || "Entraînement") + '</p>').join("") + '</section>' : "";
     };
