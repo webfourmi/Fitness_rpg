@@ -44,7 +44,16 @@
     const goal = config.getGoalById(groups[focus]);
     const candidates = (goal?.programProgression || [])
       .map((id) => config.getProgramById(id)).filter(Boolean);
-    const available = candidates.filter((program) => config.getProgramTier(program) === sport.level
+    const additional = {
+      "perte-poids": ["champion-arenes"], "remise-en-forme": ["coeur-dragon", "champion-arenes"],
+      force: ["eveil-heros"], "prise-muscle": ["eveil-heros"],
+      entretien: ["coeur-dragon", "champion-arenes"],
+      "posture-stabilite": ["maitre-flux", "archimage-corps"],
+      souplesse: ["grand-maitre-arcanes"], "equilibre-autonomie": ["maitre-flux", "archimage-corps"]
+    };
+    const pool = [...new Map([...candidates, ...(additional[focus] || []).map(id => config.getProgramById(id)).filter(Boolean)]
+      .map(program => [program.id, program])).values()];
+    const available = pool.filter((program) => config.getProgramTier(program) === sport.level
       && (program.id !== "epreuves-forge" || Programs.isForgeAccessible()));
     const previous = profile.heroPlanning;
     const programId = available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
