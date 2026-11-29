@@ -365,9 +365,13 @@
       ${window.FitnessRpgWeightDashboard?.heroRewardsHtml(rewardEligibility()) || ""}`;
 
     const journalByDay = new Map(weekKeys.map((key) => [key, []]));
-    for (const entry of State.getJournal()) {
+    const trainingById = new Map(State.getAllEntries().map(entry => [entry.id, entry]));
+    for (const journalEntry of State.getJournal()) {
+      const training = trainingById.get(journalEntry.sessionId);
+      const entry = training ? { ...journalEntry, ...training, title: journalEntry.title || training.title } : journalEntry;
       if (Render.getJournalGroup(entry.type) !== "training" && !["challenge", "program-complement"].includes(entry.type)) continue;
-      const rows = journalByDay.get(State.getEntryDateKey(entry));
+      const key = training ? State.getEntryDateKey(training) : entry.at ? State.dateKeyFromDate(new Date(entry.at)) : State.getEntryDateKey(entry);
+      const rows = journalByDay.get(key);
       if (rows) rows.push(entry);
     }
     const activityHtml = (key) => {
