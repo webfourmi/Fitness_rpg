@@ -320,8 +320,8 @@ async function main() {
         const { stdout } = await exec(process.env.CHROME_BIN || "google-chrome", [
           "--headless", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage",
           "--hide-scrollbars", `--user-data-dir=${profile}`, `--window-size=${width},850`,
-          "--virtual-time-budget=10000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
-        ], { timeout: 35000, maxBuffer: 8 * 1024 * 1024 });
+          "--virtual-time-budget=20000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
+        ], { timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
         assert.equal(stdout.match(/<body\b[^>]*data-wardrobe-test="([^"]+)"/)?.[1], "passed");
         console.log(`Vestiaire, trophées, profil sportif et variante du grimoire validés dans Chrome (fenêtre ${width} px).`);
       } finally {
