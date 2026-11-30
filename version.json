@@ -1,5 +1,5 @@
 {
-  "version": "7.0.34",
-  "date": "2026-11-26",
-  "notes": "Les activités réalisées du journal apparaissent dans le planning personnalisé."
+  "version": "7.0.35",
+  "date": "2026-11-30",
+  "notes": "Recalcul du planning personnalisé selon objectif, priorité et niveau."
 }

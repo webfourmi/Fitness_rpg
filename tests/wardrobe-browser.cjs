@@ -242,6 +242,17 @@ async function exerciseWardrobe() {
     document.querySelector("#heroPlanningFocus").value = "endurance";
     document.querySelector("#saveSportProfileButton").click();
     check(document.querySelector("#planningFollowup").textContent.includes("Marche de l’aventurier"), "Programme principal préservé");
+    const hero = window.FitnessRpgHeroPlanning;
+    const originalSport = state.getSportProfile();
+    const originalXp = state.getProfile().totalXp;
+    const originalEntries = state.getAllEntries().length;
+    hero.saveSettings("endurance", { ...originalSport, level: "intermediate" });
+    check(state.getProfile().heroPlanning.programId !== "marche-aventurier", "Le niveau change le programme personnalisé");
+    hero.saveSettings("souplesse", { ...originalSport, level: "beginner" });
+    check(state.getProfile().heroPlanning.programId !== "marche-aventurier", "La priorité change le programme personnalisé");
+    hero.saveSettings("endurance", originalSport);
+    render.renderPlanningPage();
+    check(state.getProfile().totalXp === originalXp && state.getAllEntries().length === originalEntries, "Les changements préservent les acquis");
     check(document.querySelectorAll('#planningWeekGrid [data-hero-plan="day"]').length === 3, "Trois séances essentielles du programme actif");
     if (mobile) {
       const rightEdge = document.documentElement.clientWidth;
@@ -288,7 +299,7 @@ async function exerciseWardrobe() {
 
 async function main() {
   const index = fs.readFileSync(path.join(root, "index.html"), "utf8").replace("</body>",
-    `<script>window.addEventListener("load", ${exerciseWardrobe.toString()});</script></body>`);
+    `<script>window.addEventListener("DOMContentLoaded", ${exerciseWardrobe.toString()});</script></body>`);
   const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json",
     ".webmanifest": "application/manifest+json", ".png": "image/png" };
   const server = http.createServer((req, res) => {
@@ -309,8 +320,8 @@ async function main() {
         const { stdout } = await exec(process.env.CHROME_BIN || "google-chrome", [
           "--headless", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage",
           "--hide-scrollbars", `--user-data-dir=${profile}`, `--window-size=${width},850`,
-          "--virtual-time-budget=10000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
-        ], { timeout: 35000, maxBuffer: 8 * 1024 * 1024 });
+          "--virtual-time-budget=20000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
+        ], { timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
         assert.equal(stdout.match(/<body\b[^>]*data-wardrobe-test="([^"]+)"/)?.[1], "passed");
         console.log(`Vestiaire, trophées, profil sportif et variante du grimoire validés dans Chrome (fenêtre ${width} px).`);
       } finally {

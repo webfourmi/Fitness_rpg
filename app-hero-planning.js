@@ -44,7 +44,16 @@
     const goal = config.getGoalById(groups[focus]);
     const candidates = (goal?.programProgression || [])
       .map((id) => config.getProgramById(id)).filter(Boolean);
-    const available = candidates.filter((program) => config.getProgramTier(program) === sport.level
+    const additional = {
+      "perte-poids": ["champion-arenes"], "remise-en-forme": ["coeur-dragon", "champion-arenes"],
+      force: ["eveil-heros"], "prise-muscle": ["eveil-heros"],
+      entretien: ["coeur-dragon", "champion-arenes"],
+      "posture-stabilite": ["maitre-flux", "archimage-corps"],
+      souplesse: ["grand-maitre-arcanes"], "equilibre-autonomie": ["maitre-flux", "archimage-corps"]
+    };
+    const pool = [...new Map([...candidates, ...(additional[focus] || []).map(id => config.getProgramById(id)).filter(Boolean)]
+      .map(program => [program.id, program])).values()];
+    const available = pool.filter((program) => config.getProgramTier(program) === sport.level
       && (program.id !== "epreuves-forge" || Programs.isForgeAccessible()));
     const previous = profile.heroPlanning;
     const programId = available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
@@ -193,9 +202,22 @@
     const profileCap = window.FitnessRpgSport.getTrainingRecommendation(sport)?.initialMinutes ?? sport.preferredDuration;
     const minutes = Math.min(profileCap, rule.volume.kind.endsWith("Minutes") ? rule.volume.range[1] : profileCap)
       * Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
-    const moves = workout.exercises || [];
+    const levelFactor = selection().programId ? ({ beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1) : 1;
+    const moves = (workout.exercises || []).map(item => {
+      if (boss || !rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)) return item;
+      if (!["répétitions", "min", "sec"].includes(item.unit)) return item;
+      const factor = Math.min(levelFactor, readiness === "ready" ? 1.15 : 1, coach?.factor ?? 1);
+      return { ...item, amount: Math.max(item.unit === "min" ? 0.5 : 1,
+        item.unit === "min" ? Math.round(item.amount * factor * 2) / 2 : Math.round(item.amount * factor)) };
+    });
     const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate" };
-    const results = moves.map((item) => Catalogue.resolveMovement(item, sport, options));
+    // Preserve campaign structure and boss rules; prioritize compatible movements
+    // when the available time requires a shorter session.
+    const preferred = item => rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family);
+    const ordered = !boss && moves.length > 1
+      ? [...moves.filter(preferred), ...moves.filter(item => !preferred(item))]
+      : moves;
+    const results = ordered.map((item) => Catalogue.resolveMovement(item, sport, options));
     const sets = new Map();
     const pieces = results.flatMap((result) => {
       const item = result.item;
