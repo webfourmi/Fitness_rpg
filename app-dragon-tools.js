@@ -199,10 +199,17 @@
     const locked = state.getActiveProgramSession()?.programId === id;
     const standing = profile.dragonStanding === true;
     const waist = profile.weightWaist?.[today];
+    const detail = data.getProgramDetail(id);
     return `<div class="dragon-program-tools">
       <button class="secondary-btn" type="button" aria-pressed="${standing}" data-dragon-action="standing"
         data-program-id="${id}" ${locked ? "disabled" : ""}>Variante entièrement debout${standing ? " · Activée" : ""}</button>
       ${locked ? "<small>Le choix est disponible entre les séances.</small>" : ""}
+      <details class="card dragon-tracker">
+        <summary>Repères et matériel</summary>
+        <p>${escape(detail.subtitle)}</p>
+        <p>${escape(detail.material)}</p>
+        <ul>${detail.notes.map((note) => `<li>${escape(note)}</li>`).join("")}</ul>
+      </details>
       <details class="card dragon-tracker">
         <summary>Carnet de métamorphose</summary>
         <p>Relève les mesures dans les mêmes conditions. Elles sont facultatives et servent uniquement à ton suivi.</p>
