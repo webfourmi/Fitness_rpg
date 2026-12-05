@@ -15,7 +15,7 @@
     })[item]).join(", ") : "Aucun";
     exercises.push({
       id: `dragon_${id}`, title, categoryId, unit, defaultValue: unit === "sec" ? 20 : 8,
-      min: 1, step: 1, xpPerUnit: 1, stat: muscles.join(" / "), pose: "default", hasTimer: unit === "sec",
+      min: 1, step: 1, xpPerUnit: unit === "sec" ? 0.3 : 1, stat: muscles.join(" / "), pose: "default", hasTimer: unit === "sec",
       images: { homme, femme, male: homme, female: femme },
       shortDescription: move,
       description: `${move} Respiration : ${breath} Muscles : ${muscles.join(", ")}. À éviter : ${avoid} Matériel : ${material}.`,

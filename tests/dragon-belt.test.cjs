@@ -38,6 +38,7 @@ test("les nouvelles fiches Dragon sont distinctes et réutilisent des adaptation
     assert.notEqual(metadata.fallback, exercise.id);
     assert.match(exercise.description, /Respiration.*Muscles.*À éviter.*Matériel/);
     assert.ok(exercise.coachTip && exercise.difficultyVariants.length === 2);
+    if (exercise.unit === "sec") assert.equal(exercise.xpPerUnit, 0.3);
     assert.ok(data.exerciseCategories.some((category) => category.id === exercise.categoryId));
   }
   assert.equal(data.getExerciseById("dragon_band_chop").dragonMovement.fallback, "dragon_diagonal_chop");
@@ -227,6 +228,11 @@ test("l’affinement suit les trois niveaux, respecte temps, repos et restrictio
   assert.equal(hero.saveSettings("affinement-silhouette", sport), true);
   assert.equal(state.profile.heroPlanning.programId, "dragon-apprenti");
   assert.equal(state.getRecommendedProgram().id, "dragon-apprenti");
+  hero.saveSettings("perte-poids", sport);
+  assert.ok(!app.FitnessRpgDragon.levels.includes(state.profile.heroPlanning.programId));
+  state.setActiveProgramId("dragon-apprenti");
+  hero.saveSettings("perte-poids", sport);
+  assert.equal(state.profile.heroPlanning.programId, "dragon-apprenti");
   const isDragonPath = (goal) => state.getGoalPaths(goal).some((entry) => entry.name === "La Ceinture du Dragon");
   for (const goal of ["affinement-silhouette", "perte-poids", "gainage"]) assert.ok(isDragonPath(goal));
   app.FitnessRpgCamp.migrate(state.profile).claims[JSON.stringify(["campaign", "dragon-apprenti"])] = true;

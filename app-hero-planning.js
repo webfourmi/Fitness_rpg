@@ -54,10 +54,11 @@
     };
     const pool = [...new Map([...candidates, ...(additional[focus] || []).map(id => config.getProgramById(id)).filter(Boolean)]
       .map(program => [program.id, program])).values()];
+    const dragonLevels = window.FitnessRpgDragon?.levels || [];
     const available = pool.filter((program) => config.getProgramTier(program) === sport.level
+      && !dragonLevels.includes(program.id)
       && (program.id !== "epreuves-forge" || Programs.isForgeAccessible()));
     const previous = profile.heroPlanning;
-    const dragonLevels = window.FitnessRpgDragon?.levels || [];
     const active = State.getActiveProgramId();
     const dragonSelected = focus === "affinement-silhouette"
       || (["perte-poids", "posture-stabilite"].includes(focus) && dragonLevels.includes(active));

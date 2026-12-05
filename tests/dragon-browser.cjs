@@ -68,7 +68,7 @@ async function connection(url) {
   };
 }
 
-async function verifyInstallation(page, browser, url) {
+async function verifyInstallation(page, url) {
   const manifest = await page.send("Page.getAppManifest");
   const parsed = JSON.parse(manifest.data);
   assert.equal(parsed.display, "standalone");
@@ -76,9 +76,9 @@ async function verifyInstallation(page, browser, url) {
   assert.ok(parsed.icons.some((icon) => icon.sizes === "192x192"));
   assert.ok(parsed.icons.some((icon) => icon.sizes === "512x512"));
   try {
-    await browser.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
+    await page.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
     console.log("Chrome a terminé la commande d’installation.");
-    await browser.send("PWA.getOsAppState", { manifestId: url });
+    await page.send("PWA.getOsAppState", { manifestId: url });
     console.log("Installation réelle de la PWA et état OS vérifiés dans un profil Chrome isolé.");
   } catch (error) {
     if (process.env.DRAGON_REQUIRE_INSTALL === "1") throw error;
@@ -141,6 +141,7 @@ async function main() {
     page = await connection(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
     const info = await (await fetch(debug + "/json/version")).json();
     browser = await connection(info.webSocketDebuggerUrl);
+    console.log(`Recette avec ${info.Browser}.`);
     const run = async (expression) => {
       const result = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
@@ -234,7 +235,7 @@ async function main() {
     })()`), true);
     console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
     await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-    await verifyInstallation(page, browser, url);
+    await verifyInstallation(page, url);
   } catch (error) {
     if (launchError) throw launchError;
     if (chrome.exitCode !== null) throw new Error(chromeStderr || error.message, { cause: error });
