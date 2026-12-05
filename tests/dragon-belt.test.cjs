@@ -88,3 +88,14 @@ test("les huit semaines de l’Apprenti progressent avec 24 séances et 16 compl
     }
   }
 });
+
+test("le Disciple ajoute élastique, équilibre et antirotation, avec remplacement du tapis", () => {
+  const program = verifyLevel("dragon-disciple", "intermediate");
+  const sessions = program.weeks.flatMap((week) => week.days);
+  const items = sessions.flatMap((day) => day.exercises);
+  for (const id of ["dragon_pallof_press", "dragon_band_chop", "dragon_anti_rotation_step", "dragon_single_leg_hinge", "side_plank_knees"]) {
+    assert.ok(items.some((item) => item.exerciseId === id), id);
+  }
+  assert.ok(sessions.some((day) => day.exercises.some((item, index) =>
+    item.exerciseId !== day.standingExercises[index].exerciseId)));
+});

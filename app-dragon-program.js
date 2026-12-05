@@ -37,8 +37,17 @@
     if (exercise.id === "single_leg_balance") {
       return time(id, 2 * hold, "Partage le temps entre les deux jambes, doigts sur un appui stable au besoin.");
     }
-    const timed = exercise.unit === "sec";
-    return move(id, timed ? hold : reps, timed ? "sec" : "répétitions");
+    const timed = ["sec", "s", "secondes", "min"].includes(exercise.unit);
+    const floorCues = {
+      dead_bug_simplified: "Allonge-toi sur le dos et abaisse un talon vers le sol en gardant le bassin stable. Alterne.",
+      side_plank_knees: "Coude sous l’épaule, genoux fléchis. Soulève légèrement les hanches en respirant.",
+      bird_dog: "À quatre pattes, tends un bras et la jambe opposée sans tourner le bassin. Alterne."
+    };
+    const cue = floorCues[id] || exercise.shortDescription || exercise.description;
+    const sided = ["side_plank_knees", "wall_side_plank", "pallof_press", "band_chop", "anti_rotation_step",
+      "suitcase_carry", "standard_bearer", "cross_thigh_press", "diagonal_wall_press", "split_band_row"].includes(id);
+    return move(id, timed ? hold : reps, timed ? "sec" : "répétitions",
+      sided ? `${cue} Répartis ${timed ? "le temps" : "les répétitions"} entre les deux côtés.` : cue);
   }
 
   function block(phase, items) {
@@ -52,7 +61,7 @@
       const exercise = library.get(replacement);
       const amount = exercise.unit === item.unit ? item.amount
         : exercise.unit === "sec" ? item.amount * 3 : Math.max(4, Math.round(item.amount / 3));
-      return { ...item, exerciseId: replacement, amount, unit: exercise.unit, cue: exercise.shortDescription };
+      return { ...item, exerciseId: replacement, amount, unit: exercise.unit, cue: `${exercise.shortDescription} Répartis la dose entre les deux côtés.` };
     });
   }
 
@@ -93,7 +102,8 @@
         ],
         block("Mobilité debout", [
           time("slow_walk", 60), time("dragon_mermaid", mobility, "Moitié du temps de chaque côté, sans forcer l’inclinaison."),
-          time("hip_circles", mobility), time("thoracic_rotation", mobility, "Pieds stables, tourne le haut du buste dans une amplitude confortable."),
+          time(tier !== "beginner" && index % 2 ? "dragon_wall_open_book" : "hip_circles", mobility),
+          time("thoracic_rotation", mobility, "Pieds stables, tourne le haut du buste dans une amplitude confortable."),
           time("slow_breathing", 60, "Debout, relâche les épaules et laisse la respiration redevenir régulière.")
         ])
       ];
@@ -170,5 +180,47 @@
       ["knee_clap", "double_knee", "cross_boxing", "no_jump_jacks"],
       ["single_leg_balance", "standing_abduction", "cross_thigh_press", "split_arm_reach"],
       ["cross_knee_tap", "side_crunch", "diagonal_chop", "thoracic_rotation"]]
+  ]);
+  registerLevel({
+    id: "dragon-disciple", title: "Le Disciple du Dragon", tier: "intermediate",
+    material: "Mur stable et élastique souple sur ancrage fixe. Tapis facultatif.",
+    subtitle: "Enchaîne les pas sans impact et résiste à une tension latérale en gardant le buste stable.",
+    notes: [
+      "Commence avec une tension faible. Prolonge la pause ou termine après un tour si la respiration ou la posture se dégrade.",
+      "Quelques exercices au tapis ont une variante intégralement debout. La semaine 4 consolide les acquis."
+    ]
+  }, [
+    ["Retrouve les appuis de l’Apprenti et découvre la pression légère au mur.", [40, 8, 20, 45, 2, 12, 45],
+      ["step_touch", "cross_boxing", "wall_climber", "knee_pull"],
+      ["wall_plank", "split_arm_reach", "single_leg_balance", "dead_bug_simplified"],
+      ["diagonal_chop", "cross_hinge", "diagonal_wall_press", "side_crunch"]],
+    ["Garde les épaules basses lors du Pallof et sur les mouvements diagonaux.", [45, 10, 22, 42, 2, 13, 50],
+      ["no_jump_jacks", "double_knee", "wall_climber", "cross_boxing"],
+      ["wall_side_plank", "standing_abduction", "single_leg_hinge", "bird_dog"],
+      ["pallof_press", "diagonal_chop", "cross_hinge", "cross_knee_tap"]],
+    ["Enchaîne deux gestes sans hâter le retour de l’élastique.", [50, 10, 24, 40, 2, 14, 55],
+      ["knee_clap", "cross_boxing", "step_touch", "wall_climber"],
+      ["single_leg_hinge", "split_band_row", "cross_thigh_press", "side_plank_knees"],
+      ["pallof_press", "band_chop", "side_crunch", "split_arm_reach"]],
+    ["Séance d’assimilation. Garde des pauses plus longues et une amplitude facile.", [42, 8, 20, 48, 2, 12, 50],
+      ["step_touch", "knee_clap", "cross_boxing", "knee_pull"],
+      ["wall_plank", "standing_abduction", "single_leg_balance", "dead_bug_simplified"],
+      ["diagonal_wall_press", "diagonal_chop", "cross_hinge", "cross_knee_tap"]],
+    ["Ajoute un pas antirotation, puis stabilise-toi avant de repartir.", [50, 10, 24, 38, 2, 15, 55],
+      ["wall_climber", "no_jump_jacks", "double_knee", "cross_boxing"],
+      ["split_band_row", "single_leg_hinge", "wall_side_plank", "bird_dog"],
+      ["anti_rotation_step", "band_chop", "cross_hinge", "cross_knee_tap"]],
+    ["Cherche le même contrôle sur le deuxième tour que sur le premier.", [55, 12, 26, 36, 2, 16, 60],
+      ["knee_pull", "double_knee", "cross_boxing", "wall_climber"],
+      ["wall_plank", "single_leg_hinge", "standing_abduction", "side_plank_knees"],
+      ["pallof_press", "anti_rotation_step", "side_crunch", "band_chop"]],
+    ["Prolonge légèrement les maintiens sans augmenter la tension.", [50, 10, 28, 35, 3, 17, 65],
+      ["cross_boxing", "no_jump_jacks", "wall_climber", "knee_clap"],
+      ["single_leg_balance", "split_band_row", "wall_side_plank", "dead_bug_simplified"],
+      ["cross_hinge", "anti_rotation_step", "band_chop", "diagonal_wall_press"]],
+    ["Alterne diagonales et résistance au mouvement. Garde une technique égale des deux côtés.", [55, 12, 30, 34, 3, 18, 70],
+      ["double_knee", "wall_climber", "cross_boxing", "step_touch"],
+      ["single_leg_hinge", "wall_side_plank", "split_band_row", "bird_dog"],
+      ["pallof_press", "band_chop", "anti_rotation_step", "cross_hinge"]]
   ]);
 })();
