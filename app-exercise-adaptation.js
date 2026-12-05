@@ -149,7 +149,11 @@
   const catalogue = Object.freeze({
     ...existing,
     ...Object.fromEntries(groups.flatMap(([ids, ...metadata]) =>
-      ids.split(" ").map((id) => [id, movement(...metadata)])))
+      ids.split(" ").map((id) => [id, movement(...metadata)]))),
+    ...Object.fromEntries(data.exercises.filter((exercise) => exercise.dragonMovement).map((exercise) => {
+      const item = exercise.dragonMovement;
+      return [exercise.id, movement(item.family, item.level, item.effort, item.joints, item)];
+    }))
   });
 
   const programmeIds = Object.freeze(["eveil-heros", "marche-aventurier", "coeur-dragon"]);

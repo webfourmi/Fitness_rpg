@@ -9,8 +9,8 @@ vm.runInNewContext(readFileSync(join(__dirname, "..", "app-goal-rules.js"), "utf
 const rules = window.FitnessRpgGoalRules;
 const levels = ["beginner", "intermediate", "advanced"];
 
-test("les neuf objectifs ont des règles versionnées aux trois niveaux", () => {
-  assert.equal(rules.goalIds.length, 9);
+test("les dix objectifs ont des règles versionnées aux trois niveaux", () => {
+  assert.equal(rules.goalIds.length, 10);
   for (const id of rules.goalIds) {
     for (const level of levels) {
       const rule = rules.getRule(id, level);

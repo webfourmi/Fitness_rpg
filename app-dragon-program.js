@@ -51,7 +51,8 @@
   }
 
   function block(phase, items) {
-    return items.map((item) => ({ ...item, phase }));
+    const excludeEndurance = ["Échauffement", "Retour au calme", "Mobilité debout"].includes(phase);
+    return items.map((item) => ({ ...item, phase, ...(excludeEndurance && { excludeEndurance }) }));
   }
 
   function standingItems(items) {
@@ -134,6 +135,7 @@
       frequency: "8 semaines · 3 séances essentielles et 2 compléments facultatifs",
       duration: "Durée progressive selon la semaine",
       coachAdvice: "Violette, Elmin ou Xara",
+      xp: config.xpRules.normalSession,
       weeklySlots: [0, 2, 4]
     };
     config.programs.push(program);
@@ -342,5 +344,23 @@
     });
   }
 
-  window.FitnessRpgDragon = { levels, rewards };
+  const silhouette = "affinement-silhouette";
+  config.goals.push({
+    id: silhouette, icon: "🐉", title: "Affinement de la silhouette",
+    rhythm: "Endurance sans impact, équilibre et contrôle abdominal",
+    recommendedProgramId: levels[0], programProgression: [...levels]
+  });
+  config.goalPaths[silhouette] = [["La Ceinture du Dragon", ...levels]];
+  for (const goalId of ["perte-poids", "gainage"]) {
+    const goal = config.getGoalById(goalId);
+    goal.programProgression.push(...levels);
+    config.goalPaths[goalId].push(["La Ceinture du Dragon", ...levels]);
+  }
+  config.getGoalById("gainage").title = "Renforcement abdominal et posture";
+
+  function selectStanding(workout, standing) {
+    return standing && workout.standingExercises ? { ...workout, exercises: workout.standingExercises, standing: true } : workout;
+  }
+
+  window.FitnessRpgDragon = { levels, rewards, selectStanding };
 })();

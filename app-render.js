@@ -1892,7 +1892,8 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
   });
   const repeat = window.FitnessRpgPrograms.getRepeatWeek(programId);
   const isRepeatDay = repeat?.weekNumber === selection.weekNumber && repeat.nextDay === Number(day?.day);
-  const hasSpecificInstructions = programId === "tour-mage" || programId === "coeur-dragon" || programId === "bras-heros";
+  const isDragon = window.FitnessRpgDragon?.levels.includes(programId);
+  const hasSpecificInstructions = isDragon || programId === "tour-mage" || programId === "coeur-dragon" || programId === "bras-heros";
   const isComplement = day?.optional && day.xp === 0;
   const selectedDayButtonLabel = selectedDayProgress?.active
     ? "Reprendre cette séance"
@@ -1967,6 +1968,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
 
     ${getProgramSafetyNoticeHtml(program)}
     ${window.FitnessRpgCamp?.programTrophyHtml?.(programId) || ""}
+    ${window.FitnessRpgDragon?.programHtml?.(programId) || ""}
 
     <div class="program-detail-layout">
       <main class="program-detail-main">
@@ -2028,7 +2030,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
               <span>${isComplement
                 ? (window.FitnessRpgState.canRewardProgramComplement(program.id, selection.weekNumber, day.day) && !isRepeatDay
                     ? `✨ ${window.FitnessRpgConfig.xpRules.optionalProgramComplement} XP et 5 PO` : "Sans récompense supplémentaire")
-                : isRepeatDay || (programId === "coeur-dragon" && selectedDayProgress?.completed)
+                : isRepeatDay || ((isDragon || programId === "coeur-dragon") && selectedDayProgress?.completed)
                   ? "Sans récompense supplémentaire" : `✨ ${programId === "bras-heros" || day.optional ? day.xp : program.xp || 0} XP`}</span>
             </div>
 

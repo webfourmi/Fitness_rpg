@@ -668,7 +668,7 @@ window.FitnessRpgState.canRewardProgramComplement = function canRewardProgramCom
     && !window.FitnessRpgCamp?.hasComplementReward(state.profile?.camp, programId, weekNumber, dayNumber);
 };
 
-window.FitnessRpgState.completeProgramComplement = function completeProgramComplement(programId, weekNumber, dayNumber, title = "Complément facultatif") {
+window.FitnessRpgState.completeProgramComplement = function completeProgramComplement(programId, weekNumber, dayNumber, title = "Complément facultatif", enduranceByActivity = null) {
   const state = window.FitnessRpgState;
   const profile = state.getProfile();
   if (!profile || state.getProgramComplementCompletion(programId, weekNumber, dayNumber)) return;
@@ -680,7 +680,10 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
     ...previous,
     [programId]: {
       ...previous?.[programId],
-      [`${weekNumber}-${dayNumber}`]: { date: state.todayKey(), at: state.nowIso() }
+      [`${weekNumber}-${dayNumber}`]: {
+        date: state.todayKey(), at: state.nowIso(),
+        ...(enduranceByActivity && { enduranceByActivity })
+      }
     }
   };
   try {
@@ -1001,6 +1004,7 @@ window.FitnessRpgState.activeProgramSession = {
   id: window.FitnessRpgState.createId("program-session"),
   programId,
   workoutRevision: window.FitnessRpgPrograms?.getProgramDetail?.(programId)?.workoutRevision,
+  ...(day.standingExercises && { dragonStanding: day.standing === true }),
   dayNumber: Number(dayNumber),
   weekNumber: safeWeekNumber,
   startedAt: window.FitnessRpgState.nowIso(),

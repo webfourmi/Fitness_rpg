@@ -8,13 +8,15 @@ const root = path.join(__dirname, "..");
 
 function boot(extra = [], records = new Map()) {
   const localStorage = {
+    get length() { return records.size; },
+    key: (index) => [...records.keys()][index],
     getItem: (key) => records.get(key) ?? null,
     setItem: (key, value) => records.set(key, String(value)),
     removeItem: (key) => records.delete(key)
   };
   const window = { addEventListener() {}, setTimeout() {}, alert() {} };
-  const document = { addEventListener() {}, querySelector: () => null };
-  const context = vm.createContext({ window, console, document, localStorage, structuredClone, Intl });
+  const document = { readyState: "loading", addEventListener() {}, querySelector: () => null };
+  const context = vm.createContext({ window, console, document, localStorage, structuredClone, Intl, Blob });
   for (const name of ["config", "data", "dragon-exercises", "dragon-program", "program-forge-exercises", "program-forge", "program-champion-arenes", ...extra]) {
     vm.runInContext(readFileSync(path.join(root, `app-${name}.js`), "utf8"), context, { filename: name });
   }
@@ -185,4 +187,114 @@ test("titres, trophées et ceintures se gagnent à la fin de chaque parcours et 
   const profile = reloaded.FitnessRpgState.getProfile();
   assert.ok(reloaded.FitnessRpgCamp.hasValidSave(profile.camp));
   assert.equal(profile.camp.owned.filter((id) => id.startsWith("belt-dragon-")).length, 3);
+});
+
+const integrated = ["rewards", "state", "camp", "progress", "render", "programs", "exercise-adaptation",
+  "goal-rules", "sport", "weight-planning", "hero-planning", "dragon-tools", "backup"];
+
+test("le mode debout garde les exercices sélectionnés jusque dans une séance restaurée", () => {
+  const records = new Map();
+  const app = boot(integrated, records);
+  const state = app.FitnessRpgState;
+  const programs = app.FitnessRpgPrograms;
+  state.setProfile(state.createDefaultProfile({ name: "Draco" }));
+  state.profile.dragonStanding = true;
+  state.saveProfile();
+  const id = "dragon-disciple";
+  const variant = programs.getProgramDay(id, 2, 1);
+  assert.ok(variant.standing);
+  assert.ok(variant.exercises.some(({ exerciseId }) => exerciseId === "dragon_cross_thigh_press"));
+  assert.ok(!variant.exercises.some(({ exerciseId }) => exerciseId === "dead_bug_simplified"));
+  state.startProgramSession(id, 2, 1);
+  const expected = JSON.stringify(programs.getActiveProgramWorkout().exercises);
+  const reopened = boot(integrated, records);
+  reopened.FitnessRpgState.loadProfile();
+  assert.ok(reopened.FitnessRpgState.loadActiveProgramSession().dragonStanding);
+  assert.equal(JSON.stringify(reopened.FitnessRpgPrograms.getActiveProgramWorkout().exercises), expected);
+});
+
+test("l’affinement suit les trois niveaux, respecte temps, repos et restrictions, et conserve les compléments Dragon", () => {
+  const app = boot(integrated);
+  const { FitnessRpgState: state, FitnessRpgHeroPlanning: hero, FitnessRpgPrograms: programs,
+    FitnessRpgWeightPlanning: planning } = app;
+  state.setProfile(state.createDefaultProfile({ name: "Draco", goalId: "affinement-silhouette" }));
+  state.getWeekKeys = () => ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"];
+  state.todayKey = () => "2026-11-30";
+  const sport = state.updateSportProfile({
+    level: "intermediate", sessionsPerWeek: 5, preferredDuration: 10, equipment: [],
+    trainingProfile: { activity: "regular", noImpact: true, availableDays: ["mon", "tue", "wed", "thu", "sat"] }
+  });
+  assert.equal(hero.saveSettings("affinement-silhouette", sport), true);
+  assert.equal(state.profile.heroPlanning.programId, "dragon-apprenti");
+  assert.equal(state.getRecommendedProgram().id, "dragon-apprenti");
+  const isDragonPath = (goal) => state.getGoalPaths(goal).some((entry) => entry.name === "La Ceinture du Dragon");
+  for (const goal of ["affinement-silhouette", "perte-poids", "gainage"]) assert.ok(isDragonPath(goal));
+  app.FitnessRpgCamp.migrate(state.profile).claims[JSON.stringify(["campaign", "dragon-apprenti"])] = true;
+  hero.saveSettings("affinement-silhouette", sport);
+  const id = "dragon-disciple";
+  assert.equal(state.profile.heroPlanning.programId, id);
+  const workout = programs.getProgramDay(id, 3, 3);
+  assert.ok(hero.saveRecovery("ready"));
+  const adapted = hero.adaptWorkout(id, workout);
+  assert.ok(adapted.exercises.length);
+  assert.ok(adapted.exercises[0].phase === "Échauffement");
+  assert.ok(adapted.exercises.reduce((total, item) => total + 5 + item.amount * planning.secondsPerUnit(item.unit), 0) <= 600);
+  assert.ok(adapted.exercises.every(({ exerciseId }) => !["dragon_pallof_press", "dragon_band_chop", "dead_bug_simplified"].includes(exerciseId)));
+  const summary = {}, grid = {}, optional = {};
+  assert.equal(hero.render(summary, grid, optional), true);
+  assert.match(optional.innerHTML, /Souffle du Dragon/);
+  assert.match(optional.innerHTML, /Souplesse du Dragon/);
+  assert.match(grid.innerHTML, /data-day="1"/);
+  assert.ok(hero.saveRecovery("rest"));
+  programs.showMessage = () => {};
+  assert.equal(hero.allowWorkout(id, workout), false);
+  state.updateSportProfile({ trainingProfile: { medicalRestriction: true } });
+  assert.equal(hero.adaptWorkout(id, workout).restricted, true);
+});
+
+test("le complément d’endurance est comptabilisé une fois et les mesures partagent les historiques existants", () => {
+  const records = new Map();
+  const app = boot(integrated, records);
+  const { FitnessRpgState: state, FitnessRpgPrograms: programs, FitnessRpgDragon: dragon,
+    FitnessRpgWeightPlanning: planning, FitnessRpgBackup: backup, FitnessRpgRender: render } = app;
+  const id = "dragon-apprenti";
+  state.setProfile(state.createDefaultProfile({ name: "Draco" }));
+  render.renderAll = () => {};
+  render.renderProgramDetail = () => {};
+  render.showModal = () => {};
+  const finish = (day) => {
+    state.startProgramSession(id, day, 1);
+    programs.getActiveProgramWorkout().exercises.forEach(({ exerciseId }, index) =>
+      state.completeProgramSessionExercise(`${index}-${exerciseId}`));
+    programs.finishProgramSession();
+  };
+  finish(4);
+  const today = state.todayKey();
+  assert.equal(planning.recordedDays().get(today), 7);
+  const { journal, totalXp, camp } = state.getProfile();
+  const gold = camp.gold;
+  finish(4);
+  finish(5);
+  assert.equal(planning.recordedDays().get(today), 7);
+  assert.equal(state.getProfile().totalXp, totalXp + 10);
+  assert.equal(state.getProfile().camp.gold, gold + 5);
+  assert.equal(state.getProfile().journal.length, journal.length + 1);
+  assert.equal(programs.isProgramBossUnlocked(id, 1), false);
+  state.addWeight(72.5, today);
+  state.profile.weightWaist = { "2026-05-01": 86 };
+  assert.ok(dragon.saveMeasures({ waist: 84.4, navel: 90, hips: 96, plank: 30, position: "wall" }));
+  assert.ok(!dragon.saveMeasures({ waist: -4, hips: 100 }));
+  assert.deepEqual(JSON.parse(JSON.stringify(state.profile.weightWaist)), { "2026-05-01": 86, [today]: 84.4 });
+  assert.equal(dragon.series().weight.at(-1).value, 72.5);
+  assert.equal(dragon.series().plank.at(-1).value, 30);
+  assert.equal(dragon.series().navel.at(-1).value, 90);
+  assert.match(dragon.programHtml(id), /Endurance par semaine/);
+  finish(1);
+  assert.equal(dragon.reviews(id, dragon.series())[0].count, 1);
+  const saved = backup.buildBackup();
+  assert.equal(backup.validateBackupObject(saved).errors.length, 0);
+  const loaded = boot(integrated, records);
+  loaded.FitnessRpgState.loadProfile();
+  assert.equal(loaded.FitnessRpgDragon.series().hips.at(-1).value, 96);
+  assert.equal(loaded.FitnessRpgDragon.series().weight.at(-1).value, 72.5);
 });

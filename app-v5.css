@@ -3822,6 +3822,54 @@ small {
   min-width: 0;
 }
 
+.dragon-program-tools {
+  display: grid;
+  gap: .75rem;
+  justify-items: start;
+  margin-block: 1rem;
+}
+.dragon-tracker { width: 100%; padding: 1rem; }
+.dragon-tracker summary { cursor: pointer; font-weight: 700; }
+.dragon-measure-fields,
+.dragon-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .8rem;
+  margin-block: 1rem;
+}
+.dragon-measure-fields input,
+.dragon-measure-fields select { width: 100%; }
+.dragon-chart {
+  min-width: 0;
+  padding: .6rem;
+  border: 1px solid #d5ab6959;
+  border-radius: .6rem;
+}
+.dragon-chart h4 { margin: 0; }
+.dragon-chart .dragon-chart-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--dragon-columns), minmax(2.4rem, 1fr));
+  gap: .25rem;
+  padding: 0;
+  margin: .55rem 0 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.dragon-chart-bars li {
+  display: grid;
+  grid-template-rows: auto 3.4rem auto;
+  justify-items: center;
+  font-size: .75rem;
+}
+.dragon-chart-bars i {
+  align-self: end;
+  width: 60%;
+  height: var(--dragon-height);
+  min-height: 1px;
+  background: #d3a660;
+  border-radius: .2rem .2rem 0 0;
+}
+
 .program-browser-panel {
   display: grid;
   gap: 13px;

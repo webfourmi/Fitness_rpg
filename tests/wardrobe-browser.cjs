@@ -66,7 +66,7 @@ async function exerciseWardrobe() {
     check(state.getRecommendedProgram().id === "maitre-flux", "Recommandation après Tour du Mage");
     const catalog = goalList.querySelector("details");
     catalog.querySelector("summary").click();
-    check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === 15, "Catalogue des quinze programmes");
+    check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === 18, "Catalogue des dix-huit programmes");
     catalog.querySelector('[data-program-id="cavalier-route"]').click();
     check(document.querySelector("#programDetail").dataset.programId === "cavalier-route", "Ouvrir un programme depuis le catalogue");
     window.FitnessRpgNavigation.openMobileDestination("programs");

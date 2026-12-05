@@ -988,6 +988,8 @@
       return session;
     }
 
+    if (window.FitnessRpgDragon?.levels.includes(session.programId)) return session;
+
     const context = Sport.getHeroTrainingContext(session, sourceWorkout);
     const adapted = Sport.adaptWorkoutForHero(sourceWorkout, context);
     const summary = Sport.getAdaptationSummary(context, adapted);

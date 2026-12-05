@@ -50,6 +50,7 @@ const CORE_ASSETS = [
   "./app-hero-dashboard.js?v=7.0.35",
   "./app-adaptive-coach.js?v=7.0.35",
   "./app-weight-dashboard.js?v=7.0.35",
+  "./app-dragon-tools.js?v=7.0.35",
   "./app.js?v=7.0.35",
   "./app-pwa.js?v=7.0.35",
   "./app-challenge-lessons.js?v=7.0.35",
