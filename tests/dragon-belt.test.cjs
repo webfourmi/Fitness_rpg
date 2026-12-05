@@ -34,3 +34,18 @@ test("les nouvelles fiches Dragon sont distinctes et réutilisent des adaptation
   }
   assert.equal(data.getExerciseById("dragon_band_chop").dragonMovement.fallback, "dragon_diagonal_chop");
 });
+
+test("chaque exercice a deux planches WebP légères prévues dans le cache hors connexion", () => {
+  const { FitnessRpgData: data } = boot();
+  const worker = readFileSync(path.join(root, "service-worker.js"), "utf8");
+  for (const exercise of data.exercises.filter((item) => item.dragonMovement)) {
+    const { homme, femme } = exercise.images;
+    assert.notEqual(homme, femme);
+    for (const file of [homme, femme]) {
+      const bytes = readFileSync(path.join(root, file));
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+      assert.ok(bytes.length < 30_000, file);
+    }
+    assert.ok(worker.includes(`"${exercise.id.slice("dragon_".length)}"`));
+  }
+});

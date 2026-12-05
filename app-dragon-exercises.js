@@ -8,8 +8,8 @@
     const { level = "beginner", unit = "répétitions", equipment = [], fallback,
       joints = [], balance = "low", effort = "light", muscles, move, breath,
       avoid, caution, easy, harder } = options;
-    const homme = "assets/exercices/homme_default.webp";
-    const femme = "assets/exercices/femme_default.webp";
+    const homme = `assets/exercices/dragon/homme_${id}.webp`;
+    const femme = `assets/exercices/dragon/femme_${id}.webp`;
     const material = equipment.length ? equipment.map((item) => ({
       wall: "mur stable", "resistance-band": "élastique", dumbbells: "un haltère léger"
     })[item]).join(", ") : "Aucun";

@@ -7,6 +7,15 @@ const CACHE_PREFIX = "fitness-rpg-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-v${APP_VERSION}`;
 const IMAGE_CACHE = `${CACHE_PREFIX}images-v1`;
 
+const DRAGON_EXERCISES = [
+  "knee_clap", "side_crunch", "cross_hinge", "diagonal_chop",
+  "knee_pull", "double_knee", "cross_boxing", "wall_climber",
+  "mermaid", "standing_abduction", "pallof_press", "suitcase_carry",
+  "band_chop", "standard_bearer", "cross_thigh_press", "wall_plank",
+  "wall_side_plank", "anti_rotation_step", "wall_open_book", "single_leg_hinge",
+  "split_band_row", "diagonal_wall_press", "split_arm_reach",
+];
+
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -52,6 +61,9 @@ const CORE_ASSETS = [
   "./assets/categories/default.webp",
   "./assets/exercices/homme_default.webp",
   "./assets/exercices/femme_default.webp",
+  ...DRAGON_EXERCISES.flatMap((id) => ["homme", "femme"].map(
+    (gender) => `./assets/exercices/dragon/${gender}_${id}.webp`
+  )),
   "./assets/coach/korvan/idle.jpg",
   "./assets/coach/xara/xara_idle.jpg",
   "./assets/coach/violette/violette_idle.jpg",
@@ -90,7 +102,7 @@ async function networkFirstAsset(request) {
 
 async function staleWhileRevalidateImage(request, event) {
   const cache = await caches.open(IMAGE_CACHE);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await caches.match(request));
 
   const networkResponse = fetch(request)
     .then(async (response) => {
