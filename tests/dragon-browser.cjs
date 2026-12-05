@@ -45,6 +45,13 @@ async function connection(url) {
     else callback.resolve(message.result);
   });
   await once(socket, "open");
+  socket.addEventListener("close", () => {
+    for (const { timeout, reject } of callbacks.values()) {
+      clearTimeout(timeout);
+      reject(new Error("La connexion DevTools est fermée."));
+    }
+    callbacks.clear();
+  });
   return {
     close: () => socket.close(),
     send(method, params = {}) {
@@ -70,6 +77,7 @@ async function verifyInstallation(page, browser, url) {
   assert.ok(parsed.icons.some((icon) => icon.sizes === "512x512"));
   try {
     await browser.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
+    console.log("Chrome a terminé la commande d’installation.");
     await browser.send("PWA.getOsAppState", { manifestId: url });
     console.log("Installation réelle de la PWA et état OS vérifiés dans un profil Chrome isolé.");
   } catch (error) {
@@ -112,8 +120,12 @@ async function main() {
   const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
     ...(process.env.CHROME_HEADED === "1" ? [] : ["--headless"]),
     "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage", "--no-proxy-server",
+    "--disable-background-networking", "--disable-component-update",
     "--remote-debugging-port=0", `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: ["ignore", "ignore", "pipe"] });
+  ], {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: { ...process.env, XDG_DATA_HOME: path.join(profileDir, "xdg-data"), XDG_CONFIG_HOME: path.join(profileDir, "xdg-config") }
+  });
   let chromeStderr = "";
   chrome.stderr.on("data", (chunk) => { chromeStderr = (chromeStderr + chunk.toString()).slice(-4000); });
   let launchError;
@@ -228,12 +240,23 @@ async function main() {
     if (chrome.exitCode !== null) throw new Error(chromeStderr || error.message, { cause: error });
     throw error;
   } finally {
+    if (browser && chrome.exitCode === null && chrome.signalCode === null) {
+      await Promise.race([browser.send("Browser.close").catch(() => {}), delay(1000)]);
+    }
     page?.close();
     browser?.close();
-    chrome.kill();
-    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) await once(chrome, "exit");
+    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
+      const exited = once(chrome, "exit");
+      chrome.kill();
+      await exited;
+    }
+    server.closeAllConnections();
     server.close();
-    fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
+    try {
+      await fs.promises.rm(profileDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    } catch (error) {
+      console.warn("Nettoyage différé du profil Chrome temporaire.", error.code);
+    }
   }
 }
 
