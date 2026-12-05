@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   "./app-challenges.css?v=7.0.35",
   "./app-config.js?v=7.0.35",
   "./app-data.js?v=7.0.35",
+  "./app-dragon-exercises.js?v=7.0.35",
   "./app-program-forge-exercises.js?v=7.0.35",
   "./app-program-forge.js?v=7.0.35",
   "./app-program-champion-arenes.js?v=7.0.35",
