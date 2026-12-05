@@ -6,10 +6,16 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
-function boot() {
-  const window = {};
-  const context = vm.createContext({ window, console, document: { addEventListener() {} } });
-  for (const name of ["config", "data", "dragon-exercises", "dragon-program", "program-forge-exercises", "program-forge", "program-champion-arenes"]) {
+function boot(extra = [], records = new Map()) {
+  const localStorage = {
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, String(value)),
+    removeItem: (key) => records.delete(key)
+  };
+  const window = { addEventListener() {}, setTimeout() {}, alert() {} };
+  const document = { addEventListener() {}, querySelector: () => null };
+  const context = vm.createContext({ window, console, document, localStorage, structuredClone, Intl });
+  for (const name of ["config", "data", "dragon-exercises", "dragon-program", "program-forge-exercises", "program-forge", "program-champion-arenes", ...extra]) {
     vm.runInContext(readFileSync(path.join(root, `app-${name}.js`), "utf8"), context, { filename: name });
   }
   return window;
@@ -111,4 +117,72 @@ test("le Maître ajoute portés asymétriques et enchaînements, et le cycle tot
   assert.ok(items.some((item) => item.exerciseId === "dragon_suitcase_carry"));
   assert.ok(items.some((item) => item.exerciseId === "dragon_standard_bearer"));
   assert.ok(items.some((item) => item.cue.includes("frappes à vide")));
+});
+
+test("les 24 boss s’ouvrent après les trois essentielles et offrent une variante debout", () => {
+  const { FitnessRpgData: data, FitnessRpgPrograms: programs, FitnessRpgDragon: dragon } = boot(["programs"]);
+  for (const id of dragon.levels) {
+    const bosses = programs.getProgramBosses(id);
+    assert.equal(bosses.length, 8);
+    assert.equal(new Set(bosses.map((boss) => boss.title)).size, 8);
+    assert.equal(new Set(bosses.map((boss) => boss.focus)).size, 4);
+    for (const boss of bosses) {
+      assert.equal(boss.optional, false);
+      assert.ok(boss.variants.standing.exercises.every((item) =>
+        !data.getExerciseById(item.exerciseId).dragonMovement?.equipment.length));
+    }
+  }
+});
+
+test("titres, trophées et ceintures se gagnent à la fin de chaque parcours et ne se créditent qu’une fois", () => {
+  const records = new Map();
+  const extra = ["rewards", "state", "camp", "progress", "programs"];
+  const app = boot(extra, records);
+  const { FitnessRpgState: state, FitnessRpgPrograms: programs, FitnessRpgCamp: camp,
+    FitnessRpgDragon: dragon } = app;
+  state.setProfile(state.createDefaultProfile({ name: "Draco", gender: "femme" }));
+  const finish = (boss) => {
+    assert.ok(state.getActiveProgramSession());
+    programs.getActiveProgramWorkout().exercises.forEach(({ exerciseId }, index) =>
+      state.completeProgramSessionExercise(`${index}-${exerciseId}`));
+    if (boss) programs.finishProgramBossSession();
+    else programs.finishProgramSession();
+    assert.equal(state.getActiveProgramSession(), null);
+  };
+  for (const id of dragon.levels) {
+    assert.match(camp.mutate("title-equip", id), /Termine ce parcours/);
+    const trophy = `trophy-campaign-${id}`, belt = `belt-${id}`;
+    for (let week = 1; week <= 8; week += 1) {
+      programs.startProgramBossSession(id, week, "standing");
+      assert.equal(state.getActiveProgramSession(), null);
+      for (const day of [1, 2]) state.addTrainingEntry({ type: "program", programId: id, weekNumber: week, dayNumber: day });
+      assert.equal(programs.isProgramBossUnlocked(id, week), false);
+      state.addTrainingEntry({ type: "program", programId: id, weekNumber: week, dayNumber: 3 });
+      assert.equal(programs.isProgramBossUnlocked(id, week), true);
+      assert.equal(state.getProfile().camp.owned.includes(trophy), false);
+      programs.startProgramBossSession(id, week, "standing");
+      finish(true);
+    }
+    const before = state.getProfile().totalXp;
+    const gold = state.getProfile().camp.gold;
+    programs.startProgramBossSession(id, 8, "indoor");
+    finish(true);
+    assert.equal(state.getProfile().totalXp, before);
+    assert.equal(state.getProfile().camp.gold, gold);
+    assert.equal(state.getProfile().camp.owned.filter((item) => item === trophy).length, 1);
+    assert.equal(state.getProfile().camp.owned.filter((item) => item === belt).length, 1);
+    assert.ok(state.hasBadge(`${id}-vaincu`));
+    assert.ok(programs.getProgramProgressDetails(id).campaignComplete);
+    assert.match(camp.mutate("equip", belt), /Équipé/);
+    assert.match(camp.mutate("equip", trophy), /Équipé/);
+    assert.match(camp.mutate("title-equip", id), /Titre équipé/);
+    assert.equal(camp.getHeroTitle(), dragon.rewards[id].title);
+    assert.ok(camp.isEquipped(belt) && camp.isEquipped(trophy));
+    assert.match(camp.avatar("Héroïne"), /camp-avatar-belt" data-camp-ornament/);
+  }
+  const reloaded = boot(extra, records);
+  reloaded.FitnessRpgState.loadProfile();
+  const profile = reloaded.FitnessRpgState.getProfile();
+  assert.ok(reloaded.FitnessRpgCamp.hasValidSave(profile.camp));
+  assert.equal(profile.camp.owned.filter((id) => id.startsWith("belt-dragon-")).length, 3);
 });

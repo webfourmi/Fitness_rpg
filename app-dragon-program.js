@@ -275,4 +275,72 @@
       ["suitcase_carry", "single_leg_hinge", "standard_bearer", "wall_plank"],
       ["pallof_press", "band_chop", "anti_rotation_step", "cross_hinge"]]
   ]);
+  const rewards = {
+    "dragon-apprenti": { title: "Gardien du souffle", belt: "Ceinture du Dragon de bronze", trophy: "Écaille des Braises", color: "#cc945c", mark: "◆" },
+    "dragon-disciple": { title: "Maître de l’équilibre", belt: "Ceinture du Dragon d’argent", trophy: "Anneau des Spires", color: "#c5d5e0", mark: "◇" },
+    "dragon-maitre": { title: "Maître de la métamorphose", belt: "Ceinture du Dragon d’or", trophy: "Sceau du Dragon d’or", color: "#f8ca64", mark: "✶" }
+  };
+  const bossNames = [
+    ["Veilleur des Braises", "Drake des Appuis", "Sentinelle de Terre", "Écho des Collines",
+      "Gardienne des Écailles", "Serpent du Seuil", "Drake de la Traversée", "Gardien du souffle"],
+    ["Drake du Grand Pont", "Sentinelle des Deux Rives", "Serpent de la Traverse", "Gardienne du Vent Calme",
+      "Veilleur du Pas Stable", "Drake de l’Élastique", "Éclaireuse des Courants", "Gardien des Spires"],
+    ["Drake de la Route Haute", "Gardienne du Porté", "Sentinelle du Bouclier d’Or", "Dragon des Cendres",
+      "Veilleur de la Corniche", "Serpent des Diagonales", "Drake des Quatre Temps", "Dragon de la Métamorphose"]
+  ];
+  const missions = {
+    endurance: "Observe si tu peux parler et garder des appuis silencieux jusqu’au bout.",
+    balance: "Compare la stabilité des deux côtés. L’appui des doigts est autorisé.",
+    trunk: "Observe si tu peux garder les côtes et le bassin alignés en respirant pendant l’effort.",
+    combined: "Enchaîne les trois repères : souffle, appuis symétriques et contrôle du tronc."
+  };
+  const bossFocus = ["endurance", "balance", "trunk", "endurance", "balance", "trunk", "endurance", "combined"];
+  const levels = Object.keys(rewards);
+
+  for (const [rank, programId] of levels.entries()) {
+    const program = config.getProgramById(programId);
+    const detail = data.getProgramDetail(programId);
+    const reward = rewards[programId];
+    const badgeId = `${programId}-vaincu`;
+    const nextPrograms = levels.slice(rank + 1, rank + 2);
+    program.reward = detail.reward = { badgeId, title: reward.title, nextPrograms };
+    data.badges.push({
+      id: badgeId, title: reward.title, type: "program-boss", programId, weekNumber: 8, target: 1,
+      description: reward.trophy, icon: "🐉", image: "assets/badges/badge_boss.webp"
+    });
+
+    detail.bosses = bossNames[rank].map((title, index) => {
+      const week = index + 1;
+      const focus = bossFocus[index];
+      const hold = 12 + rank * 4 + index * 2;
+      const endurance = [time("walk", 75 + rank * 30 + index * 10, "Garde de la réserve et marche à un rythme où tu peux parler.")];
+      const balance = ["gauche", "droite"].map((side) =>
+        time("single_leg_balance", hold, `Jambe ${side}. Appui fixe ou pied libre au sol au besoin.`));
+      const trunk = rank === 0
+        ? [time("dragon_cross_thigh_press", 2 * hold, "Partage le temps entre les côtés sans bloquer la respiration.")]
+        : [station(focus === "combined" && rank === 2 ? "band_chop" : "pallof_press", 8 + rank * 2, hold)];
+      const tasks = focus === "combined" ? [...endurance, ...balance, ...trunk]
+        : { endurance, balance, trunk }[focus];
+      const adjusted = tasks.map((item) => {
+        if (!library.get(item.exerciseId).dragonMovement?.equipment.length) return item;
+        return time("dragon_cross_thigh_press", 2 * hold, "Partage le temps entre les côtés, l’autre main en appui au besoin.");
+      });
+      const variants = Object.fromEntries([
+        ["indoor", "Épreuve principale", tasks],
+        ["standing", "Debout, sans équipement", adjusted]
+      ].map(([id, label, core]) => {
+        const exercises = circuit(core, focus === "combined" ? 1 : 2, 35, 40);
+        return [id, { id, label, title, mission: missions[focus], difficultyLabel: durationLabel(exercises), exercises,
+          instructions: `${missions[focus]} Tu peux écourter la dose et faire une pause. ${safety}` }];
+      }));
+      return {
+        week, title, subtitle: missions[focus], coachLine: missions[focus], focus,
+        xp: config.xpRules.weeklyBoss, variants, optional: false,
+        lockedMessage: "Valide les trois séances essentielles pour débloquer cette épreuve.",
+        ...(week === 8 && { badgeId, nextPrograms })
+      };
+    });
+  }
+
+  window.FitnessRpgDragon = { levels, rewards };
 })();
