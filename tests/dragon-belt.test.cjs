@@ -99,3 +99,16 @@ test("le Disciple ajoute élastique, équilibre et antirotation, avec remplaceme
   assert.ok(sessions.some((day) => day.exercises.some((item, index) =>
     item.exerciseId !== day.standingExercises[index].exerciseId)));
 });
+
+test("le Maître ajoute portés asymétriques et enchaînements, et le cycle totalise 120 séances", () => {
+  const advanced = verifyLevel("dragon-maitre", "advanced");
+  const { FitnessRpgData: data } = boot();
+  const levels = ["dragon-apprenti", "dragon-disciple", "dragon-maitre"];
+  const days = levels.flatMap((id) => data.getProgramDetail(id).weeks.flatMap((week) => week.days));
+  assert.equal(days.filter((day) => !day.optional).length, 72);
+  assert.equal(days.filter((day) => day.optional).length, 48);
+  const items = advanced.weeks.flatMap((week) => week.days.flatMap((day) => day.exercises));
+  assert.ok(items.some((item) => item.exerciseId === "dragon_suitcase_carry"));
+  assert.ok(items.some((item) => item.exerciseId === "dragon_standard_bearer"));
+  assert.ok(items.some((item) => item.cue.includes("frappes à vide")));
+});

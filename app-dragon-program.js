@@ -87,8 +87,12 @@
     const progression = rows.map(([focus]) => focus);
     const weeks = rows.map(([focus, dose, cardio, balance, spiral], index) => {
       const [interval, reps, hold, rest, rounds, walkMinutes, mobility] = dose;
+      const cardioItems = cardio.map((entry) => {
+        const [id, cue] = Array.isArray(entry) ? entry : [entry];
+        return time(id, interval, cue);
+      });
       const sequence = [
-        circuit(cardio.map((id) => time(id, interval)), rounds, rest, 60),
+        circuit(cardioItems, rounds, rest, 60),
         circuit(balance.map((id) => station(id, reps, hold)), rounds, rest, 60),
         circuit(spiral.map((id) => station(id, reps, hold)), rounds, rest, 60),
         [
@@ -221,6 +225,54 @@
     ["Alterne diagonales et résistance au mouvement. Garde une technique égale des deux côtés.", [55, 12, 30, 34, 3, 18, 70],
       ["double_knee", "wall_climber", "cross_boxing", "step_touch"],
       ["single_leg_hinge", "wall_side_plank", "split_band_row", "bird_dog"],
+      ["pallof_press", "band_chop", "anti_rotation_step", "cross_hinge"]]
+  ]);
+  registerLevel({
+    id: "dragon-maitre", title: "Le Maître du Dragon", tier: "advanced",
+    material: "Mur stable, élastique souple sur ancrage fixe et un haltère léger pour les portés. Tapis facultatif.",
+    subtitle: "Coordonne les diagonales, les frappes à vide et les portés asymétriques en gardant la technique.",
+    notes: [
+      "Commence chaque nouvel enchaînement sans charge. Les efforts restent maîtrisés et les intervalles sont modulables.",
+      "Garde la même charge si tu augmentes la durée, la cadence ou le nombre de passages. Utilise un appui si nécessaire."
+    ]
+  }, [
+    ["Retrouve les circuits du Disciple. Apprends à marcher sans te pencher avec une charge légère le long du corps.", [50, 10, 25, 45, 2, 16, 55],
+      ["cross_boxing", "wall_climber", "double_knee", "no_jump_jacks"],
+      ["wall_plank", "single_leg_hinge", "suitcase_carry", "bird_dog"],
+      ["pallof_press", "band_chop", "cross_hinge", "anti_rotation_step"]],
+    ["Essaie le port près de l’épaule, à vide au premier passage. Reste vertical à chaque changement d’appui.", [55, 12, 28, 43, 2, 17, 60],
+      [["cross_boxing", "Alterne deux frappes croisées et un pas glissé. Reviens en garde avant de changer de côté."],
+        "double_knee", "wall_climber", "knee_clap"],
+      ["standard_bearer", "single_leg_hinge", "split_band_row", "side_plank_knees"],
+      ["band_chop", "anti_rotation_step", "side_crunch", "diagonal_wall_press"]],
+    ["Place les arrêts au bon moment. Marque une pose de pied stable avant chaque nouveau geste.", [55, 10, 26, 42, 3, 18, 60],
+      [["double_knee", "Deux montées du même genou, puis un pas latéral court et une pause d’un temps. Alterne."],
+        "cross_boxing", "no_jump_jacks", "wall_climber"],
+      ["suitcase_carry", "split_band_row", "wall_side_plank", "single_leg_hinge"],
+      ["pallof_press", "cross_hinge", "anti_rotation_step", "band_chop"]],
+    ["Allège le circuit et garde la charge la plus facile. Observe la symétrie des appuis.", [48, 10, 22, 48, 2, 16, 55],
+      ["step_touch", "cross_boxing", "knee_pull", "wall_climber"],
+      ["wall_plank", "single_leg_balance", "cross_thigh_press", "dead_bug_simplified"],
+      ["diagonal_chop", "diagonal_wall_press", "cross_hinge", "pallof_press"]],
+    ["Ralentis les retours du bûcheron. Sur le porté, garde les épaules à la même hauteur.", [60, 12, 28, 40, 3, 19, 65],
+      [["no_jump_jacks", "Fais un step jack bras bas, puis ramène le coude près des côtes vers le genou sans saut. Alterne."],
+        "double_knee", "cross_boxing", "wall_climber"],
+      ["standard_bearer", "single_leg_hinge", "wall_side_plank", "bird_dog"],
+      ["band_chop", "anti_rotation_step", "pallof_press", "side_crunch"]],
+    ["Ajoute un arrêt bref pendant une marche. Garde des pas de même longueur des deux côtés.", [60, 12, 32, 38, 3, 20, 70],
+      [["step_touch", "Pose le pied de côté, tourne légèrement le haut du buste vers ce pied, puis reviens au centre et alterne."],
+        "knee_clap", "wall_climber", "cross_boxing"],
+      ["suitcase_carry", "split_band_row", "single_leg_hinge", "side_plank_knees"],
+      ["cross_hinge", "pallof_press", "band_chop", "anti_rotation_step"]],
+    ["Progresse par enchaînement et garde la tension habituelle. Ralentis si la précision diminue.", [65, 12, 34, 36, 3, 21, 75],
+      [["cross_boxing", "Enchaîne deux frappes à vide, un pas d’écart et un retour en garde. Alterne sans bondir."],
+        "double_knee", "no_jump_jacks", "wall_climber"],
+      ["standard_bearer", "suitcase_carry", "single_leg_hinge", "wall_side_plank"],
+      ["anti_rotation_step", "band_chop", "pallof_press", "diagonal_wall_press"]],
+    ["Réalise les transitions en restant capable de parler. Garde la même charge que la semaine précédente.", [65, 14, 36, 34, 3, 22, 80],
+      [["double_knee", "Deux montées, un pas puis deux frappes à vide. Reviens aux doubles montées seules si la coordination se défait."],
+        "cross_boxing", "no_jump_jacks", "wall_climber"],
+      ["suitcase_carry", "single_leg_hinge", "standard_bearer", "wall_plank"],
       ["pallof_press", "band_chop", "anti_rotation_step", "cross_hinge"]]
   ]);
 })();
