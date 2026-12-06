@@ -1,5 +1,5 @@
 {
-  "version": "7.1.1",
+  "version": "7.1.2",
   "date": "2026-12-06",
-  "notes": "Les séances personnalisées conservent l’ordre de l’échauffement, des cycles et du retour au calme."
+  "notes": "La priorité sportive du planning personnalisé s’enregistre dès la sélection et s’affiche dans le planning."
 }
