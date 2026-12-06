@@ -218,26 +218,26 @@
       });
     }
     const levelFactor = selection().programId ? ({ beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1) : 1;
+    const matchesTrainingFocus = (item) => {
+      const phase = Programs.parseProgramPhase(item.phase);
+      return phase.type !== "warmup" && phase.type !== "cooldown"
+        && rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family);
+    };
     const moves = (workout.exercises || []).map(item => {
-      if (boss || !rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)) return item;
+      if (boss || !matchesTrainingFocus(item)) return item;
       if (!["répétitions", "min", "sec"].includes(item.unit)) return item;
       const factor = Math.min(levelFactor, readiness === "ready" ? 1.15 : 1, coach?.factor ?? 1);
       return { ...item, amount: Math.max(item.unit === "min" ? 0.5 : 1,
         item.unit === "min" ? Math.round(item.amount * factor * 2) / 2 : Math.round(item.amount * factor)) };
     });
     const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate", paused: coach?.paused };
-    // Preserve campaign structure and boss rules; prioritize compatible movements
-    // when the available time requires a shorter session.
-    const preferred = item => rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family);
-    const ordered = !boss && moves.length > 1
-      ? [...moves.filter(preferred), ...moves.filter(item => !preferred(item))]
-      : moves;
-    const results = ordered.map((item) => Catalogue.resolveMovement(item, sport, options));
+    // Les variantes et les ajustements de dose suivent l’ordre des phases du programme.
+    const results = moves.map((item) => Catalogue.resolveMovement(item, sport, options));
     const sets = new Map();
     const pieces = results.flatMap((result) => {
       const item = result.item;
       if (!item || coach?.paused.includes(item.exerciseId)) return [];
-      if (!boss && rule.volume.kind === "setsPerMovement" && rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)
+      if (!boss && rule.volume.kind === "setsPerMovement" && matchesTrainingFocus(item)
         && item.unit === "répétitions") {
         const count = sets.get(item.exerciseId) || 0;
         if (count >= rule.volume.range[1]) return [];
@@ -253,7 +253,7 @@
     if (allowIncrease && progressionAllowed && coach?.increase && coach.factor === 1 && readiness === "ready"
       && !Programs.getRepeatWeek(id)) {
       const isTimed = step.parameter === "duration";
-      const item = exercises.find((move) => rule.families.includes(Catalogue.getMetadata(move.exerciseId)?.family)
+      const item = exercises.find((move) => matchesTrainingFocus(move)
         && (isTimed ? move.unit === "min" && move.amount >= 1 : move.unit === "répétitions" && move.amount >= 5));
       if (item) {
         const total = exercises.reduce((sum, move) => sum + overhead + move.amount * planning().secondsPerUnit(move.unit), 0);
@@ -534,18 +534,16 @@
         if (action === "preview") {
           const workout = Programs.getProgramDaysForWeek(id, week).find((item) => Number(item.day) === day);
           if (!workout) return;
-          const adapted = adaptWorkout(id, workout);
-          const exercises = adapted.exercises.map((item) => {
-            const title = Data.getExerciseById(item.exerciseId)?.title || item.exerciseId;
-            return `${title} · ${Programs.formatExerciseAmount(item)}`;
-          });
+          const exercises = adaptWorkout(id, workout)?.exercises || [];
           Render.showModal({
             icon: "📋",
             title: workout.title,
-            message: exercises.length ? exercises : "Aucun exercice compatible pour cette séance.",
+            message: exercises.length ? "" : "Aucun exercice compatible pour cette séance.",
             okText: "Fermer",
             onOk: () => button.focus()
           });
+          const content = document.querySelector("#rpgModalMessage");
+          if (content && exercises.length) content.innerHTML = Render.renderProgramExerciseBlocksHtml(exercises);
           return;
         }
         if (["day", "boss", "repeat"].includes(action) && !requestRecovery(() => handle(button))) return;

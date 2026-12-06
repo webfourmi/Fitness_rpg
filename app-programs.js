@@ -589,23 +589,25 @@ window.FitnessRpgPrograms.parseProgramPhase = function parseProgramPhase(rawPhas
       icon: "⚔️",
       key: `defi-${challengeMatch[1]}`,
       title: `Défi ${challengeMatch[1]}`,
-      cycle: Number(challengeMatch[2] || 1)
+      cycle: Number(challengeMatch[2] || 1),
+      explicitCycle: Boolean(challengeMatch[2])
     };
   }
 
-  const cycleMatch = phase.match(/^cycle\s*(\d+)/i);
-
+  const cycleMatch = phase.match(/^(?:(.*?)\s*[·-]\s*)?(cycle|tour)\s*(\d+)$/i);
   if (cycleMatch) {
+    const title = cycleMatch[1]?.trim() || "Circuit";
     return {
-      type: "challenge",
-      icon: "⚔️",
-      key: "defi",
-      title: "Défi",
-      cycle: Number(cycleMatch[1] || 1)
+      type: "phase",
+      icon: "🔁",
+      key: title.toLowerCase(),
+      title,
+      cycle: Number(cycleMatch[3]),
+      explicitCycle: true
     };
   }
 
-  if (/échauffement/i.test(phase)) {
+  if (/^(?:[ée]chauff|warm-?up)/i.test(phase)) {
     return {
       type: "warmup",
       icon: "🔥",
@@ -615,7 +617,7 @@ window.FitnessRpgPrograms.parseProgramPhase = function parseProgramPhase(rawPhas
     };
   }
 
-  if (/retour|calme|respiration|étirement|etirement|récup/i.test(phase)) {
+  if (/^(?:retour au calme|cool-?down)/i.test(phase)) {
     return {
       type: "cooldown",
       icon: "🧘",
@@ -636,50 +638,24 @@ window.FitnessRpgPrograms.parseProgramPhase = function parseProgramPhase(rawPhas
 
 window.FitnessRpgPrograms.getProgramExerciseBlocks = function getProgramExerciseBlocks(exercises = []) {
   const blocks = [];
-  const blockMap = new Map();
 
   (Array.isArray(exercises) ? exercises : []).forEach((item, index) => {
     const meta = window.FitnessRpgPrograms.parseProgramPhase(item?.phase);
-    const blockKey = meta.key;
-
-    if (!blockMap.has(blockKey)) {
-      const block = {
-        key: blockKey,
-        type: meta.type,
-        icon: meta.icon,
-        title: meta.title,
-        cycles: [],
-        cycleMap: new Map()
-      };
-
-      blockMap.set(blockKey, block);
+    let block = blocks.at(-1);
+    if (block?.key !== meta.key) {
+      block = { key: meta.key, type: meta.type, icon: meta.icon, title: meta.title, cycles: [] };
       blocks.push(block);
     }
 
-    const block = blockMap.get(blockKey);
-    const cycleNumber = meta.cycle || 1;
-
-    if (!block.cycleMap.has(cycleNumber)) {
-      const cycle = {
-        number: cycleNumber,
-        items: []
-      };
-
-      block.cycleMap.set(cycleNumber, cycle);
+    let cycle = block.cycles.at(-1);
+    if (cycle?.number !== meta.cycle) {
+      cycle = { number: meta.cycle, explicit: Boolean(meta.explicitCycle), items: [] };
       block.cycles.push(cycle);
     }
-
-    block.cycleMap.get(cycleNumber).items.push({
-      ...item,
-      originalIndex: index
-    });
+    cycle.items.push({ ...item, originalIndex: index });
   });
 
-  blocks.forEach((block) => {
-    block.cycles.sort((a, b) => a.number - b.number);
-    block.cycleCount = block.cycles.length;
-    delete block.cycleMap;
-  });
+  for (const block of blocks) block.cycleCount = block.cycles.length;
 
   return blocks;
 };
@@ -702,9 +678,7 @@ window.FitnessRpgPrograms.getProgramExerciseStepMeta = function getProgramExerci
           cycle,
           position,
           blockLabel: `${block.icon} ${block.title}`,
-          cycleLabel: block.cycleCount > 1
-            ? `Cycle ${cycle.number} / ${block.cycleCount}`
-            : "",
+          cycleLabel: cycle.explicit || block.cycleCount > 1 ? `Cycle ${cycle.number}` : "",
           stepLabel: `Exercice ${position + 1} / ${cycle.items.length}`
         };
       }

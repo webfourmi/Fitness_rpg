@@ -59,22 +59,27 @@
 
     const source = [...(workout?.exercises || [])];
     const trainingDay = !boss && !workout?.optional;
+    const additions = [];
     if (trainingDay && [1, 3].includes(dayNumber)) {
       const families = new Set(source.map((item) => Adaptation.getMetadata(item.exerciseId)?.family));
       const equipment = sport.equipment || [];
       const addition = (exerciseId) => ({ exerciseId, phase: "Renforcement", amount: 6, unit: "répétitions" });
       if (!families.has("squat")) {
         const legs = equipment.includes("chair") ? "chair_squat" : "squats";
-        source.splice(Math.max(1, source.length - 2), 0, addition(legs));
+        additions.push(addition(legs));
       }
-      if (!families.has("push")) source.splice(Math.max(1, source.length - 2), 0, addition("wall_pushups"));
+      if (!families.has("push")) additions.push(addition("wall_pushups"));
     }
     if (trainingDay && advice?.includeBalance && sport.equipment.includes("wall")
       && !sport.trainingProfile?.limitations.includes("balance")) {
-      source.splice(Math.max(1, source.length - 2), 0, {
+      additions.push({
         exerciseId: "single_leg_balance", phase: "Équilibre · garder la main près du mur",
         amount: 15, unit: "sec", instructions: "Garde la main près d’un appui stable et repose le pied dès que nécessaire."
       });
+    }
+    if (additions.length) {
+      const cooldown = source.findIndex((item) => Programs.parseProgramPhase(item.phase).type === "cooldown");
+      source.splice(cooldown >= 0 ? cooldown : source.length, 0, ...additions);
     }
     const rated = Adaptation.assessWorkout({ exercises: source }, sport, { paused: coach?.paused }).movements;
     const selected = rated.flatMap((movement) => movement.item && !coach?.paused.includes(movement.item.exerciseId)
@@ -82,7 +87,11 @@
     const base = fitWorkout(selected, minutes);
     const usedSeconds = base.reduce((sum, item) => sum + 10 + item.amount * secondsPerUnit(item.unit), 0);
     const index = allowIncrease && coach?.increase
-      ? base.findIndex((item) => Adaptation.getMetadata(item.exerciseId)?.family === "cardio" && item.unit === "min")
+      ? base.findIndex((item) => {
+        const { type } = Programs.parseProgramPhase(item.phase);
+        return type !== "warmup" && type !== "cooldown"
+          && Adaptation.getMetadata(item.exerciseId)?.family === "cardio" && item.unit === "min";
+      })
       : -1;
     const extra = index >= 0 ? Math.min(1, Math.floor(base[index].amount) / 10, Math.floor((minutes * 60 - usedSeconds) / 6) / 10) : 0;
     if (extra > 0) base[index].amount = Math.round((base[index].amount + extra) * 10) / 10;

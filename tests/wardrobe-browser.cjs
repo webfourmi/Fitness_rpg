@@ -282,7 +282,9 @@ async function exerciseWardrobe() {
     const sessionStart = document.querySelector('#planningWeekGrid [data-hero-plan="day"]');
     check(sessionPreview.getBoundingClientRect().top === sessionStart.getBoundingClientRect().top, "Les deux boutons sont sur la même ligne");
     sessionPreview.click();
-    check(document.querySelector("#rpgModalMessage p")?.textContent.includes(" · "), "L’aperçu affiche les exercices et leurs quantités");
+    const previewItem = document.querySelector("#rpgModalMessage .program-cycle-preview li");
+    check(previewItem?.querySelector("span")?.textContent.trim()
+      && /\d/.test(previewItem.querySelector("strong")?.textContent || ""), "L’aperçu affiche les exercices et leurs quantités");
     check(!state.getActiveProgramSession(), "Voir la séance ne démarre pas de séance");
     document.querySelector("#rpgModalOkButton").click();
     check(document.activeElement === sessionPreview, "Retour au bouton d’aperçu");
