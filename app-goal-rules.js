@@ -30,6 +30,15 @@
         rule(3, 5, "enduranceMinutes", 15, 40, 6, "alternate", time(2))
       ]
     },
+    "affinement-silhouette": {
+      title: "Affinement de la silhouette", families: ["cardio", "trunk", "balance", "hinge", "carry", ...mobility],
+      metrics: ["enduranceMinutes", "movementControl", "optionalMeasurements"],
+      references: ["who", "has", "acsm"], levels: [
+        rule(2, 4, "sessionMinutes", 6, 18, 4, "easy", controlled),
+        rule(3, 5, "sessionMinutes", 10, 25, 5, "alternate", controlled),
+        rule(3, 5, "sessionMinutes", 14, 35, 6, "alternate", controlled)
+      ]
+    },
     "prise-muscle": {
       title: "Prise de muscle", families: [...resistance, "overhead", "verticalPull"], metrics: ["load", "sets", "repetitions"],
       references: ["acsm"], levels: [

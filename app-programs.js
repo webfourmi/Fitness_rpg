@@ -314,9 +314,13 @@ window.FitnessRpgPrograms.getProgramDay = function getProgramDay(programId, dayN
       ?.days.find((item) => Number(item.day) === Number(dayNumber));
     if (day) return day;
   }
-  return days.find((day) => Number(day.day) === Number(dayNumber))
-    || days[0]
-    || null;
+  const day = days.find((item) => Number(item.day) === Number(dayNumber)) || days[0];
+  const dragon = window.FitnessRpgDragon;
+  if (!day?.standingExercises || !dragon) return day || null;
+  const active = session?.programId === programId && Number(session.dayNumber) === Number(dayNumber)
+    && Number(session.weekNumber) === Number(weekNumber);
+  const preference = window.FitnessRpgState?.getProfile?.()?.dragonStanding;
+  return dragon.selectStanding(day, active ? session.dragonStanding ?? preference : preference);
 };
 
 window.FitnessRpgPrograms.getProgramBosses = function getProgramBosses(programId) {
@@ -2597,7 +2601,13 @@ window.FitnessRpgPrograms.finishProgramSession = function finishProgramSession()
     const levelBefore = render?.getLevelSnapshot?.();
     let earned;
     try {
-      earned = state.completeProgramComplement(program.id, Number(session.weekNumber || 1), Number(day.day), day.title);
+      const workout = window.FitnessRpgPrograms.getActiveProgramWorkout(session);
+      const endurance = day.standingExercises
+        ? window.FitnessRpgWeightPlanning?.enduranceByActivity(workout?.exercises || day.exercises)
+        : null;
+      earned = state.completeProgramComplement(
+        program.id, Number(session.weekNumber || 1), Number(day.day), day.title, endurance
+      );
     } catch (error) {
       console.error("Fitness RPG - complément impossible à sauvegarder :", error);
       window.FitnessRpgPrograms.showMessage({
@@ -3002,7 +3012,14 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
 
   if (completion?.gold) rewards.push({ icon: "🪙", text: `+${completion.gold} PO` });
   const campaignTrophy = window.FitnessRpgCamp?.getTrophy(completion?.campaignTrophyId);
-  if (campaignTrophy) rewards.push({ icon: "🏆", text: `Trophée obtenu · ${campaignTrophy.name}`, trophyId: campaignTrophy.id });
+  if (campaignTrophy) {
+    rewards.push({ icon: "🏆", text: `Trophée obtenu · ${campaignTrophy.name}`, trophyId: campaignTrophy.id });
+    const dragon = window.FitnessRpgDragon?.rewards[program.id];
+    if (dragon) {
+      rewards.push({ icon: "🐉", text: `Équipement obtenu · ${dragon.belt}`, trophyId: `belt-${program.id}` });
+      rewards.push({ icon: "📜", text: `Titre obtenu · ${dragon.title}` });
+    }
+  }
   if (chestReward?.success) {
     rewards.push({
       icon: "🎁",

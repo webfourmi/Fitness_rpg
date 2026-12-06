@@ -1,0 +1,307 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync, spawn } = require("node:child_process");
+const { once } = require("node:events");
+const { setTimeout: delay } = require("node:timers/promises");
+
+const root = path.join(__dirname, "..");
+const base = "396a8aef84abeea4a57fc77cb228631277258161";
+const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
+  ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
+  ".webmanifest": "application/manifest+json" };
+
+async function until(check, label, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  let error;
+  while (Date.now() < end) {
+    try {
+      const result = await check();
+      if (result) return result;
+    } catch (caught) {
+      error = caught;
+    }
+    await delay(100);
+  }
+  throw new Error(`${label}${error ? ` (${error.message})` : ""}`);
+}
+
+function connection(input, output) {
+  const callbacks = new Map();
+  let nextId = 0;
+  let buffer = "";
+  output.setEncoding("utf8");
+  output.on("data", (chunk) => {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf("\0")) >= 0) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      const callback = callbacks.get(message.id);
+      if (!callback) continue;
+      callbacks.delete(message.id);
+      clearTimeout(callback.timeout);
+      if (message.error) callback.reject(new Error(message.error.message));
+      else callback.resolve(message.result);
+    }
+  });
+  const disconnect = () => {
+    for (const { timeout, reject } of callbacks.values()) {
+      clearTimeout(timeout);
+      reject(new Error("La connexion DevTools est fermée."));
+    }
+    callbacks.clear();
+  };
+  output.once("close", disconnect);
+  input.on("error", disconnect);
+  return {
+    close: () => input.end(),
+    send(method, params = {}, sessionId) {
+      return new Promise((resolve, reject) => {
+        const id = ++nextId;
+        const timeout = setTimeout(() => {
+          callbacks.delete(id);
+          reject(new Error(`Délai dépassé pour ${method}`));
+        }, 12_000);
+        callbacks.set(id, { resolve, reject, timeout });
+        input.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
+      });
+    }
+  };
+}
+
+async function attach(browser, targetId) {
+  const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
+  return { send: (method, params) => browser.send(method, params, sessionId) };
+}
+
+async function verifyInstallation(page, browser, url) {
+  const manifest = await page.send("Page.getAppManifest");
+  const parsed = JSON.parse(manifest.data);
+  assert.equal(parsed.display, "standalone");
+  assert.equal(new URL(parsed.start_url, url).href, url);
+  assert.ok(parsed.icons.some((icon) => icon.sizes === "192x192"));
+  assert.ok(parsed.icons.some((icon) => icon.sizes === "512x512"));
+  try {
+    await browser.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
+    await browser.send("PWA.getOsAppState", { manifestId: url });
+    console.log("Installation réelle de la PWA et état OS vérifiés dans un profil Chrome isolé.");
+    await browser.send("PWA.changeAppUserSettings", { manifestId: url, displayMode: "standalone" });
+    const { targetInfos } = await browser.send("Target.getTargets");
+    const openPages = new Set(targetInfos.map((target) => target.targetId));
+    await browser.send("PWA.launch", { manifestId: url });
+    const nativePage = await until(async () => {
+      const current = await browser.send("Target.getTargets");
+      return current.targetInfos.find((target) => target.type === "page"
+        && !openPages.has(target.targetId) && target.url === url);
+    }, "Chrome n’a pas ouvert de page pour l’application installée");
+    const installed = await attach(browser, nativePage.targetId);
+    await until(async () => {
+      const result = await installed.send("Runtime.evaluate", {
+        expression: `matchMedia("(display-mode: standalone)").matches && window.FitnessRpgConfig?.version === "${version}"`,
+        returnByValue: true
+      });
+      return result.result.value;
+    }, "L’application installée ne s’est pas ouverte en mode autonome");
+    console.log("L’application installée a démarré en mode autonome.");
+  } catch (error) {
+    if (process.env.DRAGON_REQUIRE_INSTALL === "1") throw error;
+    if (!/wasn't found|not supported|not implemented/i.test(error.message)) throw error;
+    console.log("Manifeste, icônes et service worker vérifiés. Ce moteur headless n’expose pas la commande d’installation native.");
+  }
+}
+
+async function main() {
+  const legacyFiles = new Map();
+  let upgraded = false;
+  const server = http.createServer((request, response) => {
+    const pathname = new URL(request.url, "http://localhost").pathname;
+    const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+    const absolute = path.resolve(root, relative);
+    if (!absolute.startsWith(root + path.sep)) return response.writeHead(404).end();
+    const headers = { "Content-Type": types[path.extname(relative)] || "application/octet-stream", "Cache-Control": "no-store" };
+    if (upgraded) {
+      if (!fs.statSync(absolute, { throwIfNoEntry: false })?.isFile()) return response.writeHead(404).end();
+      response.writeHead(200, headers);
+      return fs.createReadStream(absolute).pipe(response);
+    }
+    if (!legacyFiles.has(relative)) {
+      try {
+        legacyFiles.set(relative, execFileSync("git", ["show", `${base}:${relative}`], {
+          cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"]
+        }));
+      } catch {
+        legacyFiles.set(relative, null);
+      }
+    }
+    const asset = legacyFiles.get(relative);
+    return asset ? response.writeHead(200, headers).end(asset) : response.writeHead(404).end();
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "fitness-dragon-"));
+  const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+    ...(process.env.CHROME_HEADED === "1" ? [] : ["--headless"]),
+    "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage", "--no-proxy-server",
+    "--disable-background-networking", "--disable-component-update",
+    "--remote-debugging-pipe", `--user-data-dir=${profileDir}`, "about:blank"
+  ], {
+    stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
+    env: { ...process.env, XDG_DATA_HOME: path.join(profileDir, "xdg-data"), XDG_CONFIG_HOME: path.join(profileDir, "xdg-config") }
+  });
+  let chromeStderr = "";
+  chrome.stderr.on("data", (chunk) => { chromeStderr = (chromeStderr + chunk.toString()).slice(-4000); });
+  let launchError;
+  chrome.on("error", (error) => { launchError = error; });
+  const browser = connection(chrome.stdio[3], chrome.stdio[4]);
+  try {
+    const info = await browser.send("Browser.getVersion");
+    console.log(`Recette avec ${info.product}.`);
+    const { targetInfos } = await browser.send("Target.getTargets");
+    const page = await attach(browser, targetInfos.find((target) => target.type === "page").targetId);
+    const run = async (expression) => {
+      const result = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      return result.result.value;
+    };
+    const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const width = (value) => page.send("Emulation.setDeviceMetricsOverride", {
+      width: value, height: 850, deviceScaleFactor: 1, mobile: value < 700
+    });
+    const checkNav = (visible) => run(`(() => {
+      const bar = document.querySelector("#mobilePrimaryNav").getBoundingClientRect();
+      return ${visible} ? bar.height > 0 && bar.bottom <= innerHeight + 1 : bar.height === 0;
+    })()`);
+
+    await page.send("Page.enable");
+    await page.send("Network.enable");
+    await width(390);
+    await page.send("Page.navigate", { url });
+    await until(() => run("document.readyState === 'complete' && window.FitnessRpgConfig?.version === '7.0.35' && Boolean(navigator.serviceWorker.controller)"),
+      "V7.0.35 sans service worker actif");
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.setProfile(state.createDefaultProfile({ name: "Sauvegarde V7.0.35", gender: "femme", activeProgramId: "tour-mage" }));
+      state.addTrainingEntry({ type: "exercise", exerciseId: "walk", amount: 12, unit: "min", xp: 21 });
+      state.addWeight(72.5);
+      state.profile.weightWaist = { [state.todayKey()]: 88 };
+      state.saveProfile();
+      window.FitnessRpgNavigation.goHome();
+    })()`);
+    assert.equal(await checkNav(true), true);
+    upgraded = true;
+    await run("window.FitnessRpgPwa.checkForUpdate()");
+    await until(() => run(`!document.querySelector("#pwaUpdateButton").classList.contains("hidden")`),
+      "Le bouton Installer la mise à jour est resté masqué");
+    assert.match(await run('document.querySelector("#pwaUpdateButton").textContent.trim()'), /Installer la mise à jour/);
+    await click("#pwaUpdateButton");
+    await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && Boolean(navigator.serviceWorker.controller)`),
+      "V7.1.0 non chargée après activation");
+    await until(() => run(`caches.has("fitness-rpg-static-v${version}")`), "Cache V7.1.0 absent");
+    assert.equal(await run(`(() => {
+      const state = window.FitnessRpgState;
+      return state.getProfile().name === "Sauvegarde V7.0.35" && state.getProfile().totalXp === 21
+        && state.getActiveProgramId() === "tour-mage" && state.getWeights()[0].value === 72.5
+        && state.profile.weightWaist[state.todayKey()] === 88;
+    })()`), true);
+    console.log("Mise à jour de la V7.0.35 par le bouton de l’application et conservation de sa sauvegarde.");
+
+    await run('window.FitnessRpgPrograms.openProgramDetail("dragon-disciple", { weekNumber: 1, dayNumber: 2 })');
+    assert.match(await run('document.querySelector("#programDetail").textContent'), /Le Disciple du Dragon/);
+    await click('[data-dragon-action="standing"]');
+    assert.equal(await run(`window.FitnessRpgPrograms.getSelectedProgramDay("dragon-disciple").standing`), true);
+    await run(`(() => {
+      const form = document.querySelector("[data-dragon-measures]");
+      form.closest("details").open = true;
+      for (const [name, value] of Object.entries({ waist: 85, navel: 91, hips: 96, plank: 30 })) {
+        form.elements.namedItem(name).value = value;
+      }
+      form.requestSubmit();
+    })()`);
+    assert.match(await run('document.querySelector(".dragon-results").textContent'), /Tour abdominal · 91 cm/);
+    assert.match(await run('document.querySelector(".dragon-results").textContent'), /Poids facultatif · 72,5 kg/);
+    assert.equal(await checkNav(true), true);
+    await width(1280);
+    assert.equal(await checkNav(false), true);
+    assert.match(await run('document.querySelector("#programDetail").textContent'), /L’Équilibre du Dragon/);
+
+    await run(`(() => {
+      const state = window.FitnessRpgState, hero = window.FitnessRpgHeroPlanning;
+      state.setGoal("affinement-silhouette");
+      const today = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date().getDay()];
+      const sport = state.updateSportProfile({ level: "beginner", preferredDuration: 10, sessionsPerWeek: 3,
+        trainingProfile: { noImpact: true, activity: "occasional", availableDays: [today] } });
+      hero.saveSettings("affinement-silhouette", sport);
+      hero.saveRecovery("ready");
+      window.FitnessRpgNavigation.openPlanning();
+    })()`);
+    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souffle du Dragon/);
+    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
+    assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
+    assert.equal(await run(`(() => {
+      const first = document.querySelector("#heroComplement0");
+      return [...first.options].some((option) => option.value === "dragon_mermaid");
+    })()`), true);
+    await run('document.querySelector("#heroComplement0").value = "dragon_mermaid"');
+    await click('[data-hero-plan="complements"]');
+    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
+    await click('[data-hero-plan="start-complement"][data-exercise="dragon_mermaid"]');
+    assert.equal(await run('window.FitnessRpgState.getActiveTimerSession()?.exerciseId'), "dragon_mermaid");
+    await run(`(() => {
+      window.FitnessRpgExercises.stopTimer();
+      const state = window.FitnessRpgState;
+      state.setActiveProgramId("tour-mage");
+      window.FitnessRpgHeroPlanning.saveSettings("posture-stabilite", state.getSportProfile());
+      window.FitnessRpgRender.renderPlanningPage();
+      return true;
+    })()`);
+    assert.equal(await run(`document.querySelector('#heroComplement0 option[value="dragon_mermaid"]') !== null`), true);
+    console.log("Carnet et planning personnalisé vérifiés. Choix et démarrage d'une fiche Dragon, accès depuis un autre parcours et navigation à 390 et 1 280 px.");
+
+    await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await page.send("Page.reload");
+    await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && !navigator.onLine`),
+      "Rechargement hors connexion incomplet");
+    assert.equal(await run(`(async () => {
+      const image = new Image();
+      image.src = "assets/exercices/dragon/femme_diagonal_chop.webp";
+      await image.decode();
+      return image.naturalWidth === 512 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
+    })()`), true);
+    console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
+    await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await verifyInstallation(page, browser, url);
+  } catch (error) {
+    if (launchError) throw launchError;
+    if (chrome.exitCode !== null) throw new Error(chromeStderr || error.message, { cause: error });
+    throw error;
+  } finally {
+    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
+      await Promise.race([browser.send("Browser.close").catch(() => {}), delay(1000)]);
+    }
+    browser.close();
+    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
+      const exited = once(chrome, "exit");
+      chrome.kill();
+      await exited;
+    }
+    server.closeAllConnections();
+    server.close();
+    try {
+      await fs.promises.rm(profileDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    } catch (error) {
+      console.warn("Nettoyage différé du profil Chrome temporaire.", error.code);
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

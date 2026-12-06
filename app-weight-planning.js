@@ -76,7 +76,7 @@
         amount: 15, unit: "sec", instructions: "Garde la main près d’un appui stable et repose le pied dès que nécessaire."
       });
     }
-    const rated = Adaptation.assessWorkout({ exercises: source }, sport).movements;
+    const rated = Adaptation.assessWorkout({ exercises: source }, sport, { paused: coach?.paused }).movements;
     const selected = rated.flatMap((movement) => movement.item && !coach?.paused.includes(movement.item.exerciseId)
       ? [movement.item] : []);
     const base = fitWorkout(selected, minutes);
@@ -116,6 +116,7 @@
   function enduranceByActivity(items) {
     const totals = { walk: 0, bike: 0, other: 0 };
     for (const item of items || []) {
+      if (item.excludeEndurance) continue;
       const family = Adaptation.getMetadata(item.exerciseId)?.family;
       const category = window.FitnessRpgData.getExerciseById(item.exerciseId)?.categoryId;
       if (family ? family !== "cardio" : category !== "cardio") continue;
@@ -131,7 +132,13 @@
     const days = new Map();
     const unique = new Set();
     const weekDays = new Set(keys);
-    for (const entry of State.getAllEntries()) {
+    const complements = Object.entries(State.getProfile()?.programComplements || {}).flatMap(([programId, history]) =>
+      Object.entries(history || {}).flatMap(([position, entry]) => {
+        if (!entry?.enduranceByActivity) return [];
+        const [weekNumber, dayNumber] = position.split("-").map(Number);
+        return [{ ...entry, programId, weekNumber, dayNumber, type: "program" }];
+      }));
+    for (const entry of [...State.getAllEntries(), ...complements]) {
       if (!weekDays.has(State.getEntryDateKey(entry))) continue;
       const guided = entry.programId && (entry.type === "program-boss"
         || (entry.type === "program" && Number(entry.dayNumber) > 0));

@@ -1291,6 +1291,13 @@ window.FitnessRpgNavigation.handleDocumentClick = function handleDocumentClick(e
 
   if (window.FitnessRpgChallenges?.handleClick(target)) return;
 
+  const dragonButton = target.closest("[data-dragon-action]");
+  if (dragonButton) {
+    window.FitnessRpgNavigation.stopEvent(event);
+    window.FitnessRpgDragon?.handle?.(dragonButton);
+    return;
+  }
+
   const fittingButton = target.closest("[data-fitting-action]");
   if (fittingButton) {
     window.FitnessRpgNavigation.stopEvent(event);
@@ -1965,6 +1972,7 @@ window.FitnessRpgNavigation.init = function initNavigation() {
 
   document.addEventListener("click", window.FitnessRpgNavigation.handleDocumentClick);
   document.addEventListener("input", window.FitnessRpgNavigation.handleDocumentInput);
+  document.addEventListener("submit", (event) => window.FitnessRpgDragon?.handleMeasures?.(event));
   document.addEventListener("keydown", window.FitnessRpgNavigation.handleDocumentKeydown);
   window.FitnessRpgNavigation.browserHistory.start();
 

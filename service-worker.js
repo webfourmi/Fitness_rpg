@@ -1,48 +1,60 @@
-/* Fitness RPG — service worker V7.0.35 */
+/* Fitness RPG — service worker V7.1.0 */
 
 "use strict";
 
-const APP_VERSION = "7.0.35";
+const APP_VERSION = "7.1.0";
 const CACHE_PREFIX = "fitness-rpg-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-v${APP_VERSION}`;
 const IMAGE_CACHE = `${CACHE_PREFIX}images-v1`;
 
+const DRAGON_EXERCISES = [
+  "knee_clap", "side_crunch", "cross_hinge", "diagonal_chop",
+  "knee_pull", "double_knee", "cross_boxing", "wall_climber",
+  "mermaid", "standing_abduction", "pallof_press", "suitcase_carry",
+  "band_chop", "standard_bearer", "cross_thigh_press", "wall_plank",
+  "wall_side_plank", "anti_rotation_step", "wall_open_book", "single_leg_hinge",
+  "split_band_row", "diagonal_wall_press", "split_arm_reach",
+];
+
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=7.0.35",
+  "./manifest.webmanifest?v=7.1.0",
   "./version.json",
-  "./app-v5.css?v=7.0.35",
-  "./app-sport.css?v=7.0.35",
-  "./app-challenges.css?v=7.0.35",
-  "./app-config.js?v=7.0.35",
-  "./app-data.js?v=7.0.35",
-  "./app-program-forge-exercises.js?v=7.0.35",
-  "./app-program-forge.js?v=7.0.35",
-  "./app-program-champion-arenes.js?v=7.0.35",
-  "./app-rewards.js?v=7.0.35",
-  "./app-state.js?v=7.0.35",
-  "./app-camp.js?v=7.0.35",
-  "./app-progress.js?v=7.0.35",
-  "./app-render.js?v=7.0.35",
-  "./app-navigation.js?v=7.0.35",
-  "./app-exercises.js?v=7.0.35",
-  "./app-programs.js?v=7.0.35",
-  "./app-media.js?v=7.0.35",
-  "./app-backup.js?v=7.0.35",
-  "./app-stats.js?v=7.0.35",
-  "./app-exercise-adaptation.js?v=7.0.35",
-  "./app-goal-rules.js?v=7.0.35",
-  "./app-sport.js?v=7.0.35",
-  "./app-weight-planning.js?v=7.0.35",
-  "./app-hero-planning.js?v=7.0.35",
-  "./app-hero-dashboard.js?v=7.0.35",
-  "./app-adaptive-coach.js?v=7.0.35",
-  "./app-weight-dashboard.js?v=7.0.35",
-  "./app.js?v=7.0.35",
-  "./app-pwa.js?v=7.0.35",
-  "./app-challenge-lessons.js?v=7.0.35",
-  "./app-challenges.js?v=7.0.35",
+  "./app-v5.css?v=7.1.0",
+  "./app-sport.css?v=7.1.0",
+  "./app-challenges.css?v=7.1.0",
+  "./app-config.js?v=7.1.0",
+  "./app-data.js?v=7.1.0",
+  "./app-dragon-exercises.js?v=7.1.0",
+  "./app-dragon-program.js?v=7.1.0",
+  "./app-program-forge-exercises.js?v=7.1.0",
+  "./app-program-forge.js?v=7.1.0",
+  "./app-program-champion-arenes.js?v=7.1.0",
+  "./app-rewards.js?v=7.1.0",
+  "./app-state.js?v=7.1.0",
+  "./app-camp.js?v=7.1.0",
+  "./app-progress.js?v=7.1.0",
+  "./app-render.js?v=7.1.0",
+  "./app-navigation.js?v=7.1.0",
+  "./app-exercises.js?v=7.1.0",
+  "./app-programs.js?v=7.1.0",
+  "./app-media.js?v=7.1.0",
+  "./app-backup.js?v=7.1.0",
+  "./app-stats.js?v=7.1.0",
+  "./app-exercise-adaptation.js?v=7.1.0",
+  "./app-goal-rules.js?v=7.1.0",
+  "./app-sport.js?v=7.1.0",
+  "./app-weight-planning.js?v=7.1.0",
+  "./app-hero-planning.js?v=7.1.0",
+  "./app-hero-dashboard.js?v=7.1.0",
+  "./app-adaptive-coach.js?v=7.1.0",
+  "./app-weight-dashboard.js?v=7.1.0",
+  "./app-dragon-tools.js?v=7.1.0",
+  "./app.js?v=7.1.0",
+  "./app-pwa.js?v=7.1.0",
+  "./app-challenge-lessons.js?v=7.1.0",
+  "./app-challenges.js?v=7.1.0",
   "./assets/pwa/icon.svg",
   "./assets/pwa/icon-192.png",
   "./assets/pwa/icon-512.png",
@@ -51,6 +63,9 @@ const CORE_ASSETS = [
   "./assets/categories/default.webp",
   "./assets/exercices/homme_default.webp",
   "./assets/exercices/femme_default.webp",
+  ...DRAGON_EXERCISES.flatMap((id) => ["homme", "femme"].map(
+    (gender) => `./assets/exercices/dragon/${gender}_${id}.webp`
+  )),
   "./assets/coach/korvan/idle.jpg",
   "./assets/coach/xara/xara_idle.jpg",
   "./assets/coach/violette/violette_idle.jpg",
@@ -89,7 +104,7 @@ async function networkFirstAsset(request) {
 
 async function staleWhileRevalidateImage(request, event) {
   const cache = await caches.open(IMAGE_CACHE);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await caches.match(request));
 
   const networkResponse = fetch(request)
     .then(async (response) => {

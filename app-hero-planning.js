@@ -11,7 +11,8 @@
   const labels = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
   const complementPool = [
     "march_on_spot", "slow_walk", "bike", "chair_squat", "wall_pushups", "bridge",
-    "dead_bug_simplified", "arm_circles", "hip_circles", "cat_cow", "ballet_weight_transfer", "slow_calf_raises"
+    "dead_bug_simplified", "arm_circles", "hip_circles", "cat_cow", "ballet_weight_transfer", "slow_calf_raises",
+    ...Data.exercises.filter((exercise) => exercise.dragonMovement).map((exercise) => exercise.id)
   ];
   const escape = (value) => Render.escapeHtml(value);
   const planning = () => window.FitnessRpgWeightPlanning;
@@ -38,7 +39,8 @@
     const groups = {
       "perte-poids": "perte-poids", "remise-en-forme": "reprise-douce", endurance: "cardio",
       force: "renforcement", "prise-muscle": "renforcement", entretien: "regularite",
-      "posture-stabilite": "gainage", souplesse: "mobilite", "equilibre-autonomie": "pilates"
+      "posture-stabilite": "gainage", souplesse: "mobilite", "equilibre-autonomie": "pilates",
+      "affinement-silhouette": "affinement-silhouette"
     };
     const config = window.FitnessRpgConfig;
     const goal = config.getGoalById(groups[focus]);
@@ -53,14 +55,21 @@
     };
     const pool = [...new Map([...candidates, ...(additional[focus] || []).map(id => config.getProgramById(id)).filter(Boolean)]
       .map(program => [program.id, program])).values()];
+    const dragonLevels = window.FitnessRpgDragon?.levels || [];
     const available = pool.filter((program) => config.getProgramTier(program) === sport.level
+      && !dragonLevels.includes(program.id)
       && (program.id !== "epreuves-forge" || Programs.isForgeAccessible()));
     const previous = profile.heroPlanning;
-    const programId = available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
+    const active = State.getActiveProgramId();
+    const dragonSelected = focus === "affinement-silhouette"
+      || (["perte-poids", "posture-stabilite"].includes(focus) && dragonLevels.includes(active));
+    const dragonNext = dragonSelected && (dragonLevels.find((id) => !State.isGoalProgramComplete(id)) || dragonLevels.at(-1));
+    const programId = dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
       || available.at(-1)?.id || goal?.recommendedProgramId;
     profile.heroPlanning = {
       goalId: State.getGoalId(), focus, programId,
-      ...(previous?.focus === focus && previous.complements && { complements: previous.complements })
+      ...(previous?.focus === focus && previous.complements && { complements: previous.complements }),
+      ...(previous?.focus === focus && previous.dragonComplements && { dragonComplements: previous.dragonComplements })
     };
     profile.planningMode = "personalized";
     profile.weightPlanningEnabled = false;
@@ -171,7 +180,7 @@
       const metadata = Catalogue.getMetadata(id);
       if (!exercise || !metadata || !rule.families.includes(metadata.family) || coach?.paused.includes(id)) return [];
       const result = Catalogue.resolveMovement({ exerciseId: id, unit: exercise.unit }, sport, {
-        maxIntensity: rule.effortMax <= 4 ? "light" : "moderate"
+        maxIntensity: rule.effortMax <= 4 || recovery() === "tired" ? "light" : "moderate"
       });
       return result.status === "keep" ? [exercise] : [];
     });
@@ -202,6 +211,12 @@
     const profileCap = window.FitnessRpgSport.getTrainingRecommendation(sport)?.initialMinutes ?? sport.preferredDuration;
     const minutes = Math.min(profileCap, rule.volume.kind.endsWith("Minutes") ? rule.volume.range[1] : profileCap)
       * Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
+    const dragon = window.FitnessRpgDragon;
+    if (dragon?.levels.includes(id) && dragon.adaptWorkout) {
+      return dragon.adaptWorkout(workout, sport, {
+        minutes, focus, paused: coach?.paused, light: readiness === "tired" || checked.status === "adapt"
+      });
+    }
     const levelFactor = selection().programId ? ({ beginner: 0.75, intermediate: 1, advanced: 1.15 }[sport.level] || 1) : 1;
     const moves = (workout.exercises || []).map(item => {
       if (boss || !rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family)) return item;
@@ -210,7 +225,7 @@
       return { ...item, amount: Math.max(item.unit === "min" ? 0.5 : 1,
         item.unit === "min" ? Math.round(item.amount * factor * 2) / 2 : Math.round(item.amount * factor)) };
     });
-    const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate" };
+    const options = { maxIntensity: rule.effortMax <= 4 || readiness === "tired" ? "light" : "moderate", paused: coach?.paused };
     // Preserve campaign structure and boss rules; prioritize compatible movements
     // when the available time requires a shorter session.
     const preferred = item => rule.families.includes(Catalogue.getMetadata(item.exerciseId)?.family);
@@ -345,9 +360,14 @@
       from: weekKeys.filter((date) => date < today).length,
       used: [...completedThisWeek.keys()]
     });
-    const complements = checked.rule && !window.FitnessRpgAdaptiveCoach?.adjustment().blocked
-      ? compatibleComplements(checked.rule, sport) : [];
-    const two = [0, 1].map((index) => complements.find((item) => item.id === saved.complements?.[index]) || complements[index % complements.length]);
+    const isDragon = window.FitnessRpgDragon?.levels.includes(id);
+    const dragonDays = isDragon && checked.rule
+      ? Programs.getProgramDaysForWeek(id, weekNumber).filter((day) =>
+        day.optional && !State.getProgramComplementCompletion(id, weekNumber, day.day)) : [];
+    const complements = compatibleComplements(checked.rule, sport);
+    const selectionKey = isDragon ? "dragonComplements" : "complements";
+    const two = [0, 1].map((index) => complements.find((item) => item.id === saved[selectionKey]?.[index])
+      || (isDragon ? null : complements[index % complements.length]));
     const plannedDays = pending.slice(0, slots.essentials.length);
     const optional = two.map((exercise) => plannedComplement(id, exercise));
     const bossIndex = [5, 6, 4, 3, 2, 1, 0].find((index) => !slots.essentials.includes(index)
@@ -355,16 +375,25 @@
     const usableOptional = [...new Map(optional.filter(Boolean).map((item) => [item.exercise.id, item])).values()];
     const endurance = planning().recordedDays(weekKeys, { includeManual: false });
     const minutes = (value) => (Math.round(value * 10) / 10).toLocaleString("fr-FR");
-    const complementButton = ({ exercise, seconds }) =>
-      `<button type="button" class="secondary-btn" data-hero-plan="start-complement" data-exercise="${exercise.id}">Démarrer ${escape(exercise.title)} · ${minutes(seconds / 60)} min</button>`;
+    const complementButton = ({ exercise, amount, seconds }) => {
+      const dose = exercise.unit === "répétitions" ? `${amount} répétitions` : `${minutes(seconds / 60)} min`;
+      return `<button type="button" class="secondary-btn" data-hero-plan="start-complement" data-exercise="${exercise.id}">Démarrer ${escape(exercise.title)} · ${dose}</button>`;
+    };
 
-    if (optionalSection && usableOptional.length) optionalSection.innerHTML = usableOptional.map(complementButton).join("");
+    const dragonActions = (day) => Render.planningActionsHtml((action) =>
+      `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, {
+        canStart: !repeat && Boolean(adaptWorkout(id, day)?.exercises.length)
+      });
+    const dragonDaysHtml = dragonDays.map((day) => `<div><strong>${escape(day.title)}</strong>
+      <span> · ${minutes(adaptWorkout(id, day)?.minutes || 0)} min max</span>${dragonActions(day)}</div>`).join("");
+    const optionalHtml = dragonDaysHtml + usableOptional.map(complementButton).join("");
+    if (optionalSection && optionalHtml) optionalSection.innerHTML = optionalHtml;
     summary.innerHTML = `<div class="planning-compact-header"><strong>${escape(program?.title || "Aucun programme actif")}</strong>
       <span>Semaine ${weekNumber} · ${essential.filter((day) => done.has(Number(day.day))).length}/${essential.length} séances essentielles validées</span></div>
       ${optionalSection ? "" : `<p id="heroEnduranceTotals">Endurance aujourd’hui · ${minutes(endurance.get(today) || 0)} min<br>
         Endurance cette semaine · ${minutes([...endurance.values()].reduce((total, value) => total + value, 0))} min</p>`}
-      ${!optionalSection && usableOptional.length ? `<section aria-label="Exercices facultatifs"><h2>Exercices facultatifs</h2>
-        ${usableOptional.map(complementButton).join("")}</section>` : ""}
+      ${!optionalSection && optionalHtml ? `<section aria-label="Exercices facultatifs"><h2>Exercices facultatifs</h2>
+        ${optionalHtml}</section>` : ""}
       ${optionalSection ? "" : recoveryHtml()}
       ${window.FitnessRpgAdaptiveCoach?.planningHtml("data-hero-plan", saved.focus) || ""}
       <details><summary>Repères d’entraînement</summary>${window.FitnessRpgSport.trainingRecommendationHtml(sport)}</details>
@@ -379,10 +408,11 @@
       ${bossUnlocked && !bossDefeated && checked.rule && (!optionalSection || bossIndex == null) ? '<button type="button" class="secondary-btn" data-hero-plan="boss">Voir la mission du boss</button>' : ""}
       ${essential.length && pending.length === 0 && checked.rule ? '<button type="button" class="secondary-btn" data-hero-plan="repeat">Recommencer cette semaine</button>' : ""}
       ${complements.length ? `<details><summary>Changer les exercices facultatifs</summary>
-        ${two.map((selected, index) => `<label>Complément ${index + 1} <select id="heroComplement${index}">
-          ${complements.map((item) => `<option value="${item.id}" ${item.id === selected.id ? "selected" : ""}>${escape(item.title)}</option>`).join("")}</select></label>`).join("")}
+        ${two.map((selected, index) => `<label>${isDragon ? "Exercice au choix" : "Complément"} ${index + 1} <select id="heroComplement${index}">
+          ${isDragon ? '<option value="">Aucun exercice au choix</option>' : ""}
+          ${complements.map((item) => `<option value="${item.id}" ${item.id === selected?.id ? "selected" : ""}>${escape(item.title)}</option>`).join("")}</select></label>`).join("")}
         <button type="button" class="secondary-btn" data-hero-plan="complements">Enregistrer les compléments</button></details>`
-        : "<p>Compléments facultatifs · aucune suggestion compatible pour le moment.</p>"}
+        : isDragon ? "" : "<p>Compléments facultatifs · aucune suggestion compatible pour le moment.</p>"}
       ${window.FitnessRpgHeroDashboard?.html(checked.rule) || ""}
       ${window.FitnessRpgWeightDashboard?.heroRewardsHtml(rewardEligibility()) || ""}`;
 
@@ -408,7 +438,9 @@
     };
     grid.innerHTML = labels.map((label, index) => {
       const day = plannedDays[slots.essentials.indexOf(index)];
-      const complement = optional[slots.extras.indexOf(index)];
+      const extraIndex = slots.extras.indexOf(index);
+      const complement = isDragon ? null : optional[extraIndex];
+      const dragonDay = dragonDays[extraIndex];
       const adapted = day && adaptWorkout(id, day);
       const completed = completedThisWeek.get(index);
       const bossCard = index === bossIndex && boss && optionalSection
@@ -420,6 +452,7 @@
         ${Render.planningActionsHtml((action) => `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, {
           canStart: adapted.exercises.length > 0 && (!repeat || Number(day.day) === repeat.nextDay)
         })}`
+        : dragonDay ? `<h2>${escape(dragonDay.title)}</h2><p>Complément facultatif</p>${dragonActions(dragonDay)}`
         : complement ? `<h2>${escape(complement.exercise.title)}</h2><p>Complément facultatif</p>
           ${complementButton(complement)}` : bossCard || "<h2>Repos</h2>";
       return `<article class="planning-day-card card${weekKeys[index] === today ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong>${weekKeys[index] === today ? "<span>Aujourd’hui</span>" : ""}</div>${content}${activityHtml(weekKeys[index])}</article>`;
@@ -476,6 +509,7 @@
       if (!planned) return;
       window.FitnessRpgExercises.runTimer({
         exercise,
+        title: exercise.unit === "répétitions" ? `${exercise.title} · ${planned.amount} répétitions` : exercise.title,
         seconds: planned.seconds,
         context: { kind: "free", amount: planned.amount }
       });
@@ -486,8 +520,9 @@
       if (action === "complements") {
         const compatible = compatibleComplements(assess()?.rule, State.getSportProfile());
         const ids = [0, 1].map((index) => document.querySelector(`#heroComplement${index}`).value);
-        if (!ids.every((id) => compatible.some((item) => item.id === id))) return;
-        saved.complements = ids;
+        const isDragon = window.FitnessRpgDragon?.levels.includes(primaryProgramId());
+        if (!ids.every((id) => (isDragon && !id) || compatible.some((item) => item.id === id))) return;
+        saved[isDragon ? "dragonComplements" : "complements"] = ids;
       } else if (action === "exercise") {
         window.FitnessRpgNavigation.openExercises();
         window.FitnessRpgExercises.openExerciseDetails(button.dataset.exercise);

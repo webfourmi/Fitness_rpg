@@ -6,7 +6,8 @@ window.FitnessRpgCamp = (() => {
     cape: "Cape",
     broche: "Accessoire",
     aura: "Aura",
-    arm: "Brassard"
+    arm: "Brassard",
+    belt: "Ceinture"
   };
   const catalog = [
     { id: "garnet-headband", slot: "head", name: "Bandeau grenat", price: 40, style: "grenat" },
@@ -37,6 +38,11 @@ window.FitnessRpgCamp = (() => {
     { id: "trophy-forge-cape", programId: "forge-guerrier", week: 4, badgeId: "seigneur-forge-vaincu",
       name: "Cape de la Forge", slot: "cape", style: "aventurier", variant: "trophee-braise", art: "ember" }
   ];
+  const dragonRewards = window.FitnessRpgDragon?.rewards || {};
+  const dragonBelts = Object.entries(dragonRewards).map(([programId, reward]) => ({
+    id: `belt-${programId}`, programId, name: reward.belt, slot: "belt", style: "dragon-belt",
+    mark: reward.mark, color: reward.color
+  }));
   const campaignTrophies = [
     { programId: "epreuves-forge", name: "Sceau de la Forge", slot: "broche", style: "dragon", mark: "⚒", color: "#e59a66" },
     { programId: "eveil-heros", name: "Broche de l’Aube", slot: "broche", style: "dragon", mark: "☀", color: "#e4a954" },
@@ -48,7 +54,10 @@ window.FitnessRpgCamp = (() => {
     { programId: "sanctuaire-voyageur", name: "Broche du Refuge", slot: "broche", style: "dragon", mark: "❧", color: "#72ca9d" },
     { programId: "maitre-flux", name: "Aura du Courant", slot: "aura", style: "lunaire", mark: "≈", color: "#5ce2d9" },
     { programId: "archimage-corps", name: "Étole de l’Archimage", slot: "cape", style: "aventurier", mark: "✧", color: "#ebdcef" },
-    { programId: "grand-maitre-arcanes", name: "Diadème des Arcanes", slot: "head", style: "grenat", mark: "✦", color: "#be91ef" }
+    { programId: "grand-maitre-arcanes", name: "Diadème des Arcanes", slot: "head", style: "grenat", mark: "✦", color: "#be91ef" },
+    ...Object.entries(dragonRewards).map(([programId, reward]) => ({
+      programId, name: reward.trophy, slot: "broche", style: "dragon", mark: reward.mark, color: reward.color
+    }))
   ].map(item => ({ ...item, id: "trophy-campaign-" + item.programId }))
     .concat(trophies.filter(item => item.week === 4));
   const weightTrophies = [
@@ -57,7 +66,7 @@ window.FitnessRpgCamp = (() => {
     { id: "weight-rest", name: "Sage du campement", slot: "cape", style: "aventurier", mark: "❧", color: "#82b292" },
     { id: "weight-phoenix", name: "Phénix de la renaissance", slot: "aura", style: "solaire", mark: "✦", color: "#f98f55" }
   ];
-  const trophyCatalogVersion = 3;
+  const trophyCatalogVersion = 4;
   const shopSelection = Object.create(null);
   let titleIndex = 0;
   const freezePrice = 60;
@@ -91,11 +100,11 @@ window.FitnessRpgCamp = (() => {
 
   function getTrophy(id) {
     return trophies.find(item => item.id === id) || campaignTrophies.find(item => item.id === id)
-      || weightTrophies.find(item => item.id === id);
+      || weightTrophies.find(item => item.id === id) || dragonBelts.find(item => item.id === id);
   }
 
   function itemArtwork(item) {
-    const marks = { head: "♢", broche: "✦", outfit: "◆", cape: "❖", aura: "◉", arm: "◆" };
+    const marks = { head: "♢", broche: "✦", outfit: "◆", cape: "❖", aura: "◉", arm: "◆", belt: "◆" };
     return `<span class="trophy-display" aria-hidden="true"><span class="trophy-art trophy-art--${item.art || "emblem"}"
       style="color:${item.color || "#e4c08a"}">${item.art ? "" : item.mark || marks[item.slot]}</span></span>`;
   }
@@ -104,10 +113,12 @@ window.FitnessRpgCamp = (() => {
     const item = campaignTrophies.find(trophy => trophy.programId === programId);
     if (!item) return "";
     const owned = state().getProfile()?.camp?.owned.includes(item.id);
+    const dragon = dragonRewards[programId];
     return `<aside class="program-trophy" aria-label="Trophée du programme">
       ${itemArtwork(item)}
       <div><strong>${item.name}</strong>
         <p>${owned ? "Dans ton vestiaire" : "Termine les séances et les boss obligatoires du programme."}</p>
+        ${dragon ? `<p>${dragon.belt} · ${dragon.title}</p>` : ""}
       </div>
     </aside>`;
   }
@@ -242,6 +253,8 @@ window.FitnessRpgCamp = (() => {
     const trophy = campaignTrophies.find(item => item.programId === programId);
     if (!trophy || camp.owned.includes(trophy.id) || !isCampaignComplete(programId)) return null;
     camp.owned.push(trophy.id);
+    const belt = dragonBelts.find((item) => item.programId === programId);
+    if (belt && !camp.owned.includes(belt.id)) camp.owned.push(belt.id);
     return trophy.id;
   }
 
@@ -267,6 +280,9 @@ window.FitnessRpgCamp = (() => {
       if (camp.claims[JSON.stringify(["campaign", item.programId])] || isCampaignComplete(item.programId)) {
         pastTrophies.add(item.id);
       }
+    }
+    for (const belt of dragonBelts) {
+      if (pastTrophies.has(`trophy-campaign-${belt.programId}`)) pastTrophies.add(belt.id);
     }
     return { ...camp, owned: [...pastTrophies], trophiesMigrated: true, trophyCatalogVersion };
   }
@@ -393,10 +409,19 @@ window.FitnessRpgCamp = (() => {
     return { name: challengeTitles[challengeId], days: Math.min(days.size, 5) };
   }
 
+  function titleStatus(id, camp) {
+    if (Object.hasOwn(dragonRewards, id)) {
+      const unlocked = camp?.owned.includes(`trophy-campaign-${id}`) === true;
+      return { name: dragonRewards[id].title, unlocked, progress: unlocked ? "Parcours terminé" : "Parcours à terminer" };
+    }
+    const challenge = getChallengeTitle(id === "iron-throne" ? "squats" : id);
+    return challenge && { name: challenge.name, unlocked: challenge.days === 5, progress: `${challenge.days} / 5 jours validés` };
+  }
+
   function getHeroTitle() {
-    const equipped = state().getProfile()?.camp?.heroTitle;
-    const title = getChallengeTitle(equipped === "iron-throne" ? "squats" : equipped);
-    return title?.days === 5 ? title.name : "";
+    const camp = state().getProfile()?.camp;
+    const title = titleStatus(camp?.heroTitle, camp);
+    return title?.unlocked ? title.name : "";
   }
 
   function mutate(action, id) {
@@ -440,8 +465,10 @@ window.FitnessRpgCamp = (() => {
         break;
       case "title-equip": {
         const challengeId = id || "squats";
-        const title = getChallengeTitle(challengeId);
-        if (title?.days !== 5) return "Valide cette épreuve lors de cinq journées distinctes.";
+        const title = titleStatus(challengeId, camp);
+        if (!title?.unlocked) return Object.hasOwn(dragonRewards, challengeId)
+          ? "Termine ce parcours pour obtenir le titre."
+          : "Valide cette épreuve lors de cinq journées distinctes.";
         camp.heroTitle = challengeId;
         message = title.name + " · Titre équipé";
         break;
@@ -522,6 +549,7 @@ window.FitnessRpgCamp = (() => {
       <span class="camp-avatar-clasp"${decoration("broche")} aria-hidden="true"></span>
       <span class="camp-avatar-headband"${decoration("head")} aria-hidden="true"></span>
       <span class="camp-avatar-arm"${decoration("arm")} aria-hidden="true"></span>
+      <span class="camp-avatar-belt"${decoration("belt")} aria-hidden="true"></span>
       ${familiar?.image ? `<img class="camp-avatar-familiar" src="${escape(familiar.image)}" alt="${escape(familiar.name)}">` : ""}
     </div>`;
   }
@@ -530,6 +558,7 @@ window.FitnessRpgCamp = (() => {
     if (weightTrophies.includes(item)) return "Trophée · Parcours du héros";
     if (item.programId) {
       const title = window.FitnessRpgPrograms?.getProgram?.(item.programId)?.title || item.programId;
+      if (item.slot === "belt") return `Équipement · ${title} · Programme terminé`;
       if (campaignTrophies.includes(item)) return `Trophée · ${title} · Programme terminé`;
       return `Trophée · ${title} · Boss de la semaine ${item.week}`;
     }
@@ -625,17 +654,19 @@ window.FitnessRpgCamp = (() => {
     }).join("");
     const equippedTitle = getHeroTitle();
     const titlesOpen = Boolean(root.querySelector?.("#campTitles[open]"));
-    const titles = (window.FitnessRpgChallenges?.CHALLENGES || []).flatMap((challenge) => {
-      const title = getChallengeTitle(challenge.id);
+    const titleSources = [...(window.FitnessRpgChallenges?.CHALLENGES || []),
+      ...Object.keys(dragonRewards).map((id) => ({ id, name: window.FitnessRpgPrograms.getProgram(id).title }))];
+    const titles = titleSources.flatMap((challenge) => {
+      const title = titleStatus(challenge.id, camp);
       if (!title) return [];
       const equipped = equippedTitle === title.name;
       return [`<li class="camp-item">
             <div><strong>${title.name}</strong><small>${renderer.escapeHtml(challenge.name)}</small>
-              <small>${title.days} / 5 jours validés${equipped ? " · Équipé" : ""}</small>
+              <small>${title.progress}${equipped ? " · Équipé" : ""}</small>
             </div>
             <button class="secondary-btn" type="button" data-camp-item="${challenge.id}"
               data-camp-action="${equipped ? "title-remove" : "title-equip"}"
-              ${title.days < 5 ? "disabled" : ""}>${equipped ? "Retirer le titre" : "Équiper le titre"}</button>
+              ${title.unlocked ? "" : "disabled"}>${equipped ? "Retirer le titre" : "Équiper le titre"}</button>
           </li>`];
     });
     titleIndex = Math.min(titleIndex, Math.max(0, titles.length - 1));
