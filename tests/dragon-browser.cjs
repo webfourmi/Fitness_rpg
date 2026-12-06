@@ -90,9 +90,17 @@ async function verifyInstallation(page, browser, url) {
   try {
     await browser.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
     await browser.send("PWA.getOsAppState", { manifestId: url });
+    console.log("Installation réelle de la PWA et état OS vérifiés dans un profil Chrome isolé.");
     await browser.send("PWA.changeAppUserSettings", { manifestId: url, displayMode: "standalone" });
-    const { targetId } = await browser.send("PWA.launch", { manifestId: url });
-    const installed = await attach(browser, targetId);
+    const { targetInfos } = await browser.send("Target.getTargets");
+    const openPages = new Set(targetInfos.map((target) => target.targetId));
+    await browser.send("PWA.launch", { manifestId: url });
+    const nativePage = await until(async () => {
+      const current = await browser.send("Target.getTargets");
+      return current.targetInfos.find((target) => target.type === "page"
+        && !openPages.has(target.targetId) && target.url === url);
+    }, "Chrome n’a pas ouvert de page pour l’application installée");
+    const installed = await attach(browser, nativePage.targetId);
     await until(async () => {
       const result = await installed.send("Runtime.evaluate", {
         expression: `matchMedia("(display-mode: standalone)").matches && window.FitnessRpgConfig?.version === "${version}"`,
@@ -100,7 +108,7 @@ async function verifyInstallation(page, browser, url) {
       });
       return result.result.value;
     }, "L’application installée ne s’est pas ouverte en mode autonome");
-    console.log("Installation réelle de la PWA, état OS et lancement autonome vérifiés dans un profil Chrome isolé.");
+    console.log("L’application installée a démarré en mode autonome.");
   } catch (error) {
     if (process.env.DRAGON_REQUIRE_INSTALL === "1") throw error;
     if (!/wasn't found|not supported|not implemented/i.test(error.message)) throw error;
