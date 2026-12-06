@@ -2,7 +2,7 @@ name: Tests Fitness RPG
 
 on:
   push:
-    branches: [main, revision-forge-intermediaire-20261119, v7.1.0-ceinture-dragon]
+    branches: [main, revision-forge-intermediaire-20261119]
   pull_request:
     branches: [main]
   workflow_dispatch:
