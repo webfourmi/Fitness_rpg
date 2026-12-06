@@ -31,30 +31,37 @@ async function until(check, label, timeout = 15_000) {
   throw new Error(`${label}${error ? ` (${error.message})` : ""}`);
 }
 
-async function connection(url) {
-  const socket = new WebSocket(url);
+function connection(input, output) {
   const callbacks = new Map();
   let nextId = 0;
-  socket.addEventListener("message", ({ data }) => {
-    const message = JSON.parse(data);
-    const callback = callbacks.get(message.id);
-    if (!callback) return;
-    callbacks.delete(message.id);
-    clearTimeout(callback.timeout);
-    if (message.error) callback.reject(new Error(message.error.message));
-    else callback.resolve(message.result);
+  let buffer = "";
+  output.setEncoding("utf8");
+  output.on("data", (chunk) => {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf("\0")) >= 0) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      const callback = callbacks.get(message.id);
+      if (!callback) continue;
+      callbacks.delete(message.id);
+      clearTimeout(callback.timeout);
+      if (message.error) callback.reject(new Error(message.error.message));
+      else callback.resolve(message.result);
+    }
   });
-  await once(socket, "open");
-  socket.addEventListener("close", () => {
+  const disconnect = () => {
     for (const { timeout, reject } of callbacks.values()) {
       clearTimeout(timeout);
       reject(new Error("La connexion DevTools est fermée."));
     }
     callbacks.clear();
-  });
+  };
+  output.once("close", disconnect);
+  input.on("error", disconnect);
   return {
-    close: () => socket.close(),
-    send(method, params = {}) {
+    close: () => input.end(),
+    send(method, params = {}, sessionId) {
       return new Promise((resolve, reject) => {
         const id = ++nextId;
         const timeout = setTimeout(() => {
@@ -62,13 +69,18 @@ async function connection(url) {
           reject(new Error(`Délai dépassé pour ${method}`));
         }, 12_000);
         callbacks.set(id, { resolve, reject, timeout });
-        socket.send(JSON.stringify({ id, method, params }));
+        input.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
       });
     }
   };
 }
 
-async function verifyInstallation(page, url) {
+async function attach(browser, targetId) {
+  const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
+  return { send: (method, params) => browser.send(method, params, sessionId) };
+}
+
+async function verifyInstallation(page, browser, url) {
   const manifest = await page.send("Page.getAppManifest");
   const parsed = JSON.parse(manifest.data);
   assert.equal(parsed.display, "standalone");
@@ -76,10 +88,19 @@ async function verifyInstallation(page, url) {
   assert.ok(parsed.icons.some((icon) => icon.sizes === "192x192"));
   assert.ok(parsed.icons.some((icon) => icon.sizes === "512x512"));
   try {
-    await page.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
-    console.log("Chrome a terminé la commande d’installation.");
-    await page.send("PWA.getOsAppState", { manifestId: url });
-    console.log("Installation réelle de la PWA et état OS vérifiés dans un profil Chrome isolé.");
+    await browser.send("PWA.install", { manifestId: url, installUrlOrBundleUrl: url });
+    await browser.send("PWA.getOsAppState", { manifestId: url });
+    await browser.send("PWA.changeAppUserSettings", { manifestId: url, displayMode: "standalone" });
+    const { targetId } = await browser.send("PWA.launch", { manifestId: url });
+    const installed = await attach(browser, targetId);
+    await until(async () => {
+      const result = await installed.send("Runtime.evaluate", {
+        expression: `matchMedia("(display-mode: standalone)").matches && window.FitnessRpgConfig?.version === "${version}"`,
+        returnByValue: true
+      });
+      return result.result.value;
+    }, "L’application installée ne s’est pas ouverte en mode autonome");
+    console.log("Installation réelle de la PWA, état OS et lancement autonome vérifiés dans un profil Chrome isolé.");
   } catch (error) {
     if (process.env.DRAGON_REQUIRE_INSTALL === "1") throw error;
     if (!/wasn't found|not supported|not implemented/i.test(error.message)) throw error;
@@ -121,27 +142,21 @@ async function main() {
     ...(process.env.CHROME_HEADED === "1" ? [] : ["--headless"]),
     "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage", "--no-proxy-server",
     "--disable-background-networking", "--disable-component-update",
-    "--remote-debugging-port=0", `--user-data-dir=${profileDir}`, "about:blank"
+    "--remote-debugging-pipe", `--user-data-dir=${profileDir}`, "about:blank"
   ], {
-    stdio: ["ignore", "ignore", "pipe"],
+    stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
     env: { ...process.env, XDG_DATA_HOME: path.join(profileDir, "xdg-data"), XDG_CONFIG_HOME: path.join(profileDir, "xdg-config") }
   });
   let chromeStderr = "";
   chrome.stderr.on("data", (chunk) => { chromeStderr = (chromeStderr + chunk.toString()).slice(-4000); });
   let launchError;
   chrome.on("error", (error) => { launchError = error; });
-  let page, browser;
+  const browser = connection(chrome.stdio[3], chrome.stdio[4]);
   try {
-    const portFile = path.join(profileDir, "DevToolsActivePort");
-    await until(() => fs.existsSync(portFile), "Chrome n’a pas ouvert de port DevTools");
-    if (launchError) throw launchError;
-    const port = fs.readFileSync(portFile, "utf8").split("\n")[0];
-    const debug = `http://127.0.0.1:${port}`;
-    const targets = await (await fetch(debug + "/json/list")).json();
-    page = await connection(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
-    const info = await (await fetch(debug + "/json/version")).json();
-    browser = await connection(info.webSocketDebuggerUrl);
-    console.log(`Recette avec ${info.Browser}.`);
+    const info = await browser.send("Browser.getVersion");
+    console.log(`Recette avec ${info.product}.`);
+    const { targetInfos } = await browser.send("Target.getTargets");
+    const page = await attach(browser, targetInfos.find((target) => target.type === "page").targetId);
     const run = async (expression) => {
       const result = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
@@ -160,7 +175,7 @@ async function main() {
     await page.send("Network.enable");
     await width(390);
     await page.send("Page.navigate", { url });
-    await until(() => run("window.FitnessRpgConfig?.version === '7.0.35' && Boolean(navigator.serviceWorker.controller)"),
+    await until(() => run("document.readyState === 'complete' && window.FitnessRpgConfig?.version === '7.0.35' && Boolean(navigator.serviceWorker.controller)"),
       "V7.0.35 sans service worker actif");
     await run(`(() => {
       const state = window.FitnessRpgState;
@@ -178,7 +193,7 @@ async function main() {
       "Le bouton Installer la mise à jour est resté masqué");
     assert.match(await run('document.querySelector("#pwaUpdateButton").textContent.trim()'), /Installer la mise à jour/);
     await click("#pwaUpdateButton");
-    await until(() => run(`window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && Boolean(navigator.serviceWorker.controller)`),
+    await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && Boolean(navigator.serviceWorker.controller)`),
       "V7.1.0 non chargée après activation");
     await until(() => run(`caches.has("fitness-rpg-static-v${version}")`), "Cache V7.1.0 absent");
     assert.equal(await run(`(() => {
@@ -225,7 +240,7 @@ async function main() {
 
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");
-    await until(() => run(`window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && !navigator.onLine`),
+    await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && !navigator.onLine`),
       "Rechargement hors connexion incomplet");
     assert.equal(await run(`(async () => {
       const image = new Image();
@@ -235,17 +250,16 @@ async function main() {
     })()`), true);
     console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
     await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-    await verifyInstallation(page, url);
+    await verifyInstallation(page, browser, url);
   } catch (error) {
     if (launchError) throw launchError;
     if (chrome.exitCode !== null) throw new Error(chromeStderr || error.message, { cause: error });
     throw error;
   } finally {
-    if (browser && chrome.exitCode === null && chrome.signalCode === null) {
+    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
       await Promise.race([browser.send("Browser.close").catch(() => {}), delay(1000)]);
     }
-    page?.close();
-    browser?.close();
+    browser.close();
     if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
       const exited = once(chrome, "exit");
       chrome.kill();
