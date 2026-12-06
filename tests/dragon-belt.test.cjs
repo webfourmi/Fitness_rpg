@@ -304,3 +304,46 @@ test("le complément d’endurance est comptabilisé une fois et les mesures par
   assert.equal(loaded.FitnessRpgDragon.series().hips.at(-1).value, 96);
   assert.equal(loaded.FitnessRpgDragon.series().weight.at(-1).value, 72.5);
 });
+
+test("les choix du planning donnent accès aux exercices Dragon selon le niveau, la priorité et les contraintes", () => {
+  const app = boot(integrated);
+  const { FitnessRpgHeroPlanning: hero, FitnessRpgGoalRules: rules } = app;
+  const idsFor = (focus, sport) =>
+    Array.from(hero.compatibleComplements(rules.getRule(focus, sport.level), sport), (exercise) => exercise.id);
+  const beginner = { level: "beginner", equipment: [], trainingProfile: { activity: "regular", noImpact: true } };
+  const introductory = idsFor("posture-stabilite", beginner);
+  assert.ok(introductory.includes("dragon_mermaid"));
+  assert.ok(!introductory.includes("dragon_wall_plank"));
+  assert.ok(!introductory.includes("dragon_pallof_press"));
+  assert.ok(!idsFor("endurance", beginner).includes("dragon_mermaid"));
+
+  const advanced = { ...beginner, level: "advanced", equipment: ["wall", "resistance-band", "dumbbells"] };
+  const options = idsFor("affinement-silhouette", advanced);
+  for (const id of ["dragon_pallof_press", "dragon_wall_plank", "dragon_suitcase_carry"]) assert.ok(options.includes(id));
+  assert.ok(!idsFor("affinement-silhouette", { ...advanced, smallSpace: true }).includes("dragon_suitcase_carry"));
+  assert.ok(!idsFor("posture-stabilite", { ...advanced, trainingProfile: { limitations: ["shoulders"] } }).includes("dragon_mermaid"));
+  assert.deepEqual(idsFor("posture-stabilite", { ...advanced, trainingProfile: { medicalRestriction: true } }), []);
+});
+
+test("la variante Dragon conserve la dose et affiche sa consigne dans une séance personnalisée existante", () => {
+  const app = boot(integrated);
+  const { FitnessRpgState: state, FitnessRpgHeroPlanning: hero, FitnessRpgExerciseAdaptation: adaptation } = app;
+  state.setProfile(state.createDefaultProfile({ name: "Draco", goalId: "gainage" }));
+  const sport = state.updateSportProfile({
+    level: "beginner", preferredDuration: 10, equipment: ["wall"],
+    trainingProfile: { activity: "regular", limitations: ["knees"] }
+  });
+  assert.equal(hero.saveSettings("posture-stabilite", sport), true);
+  const source = { exerciseId: "knee_plank", unit: "sec", amount: 20, cue: "Pose les genoux au sol." };
+  const resolved = adaptation.resolveMovement(source, sport);
+  assert.equal(resolved.status, "replace");
+  assert.equal(resolved.item.exerciseId, "dragon_wall_plank");
+  assert.equal(resolved.item.amount, 20);
+  assert.equal(resolved.item.unit, "sec");
+  assert.match(resolved.item.cue, /mur/);
+  assert.equal(source.exerciseId, "knee_plank");
+  assert.equal(adaptation.resolveMovement(source, { ...sport, equipment: [] }).status, "skip");
+  assert.equal(adaptation.resolveMovement(source, sport, { paused: ["dragon_wall_plank"] }).status, "skip");
+  const planned = hero.adaptWorkout(state.profile.heroPlanning.programId, { exercises: [source] });
+  assert.equal(planned.exercises[0].exerciseId, "dragon_wall_plank");
+});

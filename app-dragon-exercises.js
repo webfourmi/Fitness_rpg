@@ -6,7 +6,7 @@
 
   function add(id, title, family, categoryId, options) {
     const { level = "beginner", unit = "répétitions", equipment = [], fallback,
-      joints = [], balance = "low", effort = "light", muscles, move, breath,
+      joints = [], balance = "low", effort = "light", limitedSpace = true, muscles, move, breath,
       avoid, caution, easy, harder } = options;
     const homme = `assets/exercices/dragon/homme_${id}.webp`;
     const femme = `assets/exercices/dragon/femme_${id}.webp`;
@@ -24,7 +24,7 @@
         { label: "Découverte", description: easy },
         { label: "Progression", description: harder }
       ],
-      dragonMovement: { standing: true, family, level, effort, equipment, joints, balance, muscles, fallback, easy },
+      dragonMovement: { standing: true, family, level, effort, equipment, joints, balance, limitedSpace, muscles, fallback, easy },
     });
   }
 
@@ -128,7 +128,7 @@
   });
 
   add("suitcase_carry", "Marche du porteur unilatéral", "carry", "strength", {
-    level: "advanced", unit: "sec", equipment: ["dumbbells"], fallback: "dragon_wall_side_plank",
+    level: "advanced", unit: "sec", limitedSpace: false, equipment: ["dumbbells"], fallback: "dragon_wall_side_plank",
     joints: ["shoulders", "back", "hips"], balance: "moderate",
     muscles: ["obliques", "carré des lombes", "avant-bras"],
     move: "Tiens une charge légère le long d'une cuisse, marche lentement sur un sol plat, puis change de main à l'arrêt.",
@@ -147,7 +147,7 @@
   });
 
   add("standard_bearer", "Marche du porte-étendard", "carry", "strength", {
-    level: "advanced", unit: "sec", equipment: ["dumbbells"], fallback: "dragon_split_arm_reach",
+    level: "advanced", unit: "sec", limitedSpace: false, equipment: ["dumbbells"], fallback: "dragon_split_arm_reach",
     joints: ["shoulders", "elbows", "back", "hips"], balance: "moderate",
     muscles: ["abdominaux", "deltoïdes", "stabilisateurs de l'omoplate"],
     move: "Pose un haltère léger près de l'épaule, poignet droit et coude sous la charge. Marche lentement sans décaler les côtes.",

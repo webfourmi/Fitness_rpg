@@ -146,13 +146,35 @@
     ["heavy_bag_rounds", "cardio", "advanced", "vigorous", [...lower, ...upper], { equipment: ["punching-bag"], automatic: false, muscles: ["épaules", "tronc", "membres inférieurs"] }],
     ["bike_acceleration", "cardio", "intermediate", "vigorous", legs, { equipment: ["bicycle"], variants: ["bike", "slow_walk"], limitedSpace: false }]
   ];
-  const catalogue = Object.freeze({
+  const baseCatalogue = {
     ...existing,
     ...Object.fromEntries(groups.flatMap(([ids, ...metadata]) =>
-      ids.split(" ").map((id) => [id, movement(...metadata)]))),
-    ...Object.fromEntries(data.exercises.filter((exercise) => exercise.dragonMovement).map((exercise) => {
+      ids.split(" ").map((id) => [id, movement(...metadata)])))
+  };
+  const dragonExercises = data.exercises.filter((exercise) => exercise.dragonMovement);
+  if (dragonExercises.length) {
+    // Ces gestes au mur gardent le type d’effort et la dose des exercices au sol.
+    const standingVariants = {
+      core: "dragon_wall_plank",
+      knee_plank: "dragon_wall_plank",
+      side_plank: "dragon_wall_side_plank",
+      side_plank_knees: "dragon_wall_side_plank"
+    };
+    for (const [id, variant] of Object.entries(standingVariants)) {
+      const current = baseCatalogue[id];
+      baseCatalogue[id] = Object.freeze({ ...current, variants: Object.freeze([variant, ...current.variants]) });
+    }
+  }
+  const dragonVariants = {
+    dragon_pallof_press: ["dragon_split_arm_reach"],
+    dragon_anti_rotation_step: ["dragon_split_arm_reach"]
+  };
+  const catalogue = Object.freeze({
+    ...baseCatalogue,
+    ...Object.fromEntries(dragonExercises.map((exercise) => {
       const item = exercise.dragonMovement;
-      return [exercise.id, movement(item.family, item.level, item.effort, item.joints, item)];
+      const variants = [item.fallback, ...(dragonVariants[exercise.id] || [])].filter(Boolean);
+      return [exercise.id, movement(item.family, item.level, item.effort, item.joints, { ...item, variants })];
     }))
   });
 
@@ -171,6 +193,7 @@
 
     const source = getMetadata(item?.exerciseId);
     if (!source || !source.automatic) return { status: "unreviewed" };
+    if (options.paused?.includes(item.exerciseId)) return { status: "skip" };
 
     const level = difficulty[sport?.level] ?? difficulty.beginner;
     const maxIntensity = profile?.activity === "inactive" || options.maxIntensity === "light" ? intensity.light : intensity.moderate;
@@ -183,6 +206,7 @@
       const movement = catalogue[candidateId];
       const exercise = data.getExerciseById(candidateId);
       return exercise && movement?.automatic && movement.family === source.family
+        && !options.paused?.includes(candidateId)
         && (candidateId === item.exerciseId || unitKind(item.unit) === unitKind(exercise.unit))
         && difficulty[movement.difficulty] <= level
         && intensity[movement.intensity] <= Math.min(maxIntensity, intensity[source.intensity])
@@ -198,13 +222,16 @@
     if (id === item.exerciseId) return { status: "keep", item };
     // La durée conserve l’unité de la séance. Les distances sont propres au mouvement initial.
     const { distanceOptional, distanceKm, ...dose } = item;
-    return { status: "replace", item: { ...dose, exerciseId: id } };
+    const substitute = data.getExerciseById(id);
+    const dragonVariant = substitute.dragonMovement || data.getExerciseById(item.exerciseId)?.dragonMovement;
+    const cue = substitute.shortDescription || substitute.description || substitute.title;
+    return { status: "replace", item: { ...dose, exerciseId: id, ...(dragonVariant && { cue }) } };
   }
 
-  function assessWorkout(workout, sport) {
+  function assessWorkout(workout, sport, options) {
     return {
       workout,
-      movements: (workout?.exercises || []).map((item) => resolveMovement(item, sport))
+      movements: (workout?.exercises || []).map((item) => resolveMovement(item, sport, options))
     };
   }
 
@@ -212,7 +239,11 @@
     const metadata = getMetadata(exercise.id);
     if (!metadata) return [];
 
-    const names = metadata.variants.map((id) => data.getExerciseById(id)?.title).filter(Boolean);
+    const names = metadata.variants.flatMap((id) => {
+      const alternate = data.getExerciseById(id);
+      return alternate && catalogue[id]?.family === metadata.family && unitKind(alternate.unit) === unitKind(exercise.unit)
+        ? [alternate.title] : [];
+    });
     const family = families[metadata.family];
     const impact = metadata.impact === "high" ? "impact élevé" : "sans sauts";
     const lines = [`${family} · ${metadata.automatic ? impact : "adaptation manuelle"}`];

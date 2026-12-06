@@ -244,7 +244,25 @@ async function main() {
     assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souffle du Dragon/);
     assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
     assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
-    console.log("Carnet et planning personnalisé vérifiés. Navigation testée à 390 et 1 280 px.");
+    assert.equal(await run(`(() => {
+      const first = document.querySelector("#heroComplement0");
+      return [...first.options].some((option) => option.value === "dragon_mermaid");
+    })()`), true);
+    await run('document.querySelector("#heroComplement0").value = "dragon_mermaid"');
+    await click('[data-hero-plan="complements"]');
+    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
+    await click('[data-hero-plan="start-complement"][data-exercise="dragon_mermaid"]');
+    assert.equal(await run('window.FitnessRpgState.getActiveTimerSession()?.exerciseId'), "dragon_mermaid");
+    await run(`(() => {
+      window.FitnessRpgExercises.stopTimer();
+      const state = window.FitnessRpgState;
+      state.setActiveProgramId("tour-mage");
+      window.FitnessRpgHeroPlanning.saveSettings("posture-stabilite", state.getSportProfile());
+      window.FitnessRpgRender.renderPlanningPage();
+      return true;
+    })()`);
+    assert.equal(await run(`document.querySelector('#heroComplement0 option[value="dragon_mermaid"]') !== null`), true);
+    console.log("Carnet et planning personnalisé vérifiés. Choix et démarrage d'une fiche Dragon, accès depuis un autre parcours et navigation à 390 et 1 280 px.");
 
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");

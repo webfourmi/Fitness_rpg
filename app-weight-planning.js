@@ -76,7 +76,7 @@
         amount: 15, unit: "sec", instructions: "Garde la main près d’un appui stable et repose le pied dès que nécessaire."
       });
     }
-    const rated = Adaptation.assessWorkout({ exercises: source }, sport).movements;
+    const rated = Adaptation.assessWorkout({ exercises: source }, sport, { paused: coach?.paused }).movements;
     const selected = rated.flatMap((movement) => movement.item && !coach?.paused.includes(movement.item.exerciseId)
       ? [movement.item] : []);
     const base = fitWorkout(selected, minutes);
