@@ -374,3 +374,59 @@ test("deux écritures historiques pour la même séance ne doublent pas l’endu
   assert.equal(plan.recordedDays([date], { includeManual: false }).get(date), 18);
   assert.equal(state.getAllEntries().length, 3);
 });
+
+test("une séance adaptée du Tour du Mage garde l’échauffement, ses deux cycles et le retour au calme", () => {
+  const { state, hero, programs } = boot();
+  state.setGoal("gainage");
+  state.setActiveProgramId("tour-mage");
+  const sport = state.updateSportProfile({
+    level: "beginner", preferredDuration: 15, equipment: ["wall", "mat"],
+    trainingProfile: { activity: "regular" }
+  });
+  assert.equal(hero.saveSettings("posture-stabilite", sport), true);
+  assert.equal(hero.saveRecovery("ready"), true);
+
+  const id = "tour-mage";
+  const source = programs.getProgramDay(id, 1, 3);
+  const original = JSON.stringify(source);
+  const expectedPhases = ["Échauffement", "Centre et bassin · Cycle 1", "Centre et bassin · Cycle 2", "Retour au calme"];
+  const phases = (items) => [...new Set(items.map((item) => item.phase))];
+  const preview = hero.adaptWorkout(id, source);
+  assert.deepEqual(phases(preview.exercises), expectedPhases);
+  const positionByPhase = preview.exercises.map((item) => expectedPhases.indexOf(item.phase));
+  assert.equal(positionByPhase.join(","), Array.from(positionByPhase).sort((a, b) => a - b).join(","));
+  assert.equal(JSON.stringify(source), original);
+
+  const session = state.startProgramSession(id, 1, 3);
+  assert.equal(session.heroPlanningWorkout, true);
+  assert.equal(JSON.stringify(session.adaptedExercises), JSON.stringify(preview.exercises));
+  assert.deepEqual(phases(state.loadActiveProgramSession().adaptedExercises), expectedPhases);
+});
+
+test("l’aperçu conserve l’ordre et distingue la récupération d’un cycle du retour au calme", () => {
+  const { programs } = boot();
+  const phases = [
+    "Échauffement", "Cardio et récupération · Cycle 1", "Récupération",
+    "Cardio et récupération · Cycle 2", "Retour au calme"
+  ];
+  const exercises = phases.map((phase) => ({ phase }));
+  const blocks = programs.getProgramExerciseBlocks(exercises);
+  assert.equal(blocks.map((block) => block.type).join(","), "warmup,phase,phase,phase,cooldown");
+  const displayed = blocks.flatMap((block) => block.cycles.flatMap((cycle) => cycle.items));
+  assert.equal(displayed.map((item) => item.originalIndex).join(","), "0,1,2,3,4");
+  assert.equal(programs.getProgramExerciseStepMeta(exercises, 1).cycleLabel, "Cycle 1");
+  assert.equal(programs.getProgramExerciseStepMeta(exercises, 3).cycleLabel, "Cycle 2");
+});
+
+test("le planning Perte de poids place les ajouts après le travail principal et avant le retour au calme", () => {
+  const { state, plan, programs } = boot();
+  const sport = state.updateSportProfile({
+    level: "beginner", preferredDuration: 12, equipment: ["chair", "wall"],
+    trainingProfile: { activity: "regular", ageGroup: "18-39" }
+  });
+  const workout = programs.getProgramDay("coeur-dragon", 3, 1);
+  const result = plan.adaptWorkout("coeur-dragon", workout, { dayNumber: 3, sport });
+  const phases = [...new Set(result.exercises.map((item) => item.phase))];
+  assert.deepEqual(phases, ["Échauffement", "Endurance", "Renforcement", "Retour au calme"]);
+  assert.ok(result.exercises.some((item) => item.exerciseId === "chair_squat"));
+});

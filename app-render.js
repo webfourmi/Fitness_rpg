@@ -1780,8 +1780,8 @@ window.FitnessRpgRender.renderProgramExerciseBlocksHtml = function renderProgram
       : "";
 
     const cyclesHtml = (block.cycles || []).map((cycle) => {
-      const titleHtml = cycleCount > 1
-        ? `<h4>🔁 Cycle ${cycle.number} / ${cycleCount}</h4>`
+      const titleHtml = cycle.explicit || cycleCount > 1
+        ? `<h4>🔁 Cycle ${cycle.number}</h4>`
         : "";
 
       const itemsHtml = (cycle.items || []).map((item) => {

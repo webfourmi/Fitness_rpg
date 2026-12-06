@@ -10,7 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "396a8aef84abeea4a57fc77cb228631277258161";
+const base = "66054a55136a9428b3a14e834d4d66bb61016d28";
+const oldVersion = "7.1.0";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
@@ -183,11 +184,11 @@ async function main() {
     await page.send("Network.enable");
     await width(390);
     await page.send("Page.navigate", { url });
-    await until(() => run("document.readyState === 'complete' && window.FitnessRpgConfig?.version === '7.0.35' && Boolean(navigator.serviceWorker.controller)"),
-      "V7.0.35 sans service worker actif");
+    await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === "${oldVersion}" && Boolean(navigator.serviceWorker.controller)`),
+      `V${oldVersion} sans service worker actif`);
     await run(`(() => {
       const state = window.FitnessRpgState;
-      state.setProfile(state.createDefaultProfile({ name: "Sauvegarde V7.0.35", gender: "femme", activeProgramId: "tour-mage" }));
+      state.setProfile(state.createDefaultProfile({ name: "Sauvegarde V${oldVersion}", gender: "femme", activeProgramId: "tour-mage" }));
       state.addTrainingEntry({ type: "exercise", exerciseId: "walk", amount: 12, unit: "min", xp: 21 });
       state.addWeight(72.5);
       state.profile.weightWaist = { [state.todayKey()]: 88 };
@@ -202,15 +203,15 @@ async function main() {
     assert.match(await run('document.querySelector("#pwaUpdateButton").textContent.trim()'), /Installer la mise à jour/);
     await click("#pwaUpdateButton");
     await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && Boolean(navigator.serviceWorker.controller)`),
-      "V7.1.0 non chargée après activation");
-    await until(() => run(`caches.has("fitness-rpg-static-v${version}")`), "Cache V7.1.0 absent");
+      `V${version} non chargée après activation`);
+    await until(() => run(`caches.has("fitness-rpg-static-v${version}")`), `Cache V${version} absent`);
     assert.equal(await run(`(() => {
       const state = window.FitnessRpgState;
-      return state.getProfile().name === "Sauvegarde V7.0.35" && state.getProfile().totalXp === 21
+      return state.getProfile().name === "Sauvegarde V${oldVersion}" && state.getProfile().totalXp === 21
         && state.getActiveProgramId() === "tour-mage" && state.getWeights()[0].value === 72.5
         && state.profile.weightWaist[state.todayKey()] === 88;
     })()`), true);
-    console.log("Mise à jour de la V7.0.35 par le bouton de l’application et conservation de sa sauvegarde.");
+    console.log(`Mise à jour de la V${oldVersion} par le bouton de l’application et conservation de sa sauvegarde.`);
 
     await run('window.FitnessRpgPrograms.openProgramDetail("dragon-disciple", { weekNumber: 1, dayNumber: 2 })');
     assert.match(await run('document.querySelector("#programDetail").textContent'), /Le Disciple du Dragon/);
@@ -263,6 +264,23 @@ async function main() {
     })()`);
     assert.equal(await run(`document.querySelector('#heroComplement0 option[value="dragon_mermaid"]') !== null`), true);
     console.log("Carnet et planning personnalisé vérifiés. Choix et démarrage d'une fiche Dragon, accès depuis un autre parcours et navigation à 390 et 1 280 px.");
+    await click('[data-hero-plan="preview"][data-day="1"]');
+    assert.match(await run('document.querySelector("#rpgModalMessage").textContent'), /Échauffement[\s\S]*Cycle 1[\s\S]*Retour au calme/);
+    await click("#rpgModalOkButton");
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.updateSportProfile({ preferredDuration: 15, equipment: ["mat", "wall"] });
+      window.FitnessRpgPrograms.validateProgramDay("tour-mage", 1, 3);
+    })()`);
+    assert.equal(await run(`(() => {
+      const session = window.FitnessRpgState.getActiveProgramSession();
+      if (!session?.heroPlanningWorkout) return false;
+      const phases = [...new Set(session.adaptedExercises.map((item) => item.phase))];
+      return phases.join(" / ") === "Échauffement / Centre et bassin · Cycle 1 / Centre et bassin · Cycle 2 / Retour au calme"
+        && document.querySelector("#activeProgramSession").textContent.includes("Échauffement");
+    })()`), true);
+    await run('window.FitnessRpgState.clearActiveProgramSession()');
+    console.log("Ordre des blocs vérifié dans l’aperçu et dans une séance personnalisée guidée à deux cycles.");
 
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");
