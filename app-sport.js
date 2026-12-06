@@ -2982,8 +2982,12 @@
         smallSpace: Boolean(panel.querySelector("#sportSmallSpaceInput")?.checked)
       });
 
-      if (focus && window.FitnessRpgHeroPlanning.saveSettings(focus.value, savedSport)) {
-        window.FitnessRpgNavigation.openPlanning();
+      if (focus) {
+        if (window.FitnessRpgHeroPlanning.saveSettings(focus.value, savedSport)) {
+          window.FitnessRpgNavigation.openPlanning();
+        } else {
+          panel.querySelector("#heroPlanningStatus").textContent = "La priorité sportive n’a pas pu être enregistrée. Réessaie.";
+        }
         return;
       }
       Sport.renderSportProfilePanel("Profil sportif enregistré.");
@@ -3229,6 +3233,11 @@
         }
       </div>
     `;
+
+    const priority = panel.querySelector("#heroPlanningFocus");
+    priority?.addEventListener("change", () => {
+      panel.querySelector("#heroPlanningStatus").textContent = window.FitnessRpgHeroPlanning.updatePriority(priority.value);
+    });
   };
 
   Sport.performanceRowHtml = function performanceRowHtml(item) {

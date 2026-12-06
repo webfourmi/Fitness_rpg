@@ -66,6 +66,10 @@
     const dragonNext = dragonSelected && (dragonLevels.find((id) => !State.isGoalProgramComplete(id)) || dragonLevels.at(-1));
     const programId = dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
       || available.at(-1)?.id || goal?.recommendedProgramId;
+    const previousSettings = {
+      heroPlanning: previous, planningMode: profile.planningMode,
+      weightPlanningEnabled: profile.weightPlanningEnabled, updatedAt: profile.updatedAt
+    };
     profile.heroPlanning = {
       goalId: State.getGoalId(), focus, programId,
       ...(previous?.focus === focus && previous.complements && { complements: previous.complements }),
@@ -73,8 +77,22 @@
     };
     profile.planningMode = "personalized";
     profile.weightPlanningEnabled = false;
-    State.saveProfile();
-    return true;
+    try {
+      State.saveProfile();
+      return true;
+    } catch (error) {
+      Object.assign(profile, previousSettings);
+      console.error("Fitness RPG · priorité sportive non enregistrée", error);
+      return false;
+    }
+  }
+
+  function updatePriority(focus) {
+    const sport = State.getSportProfile();
+    if (!sport.lastUpdatedAt) return "Enregistre le profil sportif pour appliquer cette priorité.";
+    return saveSettings(focus, sport)
+      ? "Priorité sportive enregistrée."
+      : "La priorité sportive n’a pas pu être enregistrée. Réessaie.";
   }
 
   function assess(sport = State.getSportProfile()) {
@@ -321,8 +339,8 @@
     const options = Rules.goalOptions(State.getGoalId());
     const preferred = State.getProfile()?.heroPlanning?.focus || (options.length === 1 ? options[0] : "");
     return `
-      <label>Priorité sportive <select id="heroPlanningFocus">
-      <option value="">Choisir une priorité</option>
+      <label>Priorité sportive <select id="heroPlanningFocus" aria-describedby="heroPlanningStatus">
+      <option value="" disabled ${preferred ? "" : "selected"}>Choisir une priorité</option>
       ${Rules.goalIds.map((id) => `<option value="${id}" ${id === preferred ? "selected" : ""}>${escape(Rules.getRule(id, "beginner").title)}</option>`).join("")}
       </select></label>
       <p id="heroPlanningStatus" role="status"></p>`;
@@ -388,7 +406,9 @@
       <span> · ${minutes(adaptWorkout(id, day)?.minutes || 0)} min max</span>${dragonActions(day)}</div>`).join("");
     const optionalHtml = dragonDaysHtml + usableOptional.map(complementButton).join("");
     if (optionalSection && optionalHtml) optionalSection.innerHTML = optionalHtml;
+    const priority = Rules.getRule(saved.focus, "beginner").title;
     summary.innerHTML = `<div class="planning-compact-header"><strong>${escape(program?.title || "Aucun programme actif")}</strong>
+      <span>Priorité sportive · ${escape(priority)}</span>
       <span>Semaine ${weekNumber} · ${essential.filter((day) => done.has(Number(day.day))).length}/${essential.length} séances essentielles validées</span></div>
       ${optionalSection ? "" : `<p id="heroEnduranceTotals">Endurance aujourd’hui · ${minutes(endurance.get(today) || 0)} min<br>
         Endurance cette semaine · ${minutes([...endurance.values()].reduce((total, value) => total + value, 0))} min</p>`}
@@ -558,5 +578,5 @@
     Render.renderPlanningPage();
   }
 
-  window.FitnessRpgHeroPlanning = { controlsHtml, isPersonalized, saveSettings, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
+  window.FitnessRpgHeroPlanning = { controlsHtml, isPersonalized, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
 })();

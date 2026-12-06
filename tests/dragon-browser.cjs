@@ -10,8 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "66054a55136a9428b3a14e834d4d66bb61016d28";
-const oldVersion = "7.1.0";
+const base = "809c82455e87992e53d42d3fc134748f5a56b01b";
+const oldVersion = "7.1.1";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
@@ -281,6 +281,16 @@ async function main() {
     })()`), true);
     await run('window.FitnessRpgState.clearActiveProgramSession()');
     console.log("Ordre des blocs vérifié dans l’aperçu et dans une séance personnalisée guidée à deux cycles.");
+    await run('window.FitnessRpgNavigation.openPlanning()');
+    await click('[data-hero-plan="edit-profile"]');
+    await run(`(() => {
+      const field = document.querySelector("#heroPlanningFocus");
+      field.value = "souplesse";
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    assert.match(await run('document.querySelector("#heroPlanningStatus").textContent'), /Priorité sportive enregistrée/);
+    await click('#pageSportSettings [data-mobile-destination="planning"]');
+    assert.match(await run('document.querySelector("#planningFollowup").textContent'), /Priorité sportive · Souplesse/);
 
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");
@@ -293,6 +303,13 @@ async function main() {
       return image.naturalWidth === 512 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
     })()`), true);
     console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
+    assert.equal(await run(`(() => {
+      const state = window.FitnessRpgState;
+      window.FitnessRpgNavigation.openPlanning();
+      return state.getGoalId() === "affinement-silhouette" && state.getProfile().heroPlanning.focus === "souplesse"
+        && document.querySelector("#planningFollowup").textContent.includes("Priorité sportive · Souplesse");
+    })()`), true);
+    console.log("Priorité sportive distincte de l’objectif du héros, confirmée après rechargement hors connexion.");
     await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await verifyInstallation(page, browser, url);
   } catch (error) {

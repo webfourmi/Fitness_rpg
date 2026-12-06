@@ -15,13 +15,13 @@
 
 window.FitnessRpgConfig = {
   // Version technique utilisée dans les petits labels.
-  version: "7.1.1",
+  version: "7.1.2",
 
   // Version lisible affichée dans le header et l’onglet.
-  displayVersion: "V7.1.1",
+  displayVersion: "V7.1.2",
 
   // Version utilisée pour le cache des fichiers CSS/JS dans index.html.
-  assetVersion: "7.1.1",
+  assetVersion: "7.1.2",
 
   // ------------------------------------------------------------
   // Clés de sauvegarde locale
