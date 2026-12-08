@@ -224,6 +224,37 @@ test("les restrictions et le matériel filtrent les compléments", () => {
   assert.equal(hero.adaptWorkout("eveil-heros", { exercises: [] }).restricted, true);
 });
 
+test("les compléments alternent marche et mobilité quand la coordination se réduit à de la marche", () => {
+  const { state, hero, programs, plan } = boot();
+  const sport = state.updateSportProfile({
+    level: "intermediate", preferredDuration: 12, smallSpace: true,
+    trainingProfile: { activity: "regular", limitations: ["balance"] }
+  });
+  assert.equal(hero.saveSettings("endurance", sport), true);
+  state.getProfile().heroPlanning.programId = "coeur-dragon";
+  const optional = {};
+  const chosen = () => {
+    assert.equal(hero.render({}, {}, optional), true);
+    return [...optional.innerHTML.matchAll(/data-hero-plan="preview" data-day="(\d+)" data-optional-program="([^"]+)" data-week="(\d+)"/g)]
+      .map(([, day, id, week]) => ({ id, day: Number(day), week: Number(week) }));
+  };
+  const two = chosen();
+  assert.equal(two.length, 2);
+  assert.deepEqual(two[0], { id: "coeur-dragon", day: 4, week: 1 });
+  const alternate = two[1];
+  assert.notEqual(alternate.id, "coeur-dragon");
+  const workout = programs.getProgramDay(alternate.id, alternate.day, alternate.week);
+  const adapted = hero.adaptWorkout(alternate.id, workout, { planningSource: "hero-optional" });
+  const main = adapted.exercises.filter((item) => !["warmup", "cooldown"].includes(programs.parseProgramPhase(item.phase).type));
+  assert.equal(plan.enduranceByActivity(main).walk, 0);
+  assert.match(optional.innerHTML, /Complément facultatif · Mobilité/);
+
+  state.completeProgramComplement(alternate.id, alternate.week, alternate.day, workout.title);
+  assert.deepEqual(chosen(), [two[0]]);
+  assert.ok(optional.innerHTML.includes(workout.title));
+  assert.match(optional.innerHTML, /Séance validée/);
+});
+
 test("la récupération est confirmée avant le départ, peut reporter et allège la séance", () => {
   const { state, hero, programs } = boot();
   programs.showMessage = () => {};

@@ -9,6 +9,10 @@
   const Catalogue = window.FitnessRpgExerciseAdaptation;
   const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const labels = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+  const optionalActivityLabels = {
+    walk: "Marche", cardio: "Cardio", mobility: "Mobilité",
+    stability: "Équilibre et stabilité", strength: "Renforcement doux"
+  };
   const complementPool = [
     "march_on_spot", "slow_walk", "bike", "chair_squat", "wall_pushups", "bridge",
     "dead_bug_simplified", "arm_circles", "hip_circles", "cat_cow", "ballet_weight_transfer", "slow_calf_raises",
@@ -185,6 +189,31 @@
     return { essentials, extras };
   }
 
+  function optionalActivity(exercises) {
+    const movements = exercises.flatMap((item) => {
+      const family = Catalogue.getMetadata(item.exerciseId)?.family;
+      return !family || family === "breathing" || (family === "cardio" && item.excludeEndurance)
+        ? [] : [{ item, family }];
+    });
+    const main = movements.filter(({ item }) => {
+      const { type } = Programs.parseProgramPhase(item.phase);
+      return type !== "warmup" && type !== "cooldown";
+    });
+    const work = main.length ? main : movements;
+    const totals = new Map();
+    for (const { item, family } of work) {
+      const activity = family === "cardio" ? "cardio"
+        : family.endsWith("Mobility") ? "mobility"
+        : ["trunk", "balance", "sequence"].includes(family) ? "stability" : "strength";
+      const seconds = item.amount * planning().secondsPerUnit(item.unit);
+      totals.set(activity, (totals.get(activity) || 0) + seconds);
+    }
+    const activity = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (activity !== "cardio") return activity;
+    const { walk, bike, other } = planning().enduranceByActivity(work.map(({ item }) => item));
+    return walk && !bike && !other ? "walk" : "cardio";
+  }
+
   function optionalSessions(programId, weekNumber, sport, rule, weekKeys) {
     if (!programId || !rule) return [];
     const config = window.FitnessRpgConfig;
@@ -200,21 +229,30 @@
       return Programs.getProgramDaysForWeek(program.id, week).filter((day) => day.optional).flatMap((day) => {
         const completion = State.getProgramComplementCompletion(program.id, week, day.day);
         const done = completion?.date || completedDays.get(`${program.id}:${week}:${day.day}`);
-        if (!primary && done && !weekKeys.includes(done)) return [];
+        const completedThisWeek = weekKeys.includes(done);
+        if (!primary && done && !completedThisWeek) return [];
         const workout = Programs.getProgramDay(program.id, day.day, week);
         const adapted = adaptWorkout(program.id, workout, { sport, planningSource: "hero-optional" });
         if (!adapted?.exercises.length && !done) return [];
-        const families = new Set((adapted?.exercises || []).map((item) => Catalogue.getMetadata(item.exerciseId)?.family));
+        const exercises = adapted?.exercises || [];
+        const families = new Set(exercises.map((item) => Catalogue.getMetadata(item.exerciseId)?.family));
         return [{
-          program, day, week, done, adapted, primary,
+          program, day, week, done, adapted, primary, completedThisWeek,
+          activity: optionalActivity(exercises),
           tierDistance: Math.abs(levels.indexOf(config.getProgramTier(program)) - level),
           relevance: rule.families.filter((family) => families.has(family)).length
         }];
       });
     });
-    return candidates.sort((a, b) => Number(b.primary) - Number(a.primary)
+    const ranked = candidates.sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek)
+      || Number(b.primary) - Number(a.primary)
       || Number(Boolean(b.done)) - Number(Boolean(a.done))
-      || a.tierDistance - b.tierDistance || b.relevance - a.relevance).slice(0, 2);
+      || a.tierDistance - b.tierDistance || b.relevance - a.relevance);
+    const [first, second] = ranked;
+    if (!second || second.completedThisWeek || !first.activity) return ranked.slice(0, 2);
+    const different = ranked.slice(1).find((candidate) => !candidate.done && candidate.activity
+      && candidate.activity !== first.activity);
+    return [first, different || second];
   }
 
   function compatibleComplements(rule, sport) {
@@ -435,8 +473,9 @@
       return `<button type="button" class="secondary-btn" data-hero-plan="start-complement" data-exercise="${exercise.id}">Démarrer ${escape(exercise.title)} · ${dose}</button>`;
     };
 
-    const optionalCard = ({ program: source, day, week, done: completed, adapted }, heading = "h2") =>
-      `<${heading}>${escape(day.title)}</${heading}><p>Complément facultatif · ${escape(source.title)}
+    const optionalCard = ({ program: source, day, week, done: completed, adapted, activity }, heading = "h2") =>
+      `<${heading}>${escape(day.title)}</${heading}><p>Complément facultatif${activity ? ` · ${optionalActivityLabels[activity]}` : ""}
+        · ${escape(source.title)}
         ${completed ? " · Séance validée" : ` · ${minutes(adapted.minutes)} min max`}</p>
         ${completed ? "" : Render.planningActionsHtml((action) =>
           `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}" data-optional-program="${escape(source.id)}" data-week="${week}"`, {
