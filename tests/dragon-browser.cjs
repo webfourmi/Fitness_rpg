@@ -10,8 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "809c82455e87992e53d42d3fc134748f5a56b01b";
-const oldVersion = "7.1.1";
+const base = "eec13a7666860bd08f35dc4acf74b031d7c420b6";
+const oldVersion = "7.1.2";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",

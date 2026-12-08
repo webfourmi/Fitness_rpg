@@ -956,7 +956,9 @@
       return session;
     }
 
-    const options = { boss: session.type === "program-boss", dayNumber: Number(session.dayNumber) };
+    const options = {
+      boss: session.type === "program-boss", dayNumber: Number(session.dayNumber), planningSource: session.planningSource
+    };
     const heroPlan = window.FitnessRpgHeroPlanning?.adaptWorkout(session.programId, sourceWorkout, options);
     const planned = heroPlan || window.FitnessRpgWeightPlanning?.adaptWorkout(session.programId, sourceWorkout, options);
     if (planned) {

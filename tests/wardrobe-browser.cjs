@@ -233,7 +233,7 @@ async function exerciseWardrobe() {
     check(state.getAllEntries().filter(item => item.id === guided.id).length === 1, "Une seule entrée après double validation");
     check(state.getJournal().filter(item => item.sessionId === guided.id).length === 1, "Une seule ligne de journal");
     check(state.getProfile().totalXp === earnedXp && state.getProfile().camp.gold === earnedGold, "Récompenses de séance uniques");
-    state.todayKey = () => state.getWeekKeys()[0];
+    state.todayKey = () => state.getWeekKeys()[6];
     state.setActiveProgramId("marche-aventurier");
     state.updateSportProfile({ preferredDuration: 7, sessionsPerWeek: 3, trainingProfile: { activity: "regular" } });
     window.FitnessRpgNavigation.openMobileDestination("planning");
@@ -266,7 +266,13 @@ async function exerciseWardrobe() {
     hero.saveSettings("endurance", originalSport);
     render.renderPlanningPage();
     check(state.getProfile().totalXp === originalXp && state.getAllEntries().length === originalEntries, "Les changements préservent les acquis");
-    check(document.querySelectorAll('#planningWeekGrid [data-hero-plan="day"]').length === 3, "Trois séances essentielles du programme actif");
+    const weekGrid = document.querySelector("#planningWeekGrid");
+    check(weekGrid.querySelectorAll('[data-hero-plan="day"]:not([data-optional-program])').length === 3,
+      "Trois séances essentielles du programme actif, même le dimanche");
+    const options = [...weekGrid.querySelectorAll('[data-hero-plan="day"][data-optional-program]')];
+    check(options.length === 2, "Deux séances facultatives du catalogue dans le calendrier");
+    check(options.every(button => programs.getProgramDay(button.dataset.optionalProgram, Number(button.dataset.day),
+      Number(button.dataset.week)).optional), "Les séances facultatives existent dans leur programme source");
     if (mobile) {
       const rightEdge = document.documentElement.clientWidth;
       const overflowing = [...document.querySelectorAll("#pagePlanning *, #appHeader, #mobilePrimaryNav")]
@@ -291,8 +297,36 @@ async function exerciseWardrobe() {
     check(timer?.exerciseId === complement.dataset.exercise && timer.durationSeconds > 0 && timer.durationSeconds <= 7 * 60,
       "Le complément lance le minuteur avec une durée adaptée au planning");
     window.FitnessRpgExercises.stopTimer();
-    const sessionPreview = document.querySelector('#planningWeekGrid [data-hero-plan="preview"]');
-    const sessionStart = document.querySelector('#planningWeekGrid [data-hero-plan="day"]');
+
+    const optionalStart = weekGrid.querySelector('[data-hero-plan="day"][data-optional-program]');
+    const sourceId = optionalStart.dataset.optionalProgram;
+    const sourceDay = Number(optionalStart.dataset.day);
+    const sourceWeek = Number(optionalStart.dataset.week);
+    const originalWorkout = JSON.stringify(programs.getProgramDay(sourceId, sourceDay, sourceWeek));
+    optionalStart.click();
+    const optionalSession = state.getActiveProgramSession();
+    check(sourceId !== "marche-aventurier" && optionalSession?.programId === sourceId
+      && optionalSession.heroPlanningWorkout && optionalSession.adaptedExercises.length,
+      "Le complément d’un autre programme démarre en version adaptée");
+    check(optionalSession.adaptation.estimatedDurationMinutes <= 7, "Le complément respecte la durée du profil");
+    check(JSON.stringify(programs.getProgramDay(sourceId, sourceDay, sourceWeek)) === originalWorkout,
+      "La séance source du complément ne change pas");
+    optionalSession.adaptedExercises.forEach((item, index) => state.completeProgramSessionExercise(`${index}-${item.exerciseId}`));
+    programs.finishProgramSession();
+    const optionalXp = state.getProfile().totalXp;
+    const optionalGold = state.getProfile().camp.gold;
+    programs.finishProgramSession();
+    check(state.getProfile().totalXp === optionalXp && state.getProfile().camp.gold === optionalGold,
+      "Le complément n’est récompensé qu’une fois");
+    check(!programs.isProgramBossUnlocked("marche-aventurier", 1), "Le complément ne valide pas les séances essentielles");
+    check(state.getActiveProgramId() === "marche-aventurier", "Le complément ne change pas le programme principal");
+    window.FitnessRpgNavigation.openPlanning();
+    check([...weekGrid.querySelectorAll(".planning-day-card.today p")].some(node =>
+      node.textContent.includes("Complément facultatif") && node.textContent.includes("Séance validée")),
+      "Le complément validé apparaît à sa date réelle");
+
+    const sessionPreview = document.querySelector('#planningWeekGrid [data-hero-plan="preview"]:not([data-optional-program])');
+    const sessionStart = document.querySelector('#planningWeekGrid [data-hero-plan="day"]:not([data-optional-program])');
     check(sessionPreview.getBoundingClientRect().top === sessionStart.getBoundingClientRect().top, "Les deux boutons sont sur la même ligne");
     sessionPreview.click();
     const previewItem = document.querySelector("#rpgModalMessage .program-cycle-preview li");
