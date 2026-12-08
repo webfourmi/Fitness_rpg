@@ -170,7 +170,7 @@ test("le renforcement compte des jours distincts et le repos déclaré ne se cum
   assert.equal(dashboard.stats().usedVariant, true);
 });
 
-test("les neuf priorités et trois niveaux laissent le programme principal intact", () => {
+test("les priorités et les trois niveaux laissent le programme principal intact", () => {
   const { state, hero, rules } = boot();
   state.todayKey = () => state.getWeekKeys()[0];
   state.setActiveProgramId("marche-aventurier");
@@ -184,6 +184,7 @@ test("les neuf priorités et trois niveaux laissent le programme principal intac
       assert.equal(hero.render(summary, grid), true);
       assert.match(summary.innerHTML, /Marche de l’aventurier/);
       assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
+      assert.equal((grid.innerHTML.match(/Complément facultatif/g) || []).length, 2);
       assert.match(summary.innerHTML, /Après les séances essentielles/);
       assert.equal(state.getActiveProgramId(), "marche-aventurier");
     }
@@ -196,7 +197,7 @@ test("les jours indisponibles sont évités et le changement d’objectif conser
   state.setActiveProgramId("marche-aventurier");
   state.getProfile().heroPlanning = { goalId: state.getGoalId(), focus: "endurance" };
   state.updateSportProfile({ preferredDuration: 7, trainingProfile: { activity: "regular", availableDays: ["wed", "fri"] } });
-  const slots = hero.sessionSlots(state.getSportProfile(), 2);
+  const slots = hero.sessionSlots(state.getSportProfile());
   assert.equal(slots.essentials.join(","), "2,4");
   const grid = {};
   assert.equal(hero.render({}, grid), true);
@@ -221,6 +222,37 @@ test("les restrictions et le matériel filtrent les compléments", () => {
   state.getProfile().heroPlanning = { goalId: state.getGoalId(), focus: "force" };
   state.updateSportProfile({ trainingProfile: { medicalRestriction: true } });
   assert.equal(hero.adaptWorkout("eveil-heros", { exercises: [] }).restricted, true);
+});
+
+test("les compléments alternent marche et mobilité quand la coordination se réduit à de la marche", () => {
+  const { state, hero, programs, plan } = boot();
+  const sport = state.updateSportProfile({
+    level: "intermediate", preferredDuration: 12, smallSpace: true,
+    trainingProfile: { activity: "regular", limitations: ["balance"] }
+  });
+  assert.equal(hero.saveSettings("endurance", sport), true);
+  state.getProfile().heroPlanning.programId = "coeur-dragon";
+  const optional = {};
+  const chosen = () => {
+    assert.equal(hero.render({}, {}, optional), true);
+    return [...optional.innerHTML.matchAll(/data-hero-plan="preview" data-day="(\d+)" data-optional-program="([^"]+)" data-week="(\d+)"/g)]
+      .map(([, day, id, week]) => ({ id, day: Number(day), week: Number(week) }));
+  };
+  const two = chosen();
+  assert.equal(two.length, 2);
+  assert.deepEqual(two[0], { id: "coeur-dragon", day: 4, week: 1 });
+  const alternate = two[1];
+  assert.notEqual(alternate.id, "coeur-dragon");
+  const workout = programs.getProgramDay(alternate.id, alternate.day, alternate.week);
+  const adapted = hero.adaptWorkout(alternate.id, workout, { planningSource: "hero-optional" });
+  const main = adapted.exercises.filter((item) => !["warmup", "cooldown"].includes(programs.parseProgramPhase(item.phase).type));
+  assert.equal(plan.enduranceByActivity(main).walk, 0);
+  assert.match(optional.innerHTML, /Complément facultatif · Mobilité/);
+
+  state.completeProgramComplement(alternate.id, alternate.week, alternate.day, workout.title);
+  assert.deepEqual(chosen(), [two[0]]);
+  assert.ok(optional.innerHTML.includes(workout.title));
+  assert.match(optional.innerHTML, /Séance validée/);
 });
 
 test("la récupération est confirmée avant le départ, peut reporter et allège la séance", () => {
@@ -302,21 +334,24 @@ test("régularité, progression et maîtrise reposent sur des séances validées
   assert.equal(dashboard.claim("weight-phoenix", "hero"), false);
 });
 
-test("le planning replace les séances restantes à partir d’aujourd’hui sans dépasser les disponibilités", () => {
+test("le planning garde toute la semaine et affiche les séances sans créneau", () => {
   const { state, hero } = boot();
   state.setActiveProgramId("marche-aventurier");
   state.getProfile().heroPlanning = { goalId: state.getGoalId(), focus: "endurance" };
   state.todayKey = () => state.getWeekKeys()[3];
-  state.updateSportProfile({ sessionsPerWeek: 3, trainingProfile: { activity: "regular" } });
+  state.updateSportProfile({ sessionsPerWeek: 1, trainingProfile: { activity: "regular" } });
   const summary = {};
   const grid = {};
-  assert.equal(hero.render(summary, grid), true);
-  assert.doesNotMatch(grid.innerHTML.split("Jeudi")[0], /Essentielle/);
+  assert.equal(hero.render(summary, grid, {}), true);
+  assert.match(grid.innerHTML.split("Jeudi")[0], /À rattraper/);
   assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
+  assert.equal((grid.innerHTML.match(/Complément facultatif/g) || []).length, 2);
   state.updateSportProfile({ trainingProfile: { activity: "regular", availableDays: ["mon", "sat"] } });
-  hero.render(summary, grid);
-  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 1);
-  assert.match(summary.innerHTML, /1 séance\(s\) essentielle\(s\) programmée\(s\) sur 3 restante\(s\)/);
+  hero.render(summary, grid, {});
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 2);
+  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Complément facultatif/g) || []).length, 2);
+  assert.match(summary.innerHTML, /Séances sans créneau/);
   assert.match(summary.innerHTML, /data-hero-plan="edit-profile"/);
 });
 

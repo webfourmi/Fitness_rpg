@@ -2349,7 +2349,9 @@ window.FitnessRpgPrograms.validateProgramDay = function validateProgramDay(
   const existing = window.FitnessRpgState.getActiveProgramSession?.();
   const resuming = window.FitnessRpgPrograms.isSameActiveProgramSession(existing, { type: "program", programId, weekNumber, dayNumber });
   if (!resuming && window.FitnessRpgWeightPlanning?.allowWorkout(programId, day, { dayNumber: Number(dayNumber) }) === false) return;
-  if (!resuming && window.FitnessRpgHeroPlanning?.allowWorkout(programId, day, { dayNumber: Number(dayNumber) }) === false) return;
+  if (!resuming && window.FitnessRpgHeroPlanning?.allowWorkout(programId, day, {
+    dayNumber: Number(dayNumber), planningSource: planningContext.planningSource
+  }) === false) return;
 
   const startDecision = window.FitnessRpgPrograms.prepareProgramSessionStart({
     type: "program",
@@ -2576,7 +2578,7 @@ window.FitnessRpgPrograms.finishProgramSession = function finishProgramSession()
     let earned;
     try {
       const workout = window.FitnessRpgPrograms.getActiveProgramWorkout(session);
-      const endurance = day.standingExercises
+      const endurance = day.standingExercises || session.planningSource === "hero-optional"
         ? window.FitnessRpgWeightPlanning?.enduranceByActivity(workout?.exercises || day.exercises)
         : null;
       earned = state.completeProgramComplement(
