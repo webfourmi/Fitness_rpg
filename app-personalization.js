@@ -72,5 +72,144 @@
     }, panel.querySelector("#sportLevelSelect").value);
   }
 
-  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile };
+  const rank = { beginner: 0, intermediate: 1, advanced: 2 };
+  const seconds = item => Number(item.amount) * window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
+  const phaseType = item => Programs.parseProgramPhase(item.phase).type;
+  const protectedPhase = item => ["warmup", "cooldown"].includes(phaseType(item));
+  const recoveryMove = item => Catalogue.getMetadata(item.exerciseId)?.family === "breathing" || /récupération/i.test(item.phase || "");
+  const working = item => !protectedPhase(item) && !recoveryMove(item);
+  const estimate = (items, overhead = 5) => items.reduce((sum, item) => sum + seconds(item) + overhead, 0) / 60;
+  const floorMove = id => Catalogue.getMetadata(id)?.supports?.includes("floor") ||
+    ["pushups", "incline_pushups"].includes(id);
+
+  function dose(item, factor) {
+    const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
+    if (!rate || !Number.isFinite(Number(item.amount)) || item.amount <= 0) return null;
+    const family = Catalogue.getMetadata(item.exerciseId)?.family;
+    const hold = /plank|^core$|hollow/.test(item.exerciseId);
+    const cap = rate === 4 ? Math.max(item.amount, 30) : hold ? 60 / rate
+      : family === "cardio" ? Math.max(item.amount, 20 * 60 / rate) : Math.max(item.amount, 120 / rate);
+    const value = Math.min(cap, item.amount * factor);
+    const amount = rate === 4 ? Math.floor(value) : Math.floor(value * 10) / 10;
+    return amount >= (rate === 60 ? 0.1 : 1) ? { ...item, amount } : null;
+  }
+
+  function constrainedSport(sport, pref, light) {
+    return { ...sport, personalization: pref,
+      trainingProfile: { ...sport.trainingProfile,
+        noImpact: Boolean(sport.trainingProfile?.noImpact),
+        activity: light ? "inactive" : sport.trainingProfile?.activity } };
+  }
+
+  function alternatives(item, sport, pref, paused = [], light = false) {
+    const source = Catalogue.getMetadata(item.exerciseId);
+    if (!source?.automatic) return [];
+    const favorites = pref.useFavorites ? State.getProfile()?.favoriteExerciseIds || [] : [];
+    const maxIntensity = light ? "light" : pref.intensity === "demanding" && sport.level === "advanced" ? "vigorous" : "moderate";
+    return [item.exerciseId, ...source.variants].filter((id, index, list) => list.indexOf(id) === index).filter(id => {
+      const meta = Catalogue.getMetadata(id);
+      const exercise = Data.getExerciseById(id);
+      if (!meta || meta.family !== source.family || !exercise || pref.excludedExerciseIds.includes(id) || paused.includes(id)) return false;
+      if (pref.position === "standing" && floorMove(id)) return false;
+      if (id !== item.exerciseId && window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit) !==
+        window.FitnessRpgWeightPlanning.secondsPerUnit(exercise.unit)) return false;
+      return Catalogue.resolveMovement({ ...item, exerciseId: id }, sport, { paused, maxIntensity }).status === "keep";
+    }).sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)) ||
+      (pref.position === "floor" ? Number(floorMove(b)) - Number(floorMove(a)) : 0));
+  }
+
+  function fit(items, minutes) {
+    const budget = minutes * 60;
+    let result = items.map(item => ({ ...item }));
+    // Retirer d’abord un dernier tour complet, en conservant la préparation et la fin.
+    const cycles = () => [...new Set(result.map(item => item.phase?.match(/Cycle (\d+)/)?.[1]).filter(Boolean))];
+    while (estimate(result) * 60 > budget && cycles().length > 2) {
+      const last = cycles().at(-1);
+      result = result.filter(item => item.phase?.match(/Cycle (\d+)/)?.[1] !== last);
+    }
+    const fixed = result.filter(item => !working(item));
+    const adjustable = result.filter(working);
+    const reserve = fixed.reduce((sum, item) => sum + seconds(item) + 5, 0) + adjustable.length * 5;
+    if (!adjustable.length || reserve + adjustable.length * 4 > budget) return [];
+    const workSeconds = adjustable.reduce((sum, item) => sum + seconds(item), 0);
+    const factor = Math.min(1, (budget - reserve) / workSeconds);
+    result = result.flatMap(item => {
+      const move = working(item) ? dose(item, factor) : item;
+      return move ? [move] : [];
+    });
+    return result.some(working) && estimate(result) * 60 <= budget + 0.001 ? result : [];
+  }
+
+  function adapt(id, workout, { boss = false, sport = State.getSportProfile(), planningSource, allowIncrease = true,
+    override = null } = {}) {
+    const saved = State.getProfile()?.heroPlanning;
+    if (!saved) return null;
+    const checked = Rules.assess(saved.focus, sport);
+    const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", saved.focus);
+    if (!checked.rule || coach?.blocked) return { exercises: [], restricted: true };
+    const pref = { ...preferences(sport), ...override };
+    const todayRecovery = State.getProfile()?.heroPlanningRecovery;
+    const readiness = todayRecovery?.date === State.todayKey() ? todayRecovery.choice : null;
+    const optional = Boolean(workout.optional && planningSource === "hero-optional");
+    const gradual = sport.trainingProfile?.activity === "inactive" || sport.trainingProfile?.recovery === "difficult";
+    const light = gradual || optional || pref.intensity === "gentle" || readiness === "tired" || coach?.factor < 1;
+    const requested = Math.max(5, Math.min(180, Number(override?.minutes) || sport.preferredDuration));
+    const minutes = Math.min(requested, gradual ? 10 : requested) *
+      Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
+    const dragon = window.FitnessRpgDragon;
+    let source = structuredClone(workout);
+    if (dragon?.levels.includes(id)) {
+      if (light) source = dragon.gentleWorkout(source);
+      source = dragon.selectStanding(source, pref.position === "standing" || State.getProfile()?.dragonStanding || !sport.equipment.includes("mat"));
+    }
+    const effectiveSport = constrainedSport(sport, pref, light);
+    const paused = coach?.paused || [];
+    let substitutions = 0;
+    const omittedIds = [];
+    const prepared = (source.exercises || []).flatMap(item => {
+      const candidates = alternatives(item, effectiveSport, pref, paused, light);
+      const chosen = candidates[0];
+      if (!chosen) { omittedIds.push(item.exerciseId); return []; }
+      if (chosen === item.exerciseId) return [{ ...item }];
+      substitutions++;
+      const { distanceKm, distanceOptional, ...move } = item;
+      const alternate = Data.getExerciseById(chosen);
+      return [{ ...move, exerciseId: chosen, cue: alternate.dragonMovement?.easy || alternate.description || alternate.title }];
+    });
+    const technicalRank = rank[sport.level] ?? 0;
+    const physicalDelta = (rank[pref.physicalLevel] ?? 0) - technicalRank;
+    const intensityFactor = { gentle: 0.8, normal: 1, dynamic: 1.1, demanding: 1.2 }[pref.intensity];
+    const factor = light ? 0.85 : Math.max(0.75, Math.min(1.3, intensityFactor + physicalDelta * 0.05));
+    let pieces = prepared.flatMap(item => {
+      const scaled = working(item) && !boss ? dose(item, factor) : dose(item, 1);
+      return scaled ? [scaled] : [];
+    });
+    // Un tour supplémentaire réutilise la même séquence et ses récupérations.
+    // La croissance par rapport au programme source reste plafonnée à 50 %.
+    const main = pieces.filter(item => !protectedPhase(item));
+    const sourceWork = prepared.filter(working).reduce((sum, item) => sum + seconds(item), 0);
+    const cycleIds = [...new Set(main.map(item => item.phase?.match(/Cycle (\d+)/)?.[1]).filter(Boolean))];
+    if (!light && !boss && !optional && cycleIds.length && estimate(pieces) < minutes * 0.8) {
+      const lastCycle = cycleIds.at(-1);
+      const extra = main.filter(item => item.phase?.match(/Cycle (\d+)/)?.[1] === lastCycle)
+        .map(item => ({ ...item, phase: item.phase.replace(/Cycle \d+/, `Cycle ${Number(lastCycle) + 1}`) }));
+      const newWork = pieces.concat(extra).filter(working).reduce((sum, item) => sum + seconds(item), 0);
+      if (extra.some(working) && newWork <= sourceWork * 1.5 && estimate(pieces.concat(extra)) <= minutes) {
+        const cooldown = pieces.findIndex(item => phaseType(item) === "cooldown");
+        pieces.splice(cooldown < 0 ? pieces.length : cooldown, 0, ...extra);
+      }
+    }
+    const exercises = fit(pieces, minutes);
+    const actualMinutes = estimate(exercises);
+    const short = exercises.length && actualMinutes < requested * 0.7;
+    const reason = !exercises.length ? "Temps insuffisant pour conserver une séance complète avec ces contraintes. Choisis un créneau plus long ou un autre programme."
+      : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
+      : light ? "Séance allégée selon la récupération et le profil."
+      : "Travail ajusté à ta condition physique et au temps disponible.";
+    return { exercises, minutes, actualMinutes, focus: saved.focus, progressionAllowed: false, increased: false,
+      substitutions, omitted: omittedIds.length, omittedIds, coachNote: reason,
+      explanation: [intensities[pref.intensity], positions[pref.position], reason], personalizationVersion: 1 };
+  }
+
+  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit };
 })();

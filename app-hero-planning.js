@@ -289,6 +289,7 @@
   } = {}) {
     const optional = Boolean(workout?.optional && planningSource === "hero-optional");
     if (!selection() || (!optional && primaryProgramId() !== id) || !workout) return null;
+    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.adapt(id, workout, { boss, sport, allowIncrease, planningSource });
     const checked = assess(sport);
     const focus = selection().focus;
     const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", focus);
@@ -484,7 +485,7 @@
     const essentialCard = (day, missed = false) => {
       const adapted = adaptWorkout(id, day);
       return `<h2>${escape(day.title)}</h2><p>Essentielle · ${missed ? "À rattraper · " : ""}${adapted.exercises.length
-        ? `${minutes(adapted.minutes)} min max estimées · ${adapted.substitutions} variante(s) · ${adapted.omitted} mouvement(s) écarté(s)` : "à adapter"}</p>
+        ? `${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées · ${adapted.substitutions} variante(s) · ${adapted.omitted} mouvement(s) écarté(s)` : "à adapter"}</p>
         ${Render.planningActionsHtml((action) => `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, {
           canStart: adapted.exercises.length > 0 && recovery() !== "rest" && (!repeat || Number(day.day) === repeat.nextDay)
         })}`;

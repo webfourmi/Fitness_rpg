@@ -67,3 +67,68 @@ test("le formulaire expose les deux objectifs, les positions et les exclusions d
 });
 
 module.exports = { boot, plain };
+
+test("les 120 séances restent dans le budget et conservent leurs données sources", () => {
+  const { state, p, hero, programs, window } = boot();
+  let count = 0;
+  for (const [index, id] of window.FitnessRpgDragon.levels.entries()) {
+    state.updateSportProfile({ level: ["beginner", "intermediate", "advanced"][index],
+      preferredDuration: 20, equipment: ["wall", "mat", "chair", "resistance-band", "dumbbells"],
+      personalization: { physicalLevel: ["beginner", "intermediate", "advanced"][index] } });
+    state.getProfile().heroPlanning.programId = id;
+    for (const week of programs.getProgramWeeks(id)) for (const day of week.days) {
+      const source = programs.getProgramDay(id, day.day, week.week);
+      const before = JSON.stringify(source);
+      const result = hero.adaptWorkout(id, source, { planningSource: day.optional ? "hero-optional" : undefined });
+      assert.ok(result.exercises.length, `${id}/${week.week}/${day.day}`);
+      assert.ok(p.estimate(result.exercises) <= result.minutes + 0.00001);
+      assert.equal(JSON.stringify(source), before);
+      const phaseRanks = result.exercises.map(item => {
+        const type = programs.parseProgramPhase(item.phase).type;
+        return type === "warmup" ? 0 : type === "cooldown" ? 2 : 1;
+      });
+      assert.deepEqual(phaseRanks, [...phaseRanks].sort((a, b) => a - b));
+      count++;
+    }
+  }
+  assert.equal(count, 120);
+});
+
+test("un créneau court protège la préparation et la fin et signale une séance impossible", () => {
+  const { p } = boot();
+  const warmup = { exerciseId: "march_on_spot", amount: 1, unit: "min", phase: "Échauffement" };
+  const cooldown = { exerciseId: "slow_breathing", amount: 1, unit: "min", phase: "Retour au calme" };
+  const main = { exerciseId: "walk", amount: 15, unit: "min", phase: "Cycle 1" };
+  const fit = p.fit([warmup, main, cooldown], 5);
+  assert.deepEqual(plain(fit[0]), warmup);
+  assert.deepEqual(plain(fit.at(-1)), cooldown);
+  assert.ok(p.estimate(fit) <= 5);
+  assert.equal(p.fit([{ ...warmup, amount: 5 }, main, cooldown], 5).length, 0);
+});
+
+test("exclusions, debout, matériel absent et mouvements suspendus priment sur les favoris", () => {
+  const { state, p, hero, programs, window } = boot();
+  state.getProfile().favoriteExerciseIds = ["dragon_wall_plank"];
+  state.updateSportProfile({ personalization: { position: "standing", excludedExerciseIds: ["dragon_wall_plank"] },
+    equipment: [], level: "intermediate" });
+  state.getProfile().adaptiveCoach = { safety: { paused: ["dragon_split_arm_reach"] }, history: [] };
+  state.getProfile().heroPlanning.programId = "dragon-disciple";
+  const result = hero.adaptWorkout("dragon-disciple", programs.getProgramDay("dragon-disciple", 2, 4));
+  assert.ok(result.exercises.length);
+  for (const item of result.exercises) {
+    assert.ok(!["dragon_wall_plank", "dragon_split_arm_reach"].includes(item.exerciseId));
+    const meta = window.FitnessRpgExerciseAdaptation.getMetadata(item.exerciseId);
+    assert.ok(!meta.supports.includes("floor"));
+    assert.equal(meta.equipment.length, 0);
+  }
+  assert.ok(p.estimate(result.exercises) <= result.minutes);
+});
+
+test("une limitation articulaire locale ne plafonne plus tous les mouvements à dix minutes", () => {
+  const { state, hero } = boot();
+  state.updateSportProfile({ preferredDuration: 30, trainingProfile: { activity: "regular", limitations: ["wrists"] } });
+  const source = { exercises: [{ exerciseId: "walk", amount: 15, unit: "min", phase: "Cycle 1" }] };
+  assert.equal(hero.adaptWorkout("dragon-apprenti", source).minutes, 30);
+  state.updateSportProfile({ trainingProfile: { activity: "inactive" } });
+  assert.equal(hero.adaptWorkout("dragon-apprenti", source).minutes, 10);
+});

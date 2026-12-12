@@ -979,7 +979,9 @@
       session.weightVariant = planned.substitutions > 0;
       session.adaptation = {
         version: Sport.adaptationVersion,
-        estimatedDurationMinutes: planned.minutes,
+        estimatedDurationMinutes: planned.actualMinutes ?? planned.minutes,
+        durationLimitMinutes: planned.minutes,
+        personalizationVersion: planned.personalizationVersion,
         summary: [
           "Séance ajustée au temps disponible. Fractionne-la avec des pauses si nécessaire.",
           planned.coachNote,
