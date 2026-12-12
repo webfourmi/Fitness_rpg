@@ -21,7 +21,8 @@
     if (report.alert) return "urgent";
     if (report.pain === "significant") return "pause";
     if (report.effort >= 8 || report.fatigue === "high" || report.recovery === "poor" || report.pain === "unusual") return "reduce";
-    const previous = prior[0];
+    const previous = report.comparisonKey
+      ? prior.find(item => item.comparisonKey === report.comparisonKey && item.focus === report.focus) : prior[0];
     if (easy(report) && (!report.focus || report.progressionAllowed) && previous?.programId === report.programId
       && previous.type === report.type && previous.focus === report.focus
       && previous.result === "hold" && easy(previous)) return "offer";
@@ -54,9 +55,18 @@
       fatigue: allowed(input.fatigue, ["low", "medium", "high"]),
       recovery: allowed(input.recovery, ["good", "partial", "poor"]),
       alert: input.alert === true,
+      ...(draft.personalizationVersion === 1 && {
+        comparisonKey: [draft.programId, draft.type, draft.dayNumber].join("/"),
+        movements: [...new Set((draft.exercises || []).filter(item => Number.isFinite(item.actualAmount) && item.actualAmount >= item.plannedAmount && item.plannedAmount > 0).map(item => item.exerciseId))]
+      }),
       exerciseId: draft.exercises?.find((item) => item.exerciseId === input.exerciseId)?.exerciseId || null
     };
     report.result = decide(report, history());
+    if (report.comparisonKey && report.result === "offer") {
+      const previous = history().find(item => item.comparisonKey === report.comparisonKey && item.focus === report.focus);
+      report.movements = report.movements.filter(id => previous?.movements?.includes(id));
+      if (!report.movements.length) report.result = "hold";
+    }
     report.choice = report.result === "offer" ? "pending" : null;
     const previous = safety();
     const next = {

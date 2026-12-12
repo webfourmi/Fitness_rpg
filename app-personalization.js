@@ -87,8 +87,8 @@
     if (!rate || !Number.isFinite(Number(item.amount)) || item.amount <= 0) return null;
     const family = Catalogue.getMetadata(item.exerciseId)?.family;
     const hold = /plank|^core$|hollow/.test(item.exerciseId);
-    const cap = rate === 4 ? Math.max(item.amount, 30) : hold ? 60 / rate
-      : family === "cardio" ? Math.max(item.amount, 20 * 60 / rate) : Math.max(item.amount, 120 / rate);
+    const cap = rate === 4 ? 30 : hold ? 60 / rate
+      : family === "cardio" ? 20 * 60 / rate : 120 / rate;
     const value = Math.min(cap, item.amount * factor);
     const amount = rate === 4 ? Math.floor(value) : Math.floor(value * 10) / 10;
     return amount >= (rate === 60 ? 0.1 : 1) ? { ...item, amount } : null;
@@ -140,6 +140,42 @@
     return result.some(working) && estimate(result) * 60 <= budget + 0.001 ? result : [];
   }
 
+  function performanceSignal(exerciseId, unit, programId) {
+    const seen = new Set();
+    const samples = State.getPerformanceHistory().flatMap(record => {
+      if (record.programId !== programId || !record.sourceSessionId || seen.has(record.sourceSessionId)) return [];
+      const moves = (record.exercises || []).filter(item => item.exerciseId === exerciseId && item.unit === unit
+        && !["warmup", "cooldown"].includes(Programs.parseProgramPhase(item.phase).type));
+      const valid = moves.filter(item => Number.isFinite(item.actualAmount) && item.actualAmount >= 0
+        && Number.isFinite(item.plannedAmount) && item.plannedAmount > 0);
+      if (!valid.length) return [];
+      seen.add(record.sourceSessionId);
+      return [{ ratio: valid.reduce((sum, item) => sum + item.actualAmount, 0) /
+        valid.reduce((sum, item) => sum + item.plannedAmount, 0), rpe: record.rpe }];
+    }).slice(0, 2);
+    return samples.length === 2 && samples.every(sample => sample.ratio < 0.8 && sample.rpe >= 7) ? "reduce" : "hold";
+  }
+
+  function advance(items, programId, coach, allowed, minutes) {
+    if (!allowed || !coach?.increase) return null;
+    const latest = State.getProfile()?.adaptiveCoach?.history?.[0];
+    const permitted = new Set(latest?.movements || []);
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      if (!working(item) || !permitted.has(item.exerciseId) || item.amount < 1) continue;
+      const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
+      const extra = rate === 4 ? item.amount >= 10 ? 1 : 0 :
+        Math.floor(Math.min(item.amount * 0.1, 5 / rate) * 10) / 10;
+      if (!extra) continue;
+      const proposed = dose({ ...item, amount: item.amount + extra }, 1);
+      if (!proposed || proposed.amount <= item.amount) continue;
+      const next = items.map((move, position) => position === index ? proposed : move);
+      if (estimate(next) > minutes) continue;
+      return { exercises: next, title: Data.getExerciseById(item.exerciseId)?.title || item.exerciseId };
+    }
+    return null;
+  }
+
   function adapt(id, workout, { boss = false, sport = State.getSportProfile(), planningSource, allowIncrease = true,
     override = null } = {}) {
     const saved = State.getProfile()?.heroPlanning;
@@ -181,7 +217,9 @@
     const intensityFactor = { gentle: 0.8, normal: 1, dynamic: 1.1, demanding: 1.2 }[pref.intensity];
     const factor = light ? 0.85 : Math.max(0.75, Math.min(1.3, intensityFactor + physicalDelta * 0.05));
     let pieces = prepared.flatMap(item => {
-      const scaled = working(item) && !boss ? dose(item, factor) : dose(item, 1);
+      const reduction = working(item) && performanceSignal(item.exerciseId, item.unit, id) === "reduce" ? 0.85 : 1;
+      const scaled = protectedPhase(item) || recoveryMove(item) ? { ...item }
+        : working(item) && !boss ? dose(item, factor * reduction) : dose(item, 1);
       return scaled ? [scaled] : [];
     });
     // Un tour supplémentaire réutilise la même séquence et ses récupérations.
@@ -199,17 +237,26 @@
         pieces.splice(cooldown < 0 ? pieces.length : cooldown, 0, ...extra);
       }
     }
-    const exercises = fit(pieces, minutes);
+    let exercises = fit(pieces, minutes);
+    const progressionAllowed = !boss && !optional && !light && !sport.kneeFriendly &&
+      !sport.trainingProfile?.limitations?.length && !Programs.getRepeatWeek(id) &&
+      exercises.some(item => working(item) && (item.unit === "répétitions" ? item.amount >= 10 : seconds(item) >= 10));
+    const acceptedKey = State.getProfile()?.adaptiveCoach?.history?.[0]?.comparisonKey;
+    const sameSessionKind = !acceptedKey || acceptedKey === [id, boss ? "program-boss" : "program", workout.day].join("/");
+    const progress = advance(exercises, id, coach,
+      allowIncrease && progressionAllowed && sameSessionKind && readiness === "ready", minutes);
+    if (progress) exercises = progress.exercises;
     const actualMinutes = estimate(exercises);
     const short = exercises.length && actualMinutes < requested * 0.7;
-    const reason = !exercises.length ? "Temps insuffisant pour conserver une séance complète avec ces contraintes. Choisis un créneau plus long ou un autre programme."
+    const reason = progress ? `Progression acceptée sur ${progress.title}. Les autres mouvements gardent leur prescription.`
+      : !exercises.length ? "Temps insuffisant pour conserver une séance complète avec ces contraintes. Choisis un créneau plus long ou un autre programme."
       : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
       : light ? "Séance allégée selon la récupération et le profil."
       : "Travail ajusté à ta condition physique et au temps disponible.";
-    return { exercises, minutes, actualMinutes, focus: saved.focus, progressionAllowed: false, increased: false,
+    return { exercises, minutes, actualMinutes, focus: saved.focus, progressionAllowed, increased: Boolean(progress),
       substitutions, omitted: omittedIds.length, omittedIds, coachNote: reason,
       explanation: [intensities[pref.intensity], positions[pref.position], reason], personalizationVersion: 1 };
   }
 
-  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit };
+  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit, performanceSignal };
 })();

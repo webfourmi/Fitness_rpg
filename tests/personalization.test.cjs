@@ -132,3 +132,44 @@ test("une limitation articulaire locale ne plafonne plus tous les mouvements à 
   state.updateSportProfile({ trainingProfile: { activity: "inactive" } });
   assert.equal(hero.adaptWorkout("dragon-apprenti", source).minutes, 10);
 });
+
+test("le Dragon propose une progression après deux bilans comparables et la consomme une seule fois", () => {
+  const { state, hero, programs, coach } = boot();
+  const source = programs.getProgramDay("dragon-apprenti", 1, 3);
+  const base = hero.adaptWorkout("dragon-apprenti", source);
+  assert.equal(base.progressionAllowed, true);
+  const movements = base.exercises.map(item => ({ ...item, plannedAmount: item.amount, actualAmount: item.amount }));
+  const draft = { programId: "dragon-apprenti", type: "program", dayNumber: 1, heroPlanningFocus: "affinement-silhouette",
+    heroProgressionAllowed: true, personalizationVersion: 1, exercises: movements };
+  const easy = { effort: 3, pain: "none", fatigue: "low", recovery: "good" };
+  assert.equal(coach.record({ ...draft, sourceSessionId: "first" }, easy).result, "hold");
+  assert.equal(coach.record({ ...draft, dayNumber: 2, sourceSessionId: "different-day" }, easy).result, "hold");
+  assert.equal(coach.record({ ...draft, sourceSessionId: "second" }, easy).result, "offer");
+  assert.equal(hero.adaptWorkout("dragon-apprenti", source).increased, false);
+  assert.equal(coach.choose("accepted"), true);
+  const increased = hero.adaptWorkout("dragon-apprenti", source);
+  assert.equal(increased.increased, true);
+  const changed = increased.exercises.filter((item, index) => item.amount !== base.exercises[index].amount);
+  assert.equal(changed.length, 1);
+  const original = base.exercises.find(item => item.exerciseId === changed[0].exerciseId);
+  assert.ok(changed[0].amount <= original.amount * 1.1 + 0.0001);
+  const session = state.startProgramSession("dragon-apprenti", 1, 3);
+  assert.equal(session.heroProgressed, true);
+  assert.equal(hero.adaptWorkout("dragon-apprenti", source).increased, false);
+  assert.equal(JSON.stringify(state.loadActiveProgramSession().adaptedExercises), JSON.stringify(increased.exercises));
+});
+
+test("les performances difficiles allègent le seul exercice concerné et les facultatives ne progressent pas", () => {
+  const { state, hero, programs } = boot();
+  const source = programs.getProgramDay("dragon-apprenti", 1, 3);
+  const base = hero.adaptWorkout("dragon-apprenti", source);
+  const target = base.exercises.find(item => item.phase.includes("Cycle") && item.exerciseId !== "slow_breathing");
+  for (const id of ["a", "b"]) state.addPerformanceRecord({ sourceSessionId: id, programId: "dragon-apprenti", rpe: 8,
+    exercises: [{ exerciseId: target.exerciseId, unit: target.unit, phase: target.phase, plannedAmount: 20, actualAmount: 10 }] });
+  const next = hero.adaptWorkout("dragon-apprenti", source);
+  assert.ok(next.exercises.find(item => item.exerciseId === target.exerciseId && item.phase === target.phase).amount < target.amount);
+  assert.equal(next.exercises[0].amount, base.exercises[0].amount);
+  const optional = hero.adaptWorkout("dragon-apprenti", programs.getProgramDay("dragon-apprenti", 4, 3), { planningSource: "hero-optional" });
+  assert.equal(optional.progressionAllowed, false);
+  assert.equal(optional.increased, false);
+});

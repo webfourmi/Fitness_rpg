@@ -2698,6 +2698,7 @@
 
     return {
       sourceSessionId: session.id || null,
+      personalizationVersion: session.adaptation?.personalizationVersion,
       weightPlanningWorkout: Boolean(session.weightPlanningWorkout || session.heroPlanningWorkout),
       heroPlanningFocus: session.heroPlanningFocus,
       heroProgressionAllowed: session.heroProgressionAllowed,
