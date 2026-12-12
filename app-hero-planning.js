@@ -232,7 +232,7 @@
         const completedThisWeek = weekKeys.includes(done);
         if (!primary && done && !completedThisWeek) return [];
         const workout = Programs.getProgramDay(program.id, day.day, week);
-        const adapted = adaptWorkout(program.id, workout, { sport, planningSource: "hero-optional" });
+        const adapted = adaptWorkout(program.id, workout, { sport, planningSource: "hero-optional", weekNumber: week });
         if (!adapted?.exercises.length && !done) return [];
         const exercises = adapted?.exercises || [];
         const families = new Set(exercises.map((item) => Catalogue.getMetadata(item.exerciseId)?.family));
@@ -285,11 +285,11 @@
   }
 
   function adaptWorkout(id, workout, {
-    boss = false, sport = State.getSportProfile(), allowIncrease = true, planningSource
+    boss = false, sport = State.getSportProfile(), allowIncrease = true, planningSource, weekNumber
   } = {}) {
     const optional = Boolean(workout?.optional && planningSource === "hero-optional");
     if (!selection() || (!optional && primaryProgramId() !== id) || !workout) return null;
-    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.adapt(id, workout, { boss, sport, allowIncrease, planningSource });
+    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.adapt(id, workout, { boss, sport, allowIncrease, planningSource, weekNumber });
     const checked = assess(sport);
     const focus = selection().focus;
     const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", focus);
@@ -477,18 +477,20 @@
     const optionalCard = ({ program: source, day, week, done: completed, adapted, activity }, heading = "h2") =>
       `<${heading}>${escape(day.title)}</${heading}><p>Complément facultatif${activity ? ` · ${optionalActivityLabels[activity]}` : ""}
         · ${escape(source.title)}
-        ${completed ? " · Séance validée" : ` · ${minutes(adapted.minutes)} min max`}</p>
+        ${completed ? " · Séance validée" : ` · ${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées`}</p>
         ${completed ? "" : Render.planningActionsHtml((action) =>
           `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}" data-optional-program="${escape(source.id)}" data-week="${week}"`, {
             canStart: !repeat && !Programs.getRepeatWeek(source.id) && recovery() !== "rest"
-          })}`;
+          })}
+        ${!completed && window.FitnessRpgPersonalization ? `<button type="button" class="ghost-btn" data-hero-plan="customize" data-day="${day.day}" data-optional-program="${escape(source.id)}" data-week="${week}">Personnaliser cette séance</button>` : ""}`;
     const essentialCard = (day, missed = false) => {
-      const adapted = adaptWorkout(id, day);
+      const adapted = adaptWorkout(id, day, { weekNumber });
       return `<h2>${escape(day.title)}</h2><p>Essentielle · ${missed ? "À rattraper · " : ""}${adapted.exercises.length
         ? `${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées · ${adapted.substitutions} variante(s) · ${adapted.omitted} mouvement(s) écarté(s)` : "à adapter"}</p>
         ${Render.planningActionsHtml((action) => `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, {
           canStart: adapted.exercises.length > 0 && recovery() !== "rest" && (!repeat || Number(day.day) === repeat.nextDay)
-        })}`;
+        })}
+        ${window.FitnessRpgPersonalization ? `<button type="button" class="ghost-btn" data-hero-plan="customize" data-day="${day.day}">Personnaliser cette séance</button>` : ""}`;
     };
     const optionalHtml = weeklyOptional.map((session) => `<div>${optionalCard(session, "h3")}</div>`).join("")
       + (usableOptional.length ? `<details><summary>Exercices au choix</summary>${usableOptional.map(complementButton).join("")}</details>` : "");
@@ -568,6 +570,7 @@
   function handle(button) {
     const profile = State.getProfile();
     const action = button.dataset.heroPlan;
+    if (window.FitnessRpgPersonalization?.handleEditor(action)) return;
     if (action === "mode-standard" || action === "mode-personalized" || action === "edit-profile") {
       const navigation = window.FitnessRpgNavigation;
       if (!profile) {
@@ -641,7 +644,11 @@
         const week = optionalId ? Number(button.dataset.week) : primaryWeek;
         const workout = Programs.getProgramDay(id, day, week);
         if (!workout || Number(workout.day) !== day || (optionalId && !workout.optional)) return;
-        const context = optionalId ? { planningSource: "hero-optional" } : {};
+        const context = { weekNumber: week, ...(optionalId ? { planningSource: "hero-optional" } : {}) };
+        if (action === "customize") {
+          window.FitnessRpgPersonalization?.openEditor(id, week, day, context.planningSource);
+          return;
+        }
         if (action === "preview") {
           const exercises = adaptWorkout(id, workout, context)?.exercises || [];
           Render.showModal({

@@ -173,3 +173,31 @@ test("les performances difficiles allègent le seul exercice concerné et les fa
   assert.equal(optional.progressionAllowed, false);
   assert.equal(optional.increased, false);
 });
+
+test("l’ajustement avant séance reste limité à la date et à la semaine source", () => {
+  const { state, p, hero, programs } = boot();
+  assert.equal(p.saveOverride("dragon-apprenti", 3, 1, { minutes: 12, intensity: "dynamic", position: "standing", noEquipment: true }), true);
+  assert.equal(p.getOverride("dragon-apprenti", 2, 1), null);
+  const result = hero.adaptWorkout("dragon-apprenti", programs.getProgramDay("dragon-apprenti", 1, 3), { weekNumber: 3 });
+  assert.equal(result.minutes, 12);
+  const session = state.startProgramSession("dragon-apprenti", 1, 3);
+  assert.equal(JSON.stringify(session.adaptedExercises), JSON.stringify(result.exercises));
+  state.loadProfile();
+  assert.equal(p.getOverride("dragon-apprenti", 3, 1).intensity, "dynamic");
+  const before = JSON.stringify(state.getActiveProgramSession().adaptedExercises);
+  p.saveOverride("dragon-apprenti", 3, 1, { minutes: 30, intensity: "gentle" });
+  assert.equal(JSON.stringify(programs.getActiveProgramWorkout(state.loadActiveProgramSession()).exercises), before);
+  state.todayKey = () => "2099-01-01";
+  assert.equal(p.getOverride("dragon-apprenti", 3, 1), null);
+});
+
+test("un remplacement manuel passe les mêmes contrôles et les contraintes médicales restent prioritaires", () => {
+  const { state, p, hero } = boot();
+  const workout = { day: 1, exercises: [{ exerciseId: "walk", amount: 5, unit: "min", phase: "Cycle 1" }] };
+  p.saveOverride("dragon-apprenti", 1, 1, { replacements: { walk: "slow_walk" } });
+  assert.equal(hero.adaptWorkout("dragon-apprenti", workout, { weekNumber: 1 }).exercises[0].exerciseId, "slow_walk");
+  p.saveOverride("dragon-apprenti", 1, 1, { replacements: { walk: "goblet_squat" } });
+  assert.equal(hero.adaptWorkout("dragon-apprenti", workout, { weekNumber: 1 }).exercises[0].exerciseId, "walk");
+  state.updateSportProfile({ trainingProfile: { medicalRestriction: true } });
+  assert.equal(hero.adaptWorkout("dragon-apprenti", workout).restricted, true);
+});

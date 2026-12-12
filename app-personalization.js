@@ -177,13 +177,15 @@
   }
 
   function adapt(id, workout, { boss = false, sport = State.getSportProfile(), planningSource, allowIncrease = true,
-    override = null } = {}) {
+    override = null, weekNumber = workout.dragonWeek || Programs.getPlanningBossWeekNumber(id) } = {}) {
     const saved = State.getProfile()?.heroPlanning;
     if (!saved) return null;
     const checked = Rules.assess(saved.focus, sport);
     const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", saved.focus);
     if (!checked.rule || coach?.blocked) return { exercises: [], restricted: true };
+    override = override || getOverride(id, weekNumber, workout.day);
     const pref = { ...preferences(sport), ...override };
+    if (override?.noEquipment) sport = { ...sport, equipment: [] };
     const todayRecovery = State.getProfile()?.heroPlanningRecovery;
     const readiness = todayRecovery?.date === State.todayKey() ? todayRecovery.choice : null;
     const optional = Boolean(workout.optional && planningSource === "hero-optional");
@@ -204,7 +206,8 @@
     const omittedIds = [];
     const prepared = (source.exercises || []).flatMap(item => {
       const candidates = alternatives(item, effectiveSport, pref, paused, light);
-      const chosen = candidates[0];
+      const requestedChoice = override?.replacements?.[item.exerciseId];
+      const chosen = candidates.includes(requestedChoice) ? requestedChoice : candidates[0];
       if (!chosen) { omittedIds.push(item.exerciseId); return []; }
       if (chosen === item.exerciseId) return [{ ...item }];
       substitutions++;
@@ -218,8 +221,11 @@
     const factor = light ? 0.85 : Math.max(0.75, Math.min(1.3, intensityFactor + physicalDelta * 0.05));
     let pieces = prepared.flatMap(item => {
       const reduction = working(item) && performanceSignal(item.exerciseId, item.unit, id) === "reduce" ? 0.85 : 1;
+      const family = Catalogue.getMetadata(item.exerciseId)?.family;
+      const emphasized = override?.emphasis === "cardio" ? family === "cardio"
+        : override?.emphasis === "strength" ? ["trunk", "push", "pull", "squat", "hinge", "carry"].includes(family) : false;
       const scaled = protectedPhase(item) || recoveryMove(item) ? { ...item }
-        : working(item) && !boss ? dose(item, factor * reduction) : dose(item, 1);
+        : working(item) && !boss ? dose(item, Math.min(1.3, factor * (emphasized && !light ? 1.1 : 1)) * reduction) : dose(item, 1);
       return scaled ? [scaled] : [];
     });
     // Un tour supplémentaire réutilise la même séquence et ses récupérations.
@@ -258,5 +264,110 @@
       explanation: [intensities[pref.intensity], positions[pref.position], reason], personalizationVersion: 1 };
   }
 
-  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit, performanceSignal };
+  const overrideKey = (id, week, day) => [id, Number(week), Number(day)].join("/");
+  function getOverride(id, week, day) {
+    const value = State.getProfile()?.personalSessionOverrides?.[overrideKey(id, week, day)];
+    return value?.date === State.todayKey() ? value : null;
+  }
+
+  function saveOverride(id, week, day, value) {
+    const profile = State.getProfile();
+    if (!profile || !Programs.getProgramDaysForWeek(id, week).some(item => Number(item.day) === Number(day))) return false;
+    const previous = profile.personalSessionOverrides;
+    const current = Object.fromEntries(Object.entries(previous || {}).filter(([, item]) => item?.date === State.todayKey()).slice(-19));
+    const clean = {
+      date: State.todayKey(), minutes: Math.max(5, Math.min(180, Number(value.minutes) || State.getSportProfile().preferredDuration)),
+      intensity: known(value.intensity, intensities, preferences().intensity),
+      position: known(value.position, positions, preferences().position),
+      noEquipment: value.noEquipment === true,
+      emphasis: ["cardio", "strength"].includes(value.emphasis) ? value.emphasis : "balanced",
+      replacements: Object.fromEntries(Object.entries(value.replacements || {}).filter(([from, to]) => Data.getExerciseById(from) && Data.getExerciseById(to)))
+    };
+    profile.personalSessionOverrides = { ...current, [overrideKey(id, week, day)]: clean };
+    try { State.saveProfile(); return true; }
+    catch (error) { profile.personalSessionOverrides = previous; console.error("Ajustement non enregistré", error); return false; }
+  }
+
+  let editor = null;
+  function editorValues() {
+    const root = document.querySelector("#personalSessionEditor");
+    if (!root || !root.querySelector("#sessionMinutes").checkValidity()) return null;
+    return {
+      minutes: Number(root.querySelector("#sessionMinutes").value),
+      intensity: root.querySelector("#sessionIntensity").value,
+      position: root.querySelector("#sessionPosition").value,
+      noEquipment: root.querySelector("#sessionNoEquipment").checked,
+      emphasis: root.querySelector("#sessionEmphasis").value,
+      replacements: Object.fromEntries([...root.querySelectorAll("[data-session-replacement]")]
+        .map(field => [field.dataset.sessionReplacement, field.value]))
+    };
+  }
+
+  function openEditor(id, week, day, planningSource) {
+    const workout = Programs.getProgramDay(id, day, week);
+    if (!workout || State.getActiveProgramSession()) {
+      Programs.showMessage({ title: "Séance en cours", message: "Termine ou quitte la séance en cours avant de préparer la suivante." });
+      return;
+    }
+    editor = { id, week, day, workout, planningSource };
+    const sport = State.getSportProfile();
+    const pref = { ...preferences(sport), ...getOverride(id, week, day) };
+    const options = (values, selected) => Object.entries(values).map(([key, label]) =>
+      `<option value="${key}" ${selected === key ? "selected" : ""}>${escape(label)}</option>`).join("");
+    const effectiveSport = pref.noEquipment ? { ...sport, equipment: [] } : sport;
+    const paused = State.getProfile()?.adaptiveCoach?.safety?.paused || [];
+    const moves = [...new Map(workout.exercises.filter(working).map(item => [item.exerciseId, item])).values()];
+    Render.showModal({ icon: "⚙️", title: workout.title, okText: "Fermer" });
+    document.querySelector("#rpgModalMessage").innerHTML = `<section id="personalSessionEditor">
+      <p>Ces réglages s’appliquent à cette séance aujourd’hui. Elle conserve sa validation dans le programme.</p>
+      <div class="sport-profile-grid">
+        <label>Temps disponible en minutes <input id="sessionMinutes" type="number" min="5" max="180" step="1" value="${pref.minutes || sport.preferredDuration}"></label>
+        <label>Intensité <select id="sessionIntensity">${options(intensities, pref.intensity)}</select></label>
+        <label>Positions <select id="sessionPosition">${options(positions, pref.position)}</select></label>
+        <label>Accent de la séance <select id="sessionEmphasis">${options({ balanced: "Équilibré", cardio: "Davantage de cardio", strength: "Davantage de renforcement" }, pref.emphasis || "balanced")}</select></label>
+      </div>
+      <label><input id="sessionNoEquipment" type="checkbox" ${pref.noEquipment ? "checked" : ""}> Sans matériel aujourd’hui</label>
+      <details><summary>Remplacer un mouvement</summary><p>Les choix proposés respectent le profil enregistré. L’aperçu vérifie aussi les réglages ci-dessus.</p>
+        ${moves.map(item => {
+          const choices = alternatives(item, effectiveSport, pref, paused, pref.intensity === "gentle");
+          return choices.length > 1 ? `<label>${escape(Data.getExerciseById(item.exerciseId)?.title || item.exerciseId)}
+            <select data-session-replacement="${item.exerciseId}">${options(Object.fromEntries(choices.map(id => [id, Data.getExerciseById(id).title])), pref.replacements?.[item.exerciseId] || choices[0])}</select></label>` : "";
+        }).join("") || "<p>Aucune variante supplémentaire compatible pour cette séance.</p>"}</details>
+      <div class="planning-session-actions"><button type="button" class="secondary-btn" data-hero-plan="personal-preview">Actualiser l’aperçu</button>
+        <button type="button" class="primary-btn" data-hero-plan="personal-save">Appliquer à cette séance</button></div>
+      <button type="button" class="ghost-btn" data-hero-plan="personal-reset">Revenir aux réglages du profil</button>
+      <p id="personalSessionStatus" role="status"></p><div id="personalSessionPreview"></div>
+    </section>`;
+    previewEditor();
+  }
+
+  function previewEditor() {
+    const value = editorValues();
+    if (!editor || !value) return null;
+    const result = adapt(editor.id, editor.workout, { weekNumber: editor.week, planningSource: editor.planningSource, override: value });
+    const status = document.querySelector("#personalSessionStatus");
+    status.textContent = `${result.actualMinutes?.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) || 0} min estimées. ${result.coachNote || "Profil à adapter."}`;
+    document.querySelector("#personalSessionPreview").innerHTML = Render.renderProgramExerciseBlocksHtml(result.exercises);
+    return result;
+  }
+
+  function handleEditor(action) {
+    if (!action.startsWith("personal-")) return false;
+    if (!editor) return true;
+    if (action === "personal-reset") {
+      const profile = State.getProfile();
+      delete profile.personalSessionOverrides?.[overrideKey(editor.id, editor.week, editor.day)];
+      State.saveProfile();
+      openEditor(editor.id, editor.week, editor.day, editor.planningSource);
+    } else if (action === "personal-save") {
+      const result = previewEditor();
+      if (result?.exercises.length && saveOverride(editor.id, editor.week, editor.day, editorValues())) {
+        Render.closeModal(); Render.renderPlanningPage();
+      }
+    } else previewEditor();
+    return true;
+  }
+
+  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit,
+    performanceSignal, getOverride, saveOverride, openEditor, handleEditor };
 })();
