@@ -324,9 +324,9 @@ async function main() {
       "Rechargement hors connexion incomplet");
     assert.equal(await run(`(async () => {
       const image = new Image();
-      image.src = "assets/exercices/dragon/femme_diagonal_chop.webp";
+      image.src = "assets/exercices/dragon/femme_diagonal_chop_v3.webp";
       await image.decode();
-      return image.naturalWidth === 512 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
+      return image.naturalWidth === 768 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
     })()`), true);
     console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
     assert.equal(await run(`(() => {
@@ -343,7 +343,8 @@ async function main() {
           .flatMap(item => [item.images.homme, item.images.femme])];
       for (const path of paths) {
         const image = new Image(); image.src = path; await image.decode();
-        if (image.naturalWidth !== 512 || image.naturalHeight !== 512) return false;
+        const edge = path.includes("/exercices/dragon/") ? 768 : 512;
+        if (image.naturalWidth !== edge || image.naturalHeight !== edge) return false;
       }
       window.FitnessRpgNavigation.openMobileDestination("camp");
       const equipped = document.querySelector("#campContent .camp-avatar--dragon-scales .camp-avatar-arm");

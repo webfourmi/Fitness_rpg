@@ -8,9 +8,8 @@
     const { level = "beginner", unit = "répétitions", equipment = [], fallback,
       joints = [], balance = "low", effort = "light", limitedSpace = true, muscles, move, breath,
       avoid, caution, easy, harder } = options;
-    const revision = ["cross_thigh_press", "diagonal_wall_press"].includes(id) ? "_v2" : "";
-    const homme = `assets/exercices/dragon/homme_${id}${revision}.webp`;
-    const femme = `assets/exercices/dragon/femme_${id}${revision}.webp`;
+    const homme = `assets/exercices/dragon/homme_${id}_v3.webp`;
+    const femme = `assets/exercices/dragon/femme_${id}_v3.webp`;
     const material = equipment.length ? equipment.map((item) => ({
       wall: "mur stable", "resistance-band": "élastique", dumbbells: "un haltère léger"
     })[item]).join(", ") : "Aucun";

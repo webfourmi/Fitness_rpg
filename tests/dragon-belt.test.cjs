@@ -53,7 +53,7 @@ test("chaque exercice a deux planches WebP légères prévues dans le cache hors
     for (const file of [homme, femme]) {
       const bytes = readFileSync(path.join(root, file));
       assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
-      assert.ok(bytes.length < 30_000, file);
+      assert.ok(bytes.length < 120_000, file);
     }
     assert.ok(worker.includes(`"${exercise.id.slice("dragon_".length)}"`));
   }
