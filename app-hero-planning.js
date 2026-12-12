@@ -534,6 +534,7 @@
         <button type="button" class="secondary-btn" data-hero-plan="complements">Enregistrer les compléments</button></details>`
         : isDragon ? "" : "<p>Compléments facultatifs · aucune suggestion compatible pour le moment.</p>"}
       ${window.FitnessRpgHeroDashboard?.html(checked.rule) || ""}
+      ${window.FitnessRpgPersonalization?.progressHtml() || ""}
       ${window.FitnessRpgWeightDashboard?.heroRewardsHtml(rewardEligibility()) || ""}`;
 
     const journalByDay = new Map(weekKeys.map((key) => [key, []]));
@@ -579,6 +580,7 @@
   function handle(button) {
     const profile = State.getProfile();
     const action = button.dataset.heroPlan;
+    if (window.FitnessRpgPersonalization?.handleProgress(action, button)) return;
     if (window.FitnessRpgPersonalization?.handleEditor(action)) return;
     if (action === "mode-standard" || action === "mode-personalized" || action === "edit-profile") {
       const navigation = window.FitnessRpgNavigation;

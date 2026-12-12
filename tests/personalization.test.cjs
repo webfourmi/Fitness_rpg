@@ -231,3 +231,29 @@ test("le planning garde trois essentielles espacées et rend visibles les séanc
   assert.match(summary.innerHTML, /Séances sans créneau/);
   assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length + (summary.innerHTML.match(/Essentielle ·/g) || []).length, 3);
 });
+
+test("le bilan quatre ou huit semaines compte les vraies séances et compare le même gainage", () => {
+  const { state, p } = boot();
+  const today = state.todayKey();
+  state.addTrainingEntry({ id: "logged", type: "program", programId: "dragon-apprenti", weekNumber: 1, dayNumber: 1,
+    date: today, weightEnduranceMinutes: 8 });
+  state.addPerformanceRecord({ sourceSessionId: "logged", programId: "dragon-apprenti", date: today, rpe: 5,
+    durationMinutes: 14, exercises: [
+      { exerciseId: "dragon_wall_plank", actualAmount: 25, plannedAmount: 25, unit: "sec" },
+      { exerciseId: "dragon_wall_plank", actualAmount: 20, plannedAmount: 25, unit: "sec" },
+      { exerciseId: "chair_squat", actualAmount: 12, plannedAmount: 12, unit: "répétitions", loadKg: null }
+    ] });
+  state.addPerformanceRecord({ sourceSessionId: "orphan", date: today, durationMinutes: 999, exercises: [] });
+  const result = p.progressRows(4);
+  assert.equal(result.rows.length, 4);
+  assert.equal(p.progressRows(8).rows.length, 8);
+  assert.equal(result.rows.at(-1).trainingMinutes, 14);
+  assert.equal(result.rows.at(-1).activeDays, 1);
+  assert.equal(result.rows.at(-1).hold, 25);
+  assert.equal(result.rows.at(-1).reps, 12);
+  assert.equal(result.rows.at(-1).load, null);
+  assert.equal(result.reference, "dragon_wall_plank");
+  assert.equal(result.rows[0].effort, null);
+  assert.match(p.progressHtml(), /Comparaison des semaines/);
+  assert.match(p.progressHtml(), /Charge kg/);
+});

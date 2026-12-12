@@ -452,6 +452,86 @@
     return { essentials, extras };
   }
 
+  function progressRows(count = 4) {
+    count = count === 8 ? 8 : 4;
+    const entries = [...new Map(State.getAllEntries().filter(entry => entry.id).map(entry => [entry.id, entry])).values()];
+    const entryById = new Map(entries.map(entry => [entry.id, entry]));
+    const history = State.getPerformanceHistory().filter(record => entryById.has(record.sourceSessionId));
+    const unique = [...new Map(history.map(record => [record.sourceSessionId, record])).values()];
+    const holds = unique.flatMap(record => (record.exercises || []).filter(item =>
+      /plank|^core$|hollow/.test(item.exerciseId) && ["sec", "s", "secondes", "min", "minutes"].includes(item.unit)
+      && Number.isFinite(item.actualAmount) && item.actualAmount > 0).map(item => ({ ...item, date: record.date })));
+    const reference = [...holds].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.exerciseId;
+    const reps = unique.flatMap(record => (record.exercises || []).filter(item =>
+      ["répétitions", "reps"].includes(item.unit) && Number.isFinite(item.actualAmount) && item.actualAmount > 0)
+      .map(item => ({ ...item, date: record.date })));
+    const repReference = [...reps].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.exerciseId;
+    const first = State.getWeekKeys()[0];
+    const dateOffset = (key, days) => {
+      const date = new Date(key + "T12:00:00Z"); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10);
+    };
+    const rows = Array.from({ length: count }, (_, index) => {
+      const start = dateOffset(first, (index - count + 1) * 7);
+      const keys = Array.from({ length: 7 }, (_, offset) => dateOffset(start, offset));
+      const dates = new Set(keys);
+      const weeklyEntries = entries.filter(entry => dates.has(State.getEntryDateKey(entry)));
+      const weeklyIds = new Set(weeklyEntries.map(entry => entry.id));
+      const records = unique.filter(record => weeklyIds.has(record.sourceSessionId));
+      const endurance = [...window.FitnessRpgWeightPlanning.recordedDays(keys, { includeManual: false }).values()].reduce((sum, value) => sum + value, 0);
+      const rpes = records.map(record => record.rpe).filter(value => Number.isFinite(value) && value >= 1 && value <= 10);
+      const gainage = holds.filter(item => item.exerciseId === reference && dates.has(item.date))
+        .map(item => item.actualAmount * window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit));
+      const comparable = reps.filter(item => item.exerciseId === repReference && dates.has(item.date));
+      const loads = comparable.map(item => item.loadKg).filter(value => Number.isFinite(value) && value > 0);
+      const reports = (State.getProfile()?.adaptiveCoach?.history || []).filter(item => weeklyIds.has(item.sessionId));
+      return { start, endurance,
+        activeDays: new Set(weeklyEntries.filter(entry => ["program", "program-boss", "exercise", "custom-program", "challenge", "program-complement"].includes(entry.type))
+          .map(entry => State.getEntryDateKey(entry))).size,
+        trainingMinutes: records.reduce((sum, record) => sum + (Number(record.durationMinutes) || 0), 0),
+        effort: rpes.length ? rpes.reduce((sum, value) => sum + value, 0) / rpes.length : null,
+        hold: gainage.length ? Math.max(...gainage) : null,
+        reps: comparable.length ? Math.max(...comparable.map(item => item.actualAmount)) : null,
+        load: loads.length ? Math.max(...loads) : null,
+        recovery: reports.filter(item => item.recovery === "good").length,
+        reports: reports.length };
+    });
+    return { rows, reference, repReference };
+  }
+
+  function progressHtml(location = "planning") {
+    const count = State.getProfile()?.personalProgressWindow === 8 ? 8 : 4;
+    const { rows, reference, repReference } = progressRows(count);
+    const number = value => value == null ? "—" : Number(value).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+    const date = key => new Date(key + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    const maximum = Math.max(1, ...rows.map(row => row.endurance));
+    return `<details id="personalProgress-${location}" class="personal-progress"><summary>Mon évolution · ${count} semaines</summary>
+      <div class="planning-session-actions">${[4, 8].map(period => `<button type="button" class="secondary-btn" data-hero-plan="progress-${period}" data-progress-location="${location}" aria-pressed="${period === count}">${period} semaines</button>`).join("")}</div>
+      <p>Endurance enregistrée en minutes, semaine en cours incluse.</p>
+      <div class="personal-progress-chart" role="img" aria-label="Endurance hebdomadaire. Les valeurs sont détaillées dans le tableau.">
+        ${rows.map(row => `<div><span class="personal-progress-track"><span style="height:${Math.round(row.endurance / maximum * 100)}%"></span></span>
+          <strong>${number(row.endurance)}</strong><small>${escape(date(row.start))}</small></div>`).join("")}</div>
+      <div class="personal-progress-table" tabindex="0" role="region" aria-label="Détail de la progression sportive"><table>
+        <caption>Comparaison des semaines enregistrées</caption><thead><tr><th>Semaine du</th><th>Jours actifs</th><th>Endurance min</th><th>Temps suivi min</th><th>Effort /10</th><th>Gainage s</th><th>Répétitions</th><th>Charge kg</th><th>Bonne récupération</th></tr></thead>
+        <tbody>${rows.map(row => `<tr><th>${escape(date(row.start))}</th>${[row.activeDays, row.endurance, row.trainingMinutes, row.effort, row.hold, row.reps, row.load].map(value => `<td>${number(value)}</td>`).join("")}<td>${row.reports ? `${row.recovery}/${row.reports}` : "—"}</td></tr>`).join("")}</tbody></table></div>
+      ${reference ? `<p>Gainage comparé à mouvement identique · ${escape(Data.getExerciseById(reference)?.title || reference)}.</p>` : ""}
+      ${repReference ? `<p>Répétitions et charge · ${escape(Data.getExerciseById(repReference)?.title || repReference)}. Les charges et amplitudes peuvent varier.</p>` : ""}
+      <p class="muted">Le temps suivi dépend du chronomètre des séances. Une valeur absente reste vide. La difficulté ressentie se lit avec le mouvement, la charge et la récupération.</p>
+      <button type="button" class="ghost-btn" data-mobile-destination="camp">Mes mensurations au campement</button>
+    </details>`;
+  }
+
+  function handleProgress(action, button) {
+    if (!["progress-4", "progress-8"].includes(action)) return false;
+    State.getProfile().personalProgressWindow = Number(action.slice(-1));
+    State.saveProfile();
+    Render.renderPlanningPage();
+    window.FitnessRpgSport.renderPerformanceStatsCard();
+    const panel = document.querySelector(`#personalProgress-${button.dataset.progressLocation || "planning"}`);
+    if (panel) { panel.open = true; panel.querySelector(`[data-hero-plan="${action}"]`)?.focus(); }
+    return true;
+  }
+
   window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit,
-    performanceSignal, getOverride, saveOverride, openEditor, handleEditor, rankOptionals, accessible, slots };
+    performanceSignal, getOverride, saveOverride, openEditor, handleEditor, rankOptionals, accessible, slots,
+    progressRows, progressHtml, handleProgress };
 })();

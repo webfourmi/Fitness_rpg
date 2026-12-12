@@ -3313,6 +3313,7 @@
         <span><strong>${avgRpe}</strong><small>RPE moyen</small></span>
       </div>
 
+      ${window.FitnessRpgPersonalization?.progressHtml("stats") || ""}
       <div class="sport-performance-history">
         ${history.length
           ? history.map((item) => Sport.performanceRowHtml(item)).join("")
