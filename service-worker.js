@@ -66,6 +66,11 @@ const CORE_ASSETS = [
   ...DRAGON_EXERCISES.flatMap((id) => ["homme", "femme"].map(
     (gender) => `./assets/exercices/dragon/${gender}_${id}.webp`
   )),
+  ...["cross_thigh_press", "diagonal_wall_press"].flatMap((id) => ["homme", "femme"].map(
+    (gender) => `./assets/exercices/dragon/${gender}_${id}_v2.webp`
+  )),
+  ...["bronze", "argent", "or"].map((metal) => `./assets/badges/badge_dragon_${metal}.webp`),
+  "./assets/equipements/dragon_scales_arm.webp",
   "./assets/coach/korvan/idle.jpg",
   "./assets/coach/xara/xara_idle.jpg",
   "./assets/coach/violette/violette_idle.jpg",

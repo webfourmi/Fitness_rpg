@@ -15,7 +15,9 @@ window.FitnessRpgCamp = (() => {
     { id: "moon-aura", slot: "aura", name: "Aura lunaire", price: 35, style: "lunaire" },
     { id: "sun-aura", slot: "aura", name: "Aura solaire", price: 50, style: "solaire" },
     { id: "emerald-cloak", slot: "cape", name: "Cape de l’aventurier", price: 100, style: "aventurier" },
-    { id: "dragon-clasp", slot: "broche", name: "Médaillon runique", price: 150, style: "dragon" }
+    { id: "dragon-clasp", slot: "broche", name: "Médaillon runique", price: 150, style: "dragon" },
+    { id: "dragon-scales-arm", slot: "arm", name: "Brassard des Écailles", price: 120,
+      style: "dragon-scales", mark: "◆", color: "#53b28c", image: "assets/equipements/dragon_scales_arm.webp" }
   ];
   const bossGear = [
     { slot: "head", name: "Diadème du Gardien du Sceau", price: 35, style: "grenat", variant: "sceau" },
@@ -104,6 +106,7 @@ window.FitnessRpgCamp = (() => {
   }
 
   function itemArtwork(item) {
+    if (item.image) return `<span class="trophy-display" aria-hidden="true"><img class="trophy-image" src="${item.image}" alt=""></span>`;
     const marks = { head: "♢", broche: "✦", outfit: "◆", cape: "❖", aura: "◉", arm: "◆", belt: "◆" };
     return `<span class="trophy-display" aria-hidden="true"><span class="trophy-art trophy-art--${item.art || "emblem"}"
       style="color:${item.color || "#e4c08a"}">${item.art ? "" : item.mark || marks[item.slot]}</span></span>`;

@@ -333,7 +333,7 @@
     program.reward = detail.reward = { badgeId, title: reward.title, nextPrograms };
     data.badges.push({
       id: badgeId, title: reward.title, type: "program-boss", programId, weekNumber: 8, target: 1,
-      description: reward.trophy, icon: "🐉", image: "assets/badges/badge_boss.webp"
+      description: reward.trophy, icon: "🐉", image: `assets/badges/badge_dragon_${["bronze", "argent", "or"][rank]}.webp`
     });
 
     detail.bosses = bossNames[rank].map((title, index) => {

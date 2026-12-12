@@ -305,6 +305,19 @@ async function main() {
     await click('#pageSportSettings [data-mobile-destination="planning"]');
     assert.match(await run('document.querySelector("#planningFollowup").textContent'), /Priorité sportive · Souplesse/);
 
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.profile.camp.gold = 120;
+      state.saveProfile();
+      window.confirm = () => true;
+      window.FitnessRpgNavigation.openMobileDestination("camp");
+    })()`);
+    await click('[data-camp-action="buy"][data-camp-item="dragon-scales-arm"]');
+    assert.equal(await run('window.FitnessRpgState.profile.camp.gold'), 0);
+    await click('[data-fitting-action="preview"][data-camp-item="dragon-scales-arm"]');
+    assert.equal(await run('Boolean(document.querySelector(".camp-fitting .camp-avatar--dragon-scales"))'), true);
+    await run('window.FitnessRpgCamp.mutate("equip", "dragon-scales-arm")');
+    console.log("Brassard Dragon acheté à 120 PO, présent dans l’inventaire et essayé sur le personnage.");
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");
     await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && !navigator.onLine`),
@@ -323,6 +336,21 @@ async function main() {
         && document.querySelector("#planningFollowup").textContent.includes("Priorité sportive · Souplesse");
     })()`), true);
     console.log("Priorité sportive distincte de l’objectif du héros, confirmée après rechargement hors connexion.");
+    assert.equal(await run(`(async () => {
+      const paths = ["assets/equipements/dragon_scales_arm.webp",
+        ...["bronze", "argent", "or"].map(metal => "assets/badges/badge_dragon_" + metal + ".webp"),
+        ...window.FitnessRpgData.exercises.filter(item => item.dragonMovement)
+          .flatMap(item => [item.images.homme, item.images.femme])];
+      for (const path of paths) {
+        const image = new Image(); image.src = path; await image.decode();
+        if (image.naturalWidth !== 512 || image.naturalHeight !== 512) return false;
+      }
+      window.FitnessRpgNavigation.openMobileDestination("camp");
+      const equipped = document.querySelector("#campContent .camp-avatar--dragon-scales .camp-avatar-arm");
+      return window.FitnessRpgState.profile.camp.equipped.arm === "dragon-scales-arm"
+        && getComputedStyle(equipped).backgroundImage.includes("dragon_scales_arm.webp");
+    })()`), true);
+    console.log("46 planches masculines et féminines, trois badges et brassard décodés hors connexion. Équipement restauré.");
     await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await verifyInstallation(page, browser, url);
   } catch (error) {

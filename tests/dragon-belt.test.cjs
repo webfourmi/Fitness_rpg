@@ -404,3 +404,76 @@ test("une Danse standard commencée en V7.1.3 retrouve les mêmes pauses et case
   const fresh = restored.FitnessRpgPrograms.getProgramDay(id, 1, 1);
   assert.equal(fresh.exercises.filter((item) => item.phase.includes("Cycle") && item.exerciseId === "slow_breathing").length, 1);
 });
+
+test("les 120 séances se restaurent en mode debout et les 24 semaines valident leurs trois essentielles personnalisées", () => {
+  for (const [rank, id] of ["dragon-apprenti", "dragon-disciple", "dragon-maitre"].entries()) {
+    const records = new Map(), app = boot(integrated, records);
+    const { FitnessRpgState: state, FitnessRpgPrograms: programs, FitnessRpgHeroPlanning: hero,
+      FitnessRpgRender: render, FitnessRpgCamp: camp, FitnessRpgData: data } = app;
+    state.setProfile(state.createDefaultProfile({ name: "Recette", goalId: "affinement-silhouette" }));
+    state.profile.dragonStanding = true;
+    const sport = state.updateSportProfile({ level: ["beginner", "intermediate", "advanced"][rank],
+      preferredDuration: 10, equipment: ["wall", "resistance-band", "dumbbells"],
+      trainingProfile: { activity: "regular", noImpact: true } });
+    for (const previous of app.FitnessRpgDragon.levels.slice(0, rank)) {
+      camp.migrate(state.profile).claims[JSON.stringify(["campaign", previous])] = true;
+    }
+    hero.saveSettings("affinement-silhouette", sport);
+    hero.saveRecovery("ready");
+    render.renderAll = render.renderProgramDetail = render.showModal = () => {};
+    for (let week = 1; week <= 8; week++) {
+      const finish = (day) => {
+        const session = state.startProgramSession(id, day, week, day >= 4 ? { planningSource: "hero-optional" } : {});
+        assert.ok(session.heroPlanningWorkout);
+        const exercises = programs.getActiveProgramWorkout(session).exercises;
+        assert.ok(exercises.length);
+        for (const item of exercises) {
+          assert.ok(!["dead_bug_simplified", "side_plank_knees", "bird_dog"].includes(item.exerciseId));
+          const images = data.getExerciseById(item.exerciseId).images;
+          assert.ok((images.homme || images.male) && (images.femme || images.female));
+        }
+        state.completeProgramSessionExercise(`0-${exercises[0].exerciseId}`);
+        const reload = boot(integrated, records);
+        reload.FitnessRpgState.loadProfile();
+        const restored = reload.FitnessRpgState.loadActiveProgramSession();
+        assert.equal(JSON.stringify(reload.FitnessRpgPrograms.getActiveProgramWorkout(restored).exercises), JSON.stringify(exercises));
+        assert.ok(restored.completedExerciseKeys.includes(`0-${exercises[0].exerciseId}`));
+        exercises.forEach((item, index) => state.completeProgramSessionExercise(`${index}-${item.exerciseId}`));
+        programs.finishProgramSession();
+        assert.equal(state.getActiveProgramSession(), null);
+      };
+      finish(4); finish(5);
+      assert.equal(programs.isProgramBossUnlocked(id, week), false);
+      finish(1); finish(2);
+      assert.equal(programs.isProgramBossUnlocked(id, week), false);
+      finish(3);
+      assert.equal(programs.isProgramBossUnlocked(id, week), true);
+    }
+  }
+});
+
+test("les trois badges ont une image propre et le Brassard des Écailles s’achète une seule fois puis se restaure", () => {
+  const records = new Map(), app = boot(integrated, records);
+  const { FitnessRpgData: data, FitnessRpgState: state, FitnessRpgCamp: camp } = app;
+  const paths = app.FitnessRpgDragon.levels.map(id => data.badges.find(badge => badge.id === id + "-vaincu").image);
+  assert.equal(new Set(paths).size, 3);
+  for (const file of paths) {
+    assert.equal(readFileSync(path.join(root, file)).toString("ascii", 8, 12), "WEBP");
+  }
+  state.setProfile(state.createDefaultProfile({ name: "Recette", gender: "femme" }));
+  camp.migrate(state.profile).gold = 119;
+  const id = "dragon-scales-arm";
+  camp.mutate("buy", id);
+  assert.equal(state.profile.camp.owned.includes(id), false);
+  state.profile.camp.gold = 120;
+  assert.match(camp.mutate("buy", id), /inventaire/);
+  assert.equal(state.profile.camp.gold, 0);
+  camp.mutate("buy", id);
+  assert.equal(state.profile.camp.owned.filter(item => item === id).length, 1);
+  assert.match(camp.mutate("equip", id), /Équipé/);
+  assert.match(camp.avatar("Héroïne"), /camp-avatar--dragon-scales/);
+  const reload = boot(integrated, records);
+  reload.FitnessRpgState.loadProfile();
+  assert.ok(reload.FitnessRpgCamp.hasValidSave(reload.FitnessRpgState.profile.camp));
+  assert.equal(reload.FitnessRpgState.profile.camp.equipped.arm, id);
+});
