@@ -26,6 +26,8 @@ window.FitnessRpgApp.requiredModules = [
   "FitnessRpgData",
   "FitnessRpgState",
   "FitnessRpgCampStorage",
+  "FitnessRpgAstral",
+  "FitnessRpgCampViews",
   "FitnessRpgCamp",
   "FitnessRpgBackup",
   "FitnessRpgProgress",

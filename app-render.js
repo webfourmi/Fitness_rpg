@@ -2902,6 +2902,7 @@ window.FitnessRpgRender.queueWorkoutSummary = function queueWorkoutSummary(summa
 
   window.FitnessRpgRender.pendingWorkoutSummary = {
     type: summary.type || "workout",
+    astralChest: summary.astralChest === true,
     icon: summary.icon || "✅",
     eyebrow: summary.eyebrow || "Quête accomplie",
     title: summary.title || "Séance terminée",
@@ -3079,6 +3080,11 @@ window.FitnessRpgRender.renderWorkoutSummaryOverlay = function renderWorkoutSumm
       <ul class="workout-summary-exercises">${itemsHtml}</ul>
     </section>
 
+    ${summary.astralChest && window.FitnessRpgAstral?.chest(window.FitnessRpgState.getProfile()?.camp)?.status === "pending"
+      ? `<section class="workout-summary-rewards"><h2>Coffre du Dragon Astral</h2>
+          <p>Un butin à choisir. Ton coffre t’attend au campement.</p>
+          <div class="camp-actions"><button type="button" class="primary-btn" data-astral="open">Ouvrir le coffre</button>
+          <button type="button" class="secondary-btn" data-astral="later">Plus tard</button></div></section>` : ""}
     ${rewardsHtml}
 
     ${familiarRewardHtml}

@@ -584,6 +584,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
   const previousEntries = profile.completedByDate[dateKey];
   const previous = {
     camp: profile.camp ? structuredClone(profile.camp) : undefined,
+    familiars: profile.familiars,
     familiarPassiveClaims: profile.familiarPassiveClaims,
     lastActiveDate: profile.lastActiveDate,
     streak: profile.streak,
@@ -601,6 +602,8 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
 
   }
 
+  const astral = window.FitnessRpgAstral;
+  const paidBefore = camp?.claims?.[astral?.sessionKey(cleanEntry)] === true;
   // La séance et son droit aux PO sont enregistrés dans la même sauvegarde.
   profile.completedByDate[dateKey] = [...entries, cleanEntry];
   if (camp && campGold > 0) {
@@ -628,6 +631,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
     gold: cleanEntry.gold || 0
   };
   try {
+    if (camp) astral?.complete(profile,cleanEntry,paidBefore);
     if (cleanEntry.xp > 0) {
       window.FitnessRpgState.addXp(cleanEntry.xp, cleanEntry.title, journalEntry);
     } else {
@@ -681,6 +685,7 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
   const profile = state.getProfile();
   if (!profile || state.getProgramComplementCompletion(programId, weekNumber, dayNumber)) return;
   const previous = profile.programComplements;
+  const previousFamiliars = profile.familiars;
   const previousXp = profile.totalXp;
   const camp = window.FitnessRpgCamp?.migrate(profile);
   const previousCamp = camp ? structuredClone(camp) : null;
@@ -697,6 +702,9 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
   try {
     const gold = camp ? window.FitnessRpgCamp.rewardComplement(camp, programId, weekNumber, dayNumber) : 0;
     const xp = gold || !camp ? window.FitnessRpgConfig.xpRules.optionalProgramComplement : 0;
+    if (camp && gold > 0) window.FitnessRpgAstral?.complete(profile,{
+      type:"program", programId, weekNumber:Number(weekNumber), dayNumber:Number(dayNumber), xp
+    },false);
     if (xp > 0) state.addXp(xp, title, {
       sessionId: `complement-${programId}-${weekNumber}-${dayNumber}`,
       type: "program",
@@ -709,6 +717,7 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
     return { gold, xp };
   } catch (error) {
     if (profile.totalXp === previousXp) {
+      profile.familiars = previousFamiliars;
       profile.programComplements = previous;
       if (camp) profile.camp = previousCamp;
     }

@@ -56,6 +56,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const state = window.FitnessRpgState;
     const page = state.getPage();
     const view = { page, profileId: state.getProfile()?.id || null };
+    if (page === "camp") view.campView = window.FitnessRpgCampViews?.current();
     if (page === "programs") {
       const detail = document.querySelector("#programDetail:not(.hidden)");
       if (detail?.dataset.programId) {
@@ -77,7 +78,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
   }
 
   function viewKey(view) {
-    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode]);
+    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode, view.campView]);
   }
 
   function write(next, replace = false) {
@@ -114,6 +115,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     if (page === "hero-setup") {
       navigation.heroSetupMode = safePage && view.setupMode ? view.setupMode : state.hasProfile() ? "edit-hero" : "create";
     }
+    if (page === "camp") window.FitnessRpgCampViews?.reset(view.campView);
     state.setPage(page);
     navigation.render();
 
@@ -176,6 +178,8 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     observer.observe(document.body, { childList: true, attributes: true, attributeFilter: ["data-page"] });
     const detail = document.getElementById("programDetail");
     if (detail) observer.observe(detail, { childList: true, attributes: true, attributeFilter: ["class", "data-program-id"] });
+    const camp = document.getElementById("campContent");
+    if (camp) observer.observe(camp, { childList: true });
     const library = document.getElementById("exerciseList");
     if (library) observer.observe(library, { childList: true, subtree: true });
     observeOverlays();
@@ -286,7 +290,10 @@ window.FitnessRpgNavigation.openMobileDestination = function openMobileDestinati
     badges: () => window.FitnessRpgNavigation.openBadges(),
     familiars: () => window.FitnessRpgNavigation.openFamiliars(),
     journal: () => window.FitnessRpgNavigation.openJournal(),
-    camp: () => window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "camp" : "hero-setup"),
+    camp: () => {
+      window.FitnessRpgCampViews?.reset();
+      window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "camp" : "hero-setup");
+    },
     "hero-menu": () => window.FitnessRpgNavigation.openHeroMenu(),
     coach: () => window.FitnessRpgNavigation.openCoach(),
     weight: () => window.FitnessRpgNavigation.openWeight(),
@@ -1291,6 +1298,12 @@ window.FitnessRpgNavigation.handleDocumentClick = function handleDocumentClick(e
 
   if (window.FitnessRpgChallenges?.handleClick(target)) return;
 
+  const astral = target.closest("#campContent [data-astral], #workoutSummaryCard [data-astral]");
+  if (astral && window.FitnessRpgCampViews) {
+    window.FitnessRpgNavigation.stopEvent(event);
+    window.FitnessRpgCampViews.handle(astral);
+    return;
+  }
   const dragonButton = target.closest("[data-dragon-action]");
   if (dragonButton) {
     window.FitnessRpgNavigation.stopEvent(event);

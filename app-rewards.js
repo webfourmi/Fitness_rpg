@@ -259,7 +259,7 @@ window.FitnessRpgRewards.ensureFamiliarProfileData = function ensureFamiliarProf
   }
 
   // À la migration, le premier familier déjà obtenu devient le compagnon actif.
-  if (!profile.activeFamiliarId && unlockedIds.length) {
+  if (!profile.activeFamiliarId && unlockedIds.length && profile.camp?.legends?.incubation !== 5) {
     profile.activeFamiliarId = unlockedIds[0];
     changed = true;
   }

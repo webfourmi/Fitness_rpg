@@ -2896,7 +2896,13 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
   const durationSeconds = window.FitnessRpgRender?.getElapsedSeconds?.(session.startedAt);
   // Après une remise à zéro du programme, le trophée atteste encore de la victoire.
   const pastTrophy = window.FitnessRpgCamp?.getTrophyForVictory?.({ ...session, badgeId: boss.badgeId });
-  const replay = pastTrophy && window.FitnessRpgState.getProfile()?.camp?.owned.includes(pastTrophy.id);
+  // La Cape étoilée récompense aussi une campagne sans le boss facultatif.
+  const profile = window.FitnessRpgState.getProfile();
+  const astral = session.programId === "tour-mage" && Number(session.weekNumber) === 4;
+  const replay = astral
+    ? (window.FitnessRpgAstral?.won(profile?.camp) ?? !!profile?.camp?.claims?.['["boss","tour-mage",4]'])
+      || profile?.badges?.includes("tour-mage-vaincu")
+    : pastTrophy && profile?.camp?.owned.includes(pastTrophy.id);
   const xp = replay ? 0 : Number(boss.xp || 50);
   const weekNumber = Number(session.weekNumber || 1);
   const title = `${program.title} · Semaine ${weekNumber} · ${boss.title} · ${safeVariant.label || safeVariant.title}`;
@@ -3022,6 +3028,7 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
     type: "program-boss",
     icon: "🐉",
     eyebrow: "Boss vaincu",
+    astralChest: completion.astralOffer === 1,
     title: boss.title,
     subtitle: `${program.title} · Semaine ${weekNumber} · ${safeVariant.label || safeVariant.title}`,
     durationSeconds,
