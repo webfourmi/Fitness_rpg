@@ -10,8 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "eec13a7666860bd08f35dc4acf74b031d7c420b6";
-const oldVersion = "7.1.2";
+const base = "e20f824d2441a518ef79723bbcf0d409f246ee80";
+const oldVersion = "7.1.3";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
@@ -257,6 +257,19 @@ async function main() {
     await run(`(() => {
       window.FitnessRpgExercises.stopTimer();
       const state = window.FitnessRpgState;
+      state.updateSportProfile({ trainingProfile: { activity: "regular", noImpact: true } });
+      window.FitnessRpgHeroPlanning.saveRecovery("ready");
+      window.FitnessRpgPrograms.validateProgramDay("dragon-apprenti", 1, 3);
+    })()`);
+    assert.equal(await run(`(() => {
+      const session = window.FitnessRpgState.getActiveProgramSession();
+      const phases = [...new Set(session?.adaptedExercises?.map((item) => item.phase))];
+      return session?.heroPlanningWorkout && phases.join(" / ") ===
+        "Échauffement / Circuit · Cycle 1 / Circuit · Cycle 2 / Retour au calme";
+    })()`), true);
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.clearActiveProgramSession();
       state.setActiveProgramId("tour-mage");
       window.FitnessRpgHeroPlanning.saveSettings("posture-stabilite", state.getSportProfile());
       window.FitnessRpgRender.renderPlanningPage();

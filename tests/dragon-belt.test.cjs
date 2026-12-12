@@ -347,3 +347,60 @@ test("la variante Dragon conserve la dose et affiche sa consigne dans une séanc
   const planned = hero.adaptWorkout(state.profile.heroPlanning.programId, { exercises: [source] });
   assert.equal(planned.exercises[0].exerciseId, "dragon_wall_plank");
 });
+
+test("dix minutes conservent les deux tours prévus et les trois validations personnalisées ouvrent le boss", () => {
+  const { FitnessRpgState: state, FitnessRpgHeroPlanning: hero, FitnessRpgPrograms: programs,
+    FitnessRpgRender: render } = boot(integrated);
+  const id = "dragon-apprenti", week = 3;
+  state.setProfile(state.createDefaultProfile({ name: "Draco", goalId: "affinement-silhouette" }));
+  const sport = state.updateSportProfile({ level: "beginner", preferredDuration: 10,
+    trainingProfile: { activity: "regular", noImpact: true } });
+  hero.saveSettings("affinement-silhouette", sport);
+  const day = programs.getProgramDay(id, 1, week);
+  hero.saveRecovery("tired");
+  assert.ok(hero.adaptWorkout(id, day).exercises.every((item) => !item.phase.includes("Cycle 2")));
+  hero.saveRecovery("ready");
+  render.renderAll = render.renderProgramDetail = render.showModal = () => {};
+  const finish = (number) => {
+    const session = state.startProgramSession(id, number, week);
+    assert.ok(session.heroPlanningWorkout);
+    const exercises = programs.getActiveProgramWorkout(session).exercises;
+    assert.deepEqual(Array.from(new Set(exercises.map((item) => item.phase))),
+      ["Échauffement", "Circuit · Cycle 1", "Circuit · Cycle 2", "Retour au calme"]);
+    exercises.forEach((item, index) => state.completeProgramSessionExercise(`${index}-${item.exerciseId}`));
+    programs.finishProgramSession();
+  };
+  finish(1);
+  finish(2);
+  assert.equal(programs.isProgramBossUnlocked(id, week), false);
+  const xp = state.profile.totalXp, gold = state.profile.camp.gold;
+  finish(2);
+  assert.equal(state.profile.totalXp, xp);
+  assert.equal(state.profile.camp.gold, gold);
+  assert.equal(programs.isProgramBossUnlocked(id, week), false);
+  finish(3);
+  assert.equal(programs.isProgramBossUnlocked(id, week), true);
+  assert.equal(programs.isProgramBossUnlocked(id, week + 1), false);
+});
+
+test("une Danse standard commencée en V7.1.3 retrouve les mêmes pauses et cases cochées", () => {
+  const records = new Map(), id = "dragon-apprenti";
+  const { FitnessRpgState: state } = boot(integrated, records);
+  state.setProfile(state.createDefaultProfile({ name: "Draco" }));
+  const session = state.startProgramSession(id, 1, 1);
+  session.workoutRevision = "dragon-1";
+  state.completeProgramSessionExercise("3-slow_breathing");
+  const restored = boot(integrated, records);
+  restored.FitnessRpgState.loadProfile();
+  const saved = restored.FitnessRpgState.loadActiveProgramSession();
+  assert.ok(saved.completedExerciseKeys.includes("3-slow_breathing"));
+  const work = restored.FitnessRpgPrograms.getActiveProgramWorkout(saved);
+  const circuit = work.exercises.filter((item) => item.phase.includes("Cycle"));
+  assert.deepEqual(Array.from(circuit, (item) => [item.exerciseId, item.amount]), [
+    ["march_on_spot", 30], ["slow_breathing", 45], ["step_touch", 30], ["slow_breathing", 45],
+    ["dragon_knee_pull", 30], ["slow_breathing", 45], ["march_on_spot", 30]
+  ]);
+  restored.FitnessRpgState.clearActiveProgramSession();
+  const fresh = restored.FitnessRpgPrograms.getProgramDay(id, 1, 1);
+  assert.equal(fresh.exercises.filter((item) => item.phase.includes("Cycle") && item.exerciseId === "slow_breathing").length, 1);
+});
