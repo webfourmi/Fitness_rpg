@@ -68,7 +68,10 @@
     const dragonSelected = focus === "affinement-silhouette"
       || (["perte-poids", "posture-stabilite"].includes(focus) && dragonLevels.includes(active));
     const dragonNext = dragonSelected && (dragonLevels.find((id) => !State.isGoalProgramComplete(id)) || dragonLevels.at(-1));
-    const programId = dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
+    const continuing = window.FitnessRpgPersonalization && previous?.focus === focus && config.getProgramById(previous.programId)
+      && (!dragonSelected || dragonLevels.includes(previous.programId))
+      && !State.isGoalProgramComplete(previous.programId) && previous.programId;
+    const programId = continuing || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
       || available.at(-1)?.id || goal?.recommendedProgramId;
     const previousSettings = {
       heroPlanning: previous, planningMode: profile.planningMode,
@@ -180,6 +183,7 @@
   }
 
   function sessionSlots(sport, { essentialCount = 3, optionalCount = 2, used = [] } = {}) {
+    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.slots(sport, { essentialCount, optionalCount, used });
     const available = sport.trainingProfile?.availableDays || [];
     const candidates = days.map((_, index) => index).filter((index) =>
       !used.includes(index) && (!available.length || available.includes(days[index])));
@@ -244,6 +248,7 @@
         }];
       });
     });
+    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.rankOptionals(candidates, sport, rule);
     const ranked = candidates.sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek)
       || Number(b.primary) - Number(a.primary)
       || Number(Boolean(b.done)) - Number(Boolean(a.done))
@@ -263,6 +268,8 @@
       const exercise = Data.getExerciseById(id);
       const metadata = Catalogue.getMetadata(id);
       if (!exercise || !metadata || !rule.families.includes(metadata.family) || coach?.paused.includes(id)) return [];
+      const personal = window.FitnessRpgPersonalization;
+      if (personal && !personal.alternatives({ exerciseId: id, unit: exercise.unit }, sport, personal.preferences(sport), coach?.paused || []).includes(id)) return [];
       const result = Catalogue.resolveMovement({ exerciseId: id, unit: exercise.unit }, sport, {
         maxIntensity: rule.effortMax <= 4 || recovery() === "tired" ? "light" : "moderate"
       });
@@ -500,6 +507,8 @@
     const priority = Rules.getRule(saved.focus, "beginner").title;
     summary.innerHTML = `<div class="planning-compact-header"><strong>${escape(program?.title || "Aucun programme actif")}</strong>
       <span>Priorité sportive · ${escape(priority)}</span>
+      ${window.FitnessRpgPersonalization ? `<span>Objectif du héros · ${escape(window.FitnessRpgConfig.getGoalById(State.getGoalId())?.title || "")}</span>
+      ${window.FitnessRpgPersonalization.preferences(sport).secondaryGoal ? `<span>Objectif secondaire · ${escape(Rules.getRule(window.FitnessRpgPersonalization.preferences(sport).secondaryGoal, sport.level).title)}</span>` : ""}` : ""}
       <span>Semaine ${weekNumber} · ${essential.filter((day) => done.has(Number(day.day))).length}/${essential.length} séances essentielles validées</span></div>
       ${optionalSection ? "" : `<p id="heroEnduranceTotals">Endurance aujourd’hui · ${minutes(endurance.get(today) || 0)} min<br>
         Endurance cette semaine · ${minutes([...endurance.values()].reduce((total, value) => total + value, 0))} min</p>`}
@@ -674,5 +683,5 @@
     Render.renderPlanningPage();
   }
 
-  window.FitnessRpgHeroPlanning = { controlsHtml, isPersonalized, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
+  window.FitnessRpgHeroPlanning = { optionalSessions, controlsHtml, isPersonalized, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
 })();

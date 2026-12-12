@@ -201,3 +201,33 @@ test("un remplacement manuel passe les mêmes contrôles et les contraintes méd
   state.updateSportProfile({ trainingProfile: { medicalRestriction: true } });
   assert.equal(hero.adaptWorkout("dragon-apprenti", workout).restricted, true);
 });
+
+test("les facultatives varient selon le second objectif, respectent le niveau et le nombre choisi", () => {
+  const { state, p, hero, window } = boot();
+  state.updateSportProfile({ personalization: { secondaryGoal: "souplesse", styles: ["mobility", "pilates"], optionalCount: 2 } });
+  const sport = state.getSportProfile();
+  const rule = window.FitnessRpgGoalRules.getRule("affinement-silhouette", sport.level);
+  const sessions = hero.optionalSessions("dragon-apprenti", 1, sport, rule, state.getWeekKeys());
+  assert.equal(sessions.length, 2);
+  assert.notEqual(sessions[0].activity, sessions[1].activity);
+  assert.ok(sessions.some(session => ["mobility", "stability"].includes(session.activity)));
+  assert.ok(sessions.every(session => window.FitnessRpgConfig.getProgramTier(session.program) === "beginner"));
+  assert.equal(p.accessible(window.FitnessRpgConfig.getProgramById("dragon-maitre"), { ...sport, level: "advanced" }), false);
+  state.updateSportProfile({ personalization: { optionalCount: 0 } });
+  assert.equal(hero.optionalSessions("dragon-apprenti", 1, state.getSportProfile(), rule, state.getWeekKeys()).length, 0);
+});
+
+test("le planning garde trois essentielles espacées et rend visibles les séances sans créneau", () => {
+  const { state, hero } = boot();
+  const slots = hero.sessionSlots(state.getSportProfile());
+  assert.equal(slots.essentials.join(","), "0,2,4");
+  assert.equal(slots.extras.length, 2);
+  const summary = {}, grid = {};
+  assert.equal(hero.render(summary, grid), true);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
+  assert.match(summary.innerHTML, /Objectif du héros/);
+  state.updateSportProfile({ trainingProfile: { activity: "regular", availableDays: ["mon"] } });
+  hero.render(summary, grid);
+  assert.match(summary.innerHTML, /Séances sans créneau/);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length + (summary.innerHTML.match(/Essentielle ·/g) || []).length, 3);
+});

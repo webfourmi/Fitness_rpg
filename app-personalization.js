@@ -190,7 +190,7 @@
     const readiness = todayRecovery?.date === State.todayKey() ? todayRecovery.choice : null;
     const optional = Boolean(workout.optional && planningSource === "hero-optional");
     const gradual = sport.trainingProfile?.activity === "inactive" || sport.trainingProfile?.recovery === "difficult";
-    const light = gradual || optional || pref.intensity === "gentle" || readiness === "tired" || coach?.factor < 1;
+    const light = gradual || pref.intensity === "gentle" || readiness === "tired" || coach?.factor < 1;
     const requested = Math.max(5, Math.min(180, Number(override?.minutes) || sport.preferredDuration));
     const minutes = Math.min(requested, gradual ? 10 : requested) *
       Math.min(coach?.factor ?? 1, readiness === "tired" ? 0.75 : readiness === "unknown" ? 0.85 : 1);
@@ -204,7 +204,7 @@
     const paused = coach?.paused || [];
     let substitutions = 0;
     const omittedIds = [];
-    const prepared = (source.exercises || []).flatMap(item => {
+    let prepared = (source.exercises || []).flatMap(item => {
       const candidates = alternatives(item, effectiveSport, pref, paused, light);
       const requestedChoice = override?.replacements?.[item.exerciseId];
       const chosen = candidates.includes(requestedChoice) ? requestedChoice : candidates[0];
@@ -215,10 +215,20 @@
       const alternate = Data.getExerciseById(chosen);
       return [{ ...move, exerciseId: chosen, cue: alternate.dragonMovement?.easy || alternate.description || alternate.title }];
     });
+    if (optional && prepared.length >= 3) {
+      const firstMeta = Catalogue.getMetadata(prepared[0].exerciseId);
+      if (!prepared.some(item => phaseType(item) === "warmup") && firstMeta?.intensity === "light" &&
+        ["cardio", "shoulderMobility", "hipMobility", "backMobility", "lowMobility"].includes(firstMeta.family)) {
+        prepared[0] = { ...prepared[0], phase: "Échauffement", excludeEndurance: true };
+      }
+      if (!prepared.some(item => phaseType(item) === "cooldown") && recoveryMove(prepared.at(-1))) {
+        prepared[prepared.length - 1] = { ...prepared.at(-1), phase: "Retour au calme", excludeEndurance: true };
+      }
+    }
     const technicalRank = rank[sport.level] ?? 0;
     const physicalDelta = (rank[pref.physicalLevel] ?? 0) - technicalRank;
     const intensityFactor = { gentle: 0.8, normal: 1, dynamic: 1.1, demanding: 1.2 }[pref.intensity];
-    const factor = light ? 0.85 : Math.max(0.75, Math.min(1.3, intensityFactor + physicalDelta * 0.05));
+    const factor = light ? 0.85 : Math.max(0.75, Math.min(optional ? 1 : 1.3, intensityFactor + physicalDelta * 0.05));
     let pieces = prepared.flatMap(item => {
       const reduction = working(item) && performanceSignal(item.exerciseId, item.unit, id) === "reduce" ? 0.85 : 1;
       const family = Catalogue.getMetadata(item.exerciseId)?.family;
@@ -368,6 +378,80 @@
     return true;
   }
 
+  function programStyle(id) {
+    if (/mage|arcanes|flux|archimage/.test(id)) return "pilates";
+    if (/danse|ballet/.test(id)) return "dance";
+    if (/marche/.test(id)) return "walk";
+    if (/coeur|souffle/.test(id)) return "cardio";
+    if (/forge|bras|arenes|rempart/.test(id)) return "strength";
+    return null;
+  }
+
+  function accessible(program, sport) {
+    const dragon = window.FitnessRpgDragon?.levels || [];
+    const at = dragon.indexOf(program.id);
+    return rank[window.FitnessRpgConfig.getProgramTier(program)] <= rank[sport.level]
+      && (at < 1 || dragon.slice(0, at).every(id => State.isGoalProgramComplete(id)))
+      && (program.id !== "epreuves-forge" || Programs.isForgeAccessible());
+  }
+
+  function rankOptionals(candidates, sport, rule) {
+    const pref = preferences(sport);
+    const secondary = Rules.getRule(pref.secondaryGoal, sport.level);
+    const heroGoals = Rules.goalOptions(State.getGoalId()).flatMap(id => Rules.getRule(id, sport.level)?.families || []);
+    const recent = State.getAllEntries().filter(entry => {
+      const age = (Date.parse(State.todayKey()) - Date.parse(State.getEntryDateKey(entry))) / 86400000;
+      return age >= 0 && age < 14;
+    });
+    const score = candidate => {
+      const families = new Set(candidate.adapted?.exercises.filter(working).map(item => Catalogue.getMetadata(item.exerciseId)?.family));
+      const style = programStyle(candidate.program.id);
+      const liked = pref.styles.includes(style) || pref.styles.includes(candidate.activity === "stability" ? "pilates" : candidate.activity);
+      const goals = (secondary?.families || []).filter(family => families.has(family)).length;
+      const heroMatch = [...new Set(heroGoals)].filter(family => families.has(family)).length;
+      const repetitions = recent.filter(entry => entry.programId === candidate.program.id &&
+        Number(entry.dayNumber) === Number(candidate.day.day)).length;
+      return (liked ? 5 : 0) + goals * 2 + heroMatch * 0.5 + candidate.relevance * 0.5 +
+        (candidate.primary ? 1 : 0) - candidate.tierDistance - repetitions * 2;
+    };
+    const ranked = candidates.filter(candidate => candidate.completedThisWeek || accessible(candidate.program, sport))
+      .sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek) || score(b) - score(a) ||
+        a.program.id.localeCompare(b.program.id) || a.day.day - b.day.day);
+    const completed = ranked.filter(candidate => candidate.completedThisWeek);
+    const selected = completed.slice(0, 2);
+    const count = Math.max(selected.length, pref.optionalCount);
+    const pending = ranked.filter(candidate => !candidate.completedThisWeek && candidate.adapted?.exercises.length);
+    while (selected.length < count && pending.length) {
+      const different = pending.findIndex(candidate => selected.every(previous => previous.activity !== candidate.activity));
+      selected.push(pending.splice(different < 0 ? 0 : different, 1)[0]);
+    }
+    return selected;
+  }
+
+  function slots(sport, { essentialCount = 3, optionalCount = 2, used = [] } = {}) {
+    const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const availability = sport.trainingProfile?.availableDays || [];
+    const available = days.map((_, index) => index).filter(index => !used.includes(index) &&
+      (!availability.length || availability.includes(days[index])));
+    const count = Math.min(essentialCount, available.length);
+    const essentials = [];
+    // Chercher parmi les combinaisons le meilleur espacement des essentielles.
+    let best = -Infinity;
+    const choose = (start, selected) => {
+      if (selected.length === count) {
+        const distance = selected.length > 1 ? Math.min(7 - selected.at(-1) + selected[0],
+          ...selected.slice(1).map((value, index) => value - selected[index])) : 7;
+        const score = distance * 100 - selected.reduce((sum, index) => sum + index, 0);
+        if (score > best) { best = score; essentials.splice(0, essentials.length, ...selected); }
+        return;
+      }
+      for (let index = start; index < available.length; index++) choose(index + 1, [...selected, available[index]]);
+    };
+    choose(0, []);
+    const extras = available.filter(index => !essentials.includes(index)).slice(0, optionalCount);
+    return { essentials, extras };
+  }
+
   window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit,
-    performanceSignal, getOverride, saveOverride, openEditor, handleEditor };
+    performanceSignal, getOverride, saveOverride, openEditor, handleEditor, rankOptionals, accessible, slots };
 })();
