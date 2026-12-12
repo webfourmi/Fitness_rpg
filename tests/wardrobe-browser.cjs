@@ -9,6 +9,7 @@ const exec = promisify(require("node:child_process").execFile);
 const root = path.resolve(__dirname, "..");
 
 async function exerciseWardrobe() {
+  for(let i=0; i<200 && !window.FitnessRpgApp?.ready; i++) await new Promise(resolve=>setTimeout(resolve,25));
   const check = (ok, label) => { if (!ok) throw Error(label); };
   try {
     const state = window.FitnessRpgState;
@@ -381,4 +382,5 @@ async function main() {
     server.close();
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = exerciseWardrobe;

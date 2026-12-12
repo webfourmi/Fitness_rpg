@@ -1505,6 +1505,13 @@ small {
   object-position: center top;
 }
 
+#campRecovery {
+  max-width: 32rem;
+  margin: 10vh auto;
+  display: grid;
+  gap: 1rem;
+}
+
 .camp-avatar {
   --clasp-x: 54%;
   --clasp-y: 25%;
@@ -1602,6 +1609,16 @@ small {
   height: auto;
   position: relative;
   z-index: 1;
+}
+
+.camp-avatar--traveler > img:first-child { clip-path: inset(0 0 18.55%); }
+.camp-avatar-boots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .camp-avatar > .camp-avatar-familiar {

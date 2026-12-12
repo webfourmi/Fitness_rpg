@@ -134,7 +134,10 @@ window.FitnessRpgState.loadProfile = function loadProfile() {
   const keys = window.FitnessRpgState.getKeys();
   const profileKey = keys.profile || "fitnessRpgV5Profile";
 
-  const loaded = window.FitnessRpgState.readJson(profileKey, null);
+  const storage = window.FitnessRpgCampStorage;
+  const loaded = storage ? storage.read() : window.FitnessRpgState.readJson(profileKey, null);
+  if (loaded?.camp !== undefined && window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(loaded.camp))
+    throw new Error("Campement non reconnu. Profil conservé.");
 
   if (loaded) {
     window.FitnessRpgState.profile = {
@@ -158,10 +161,6 @@ window.FitnessRpgState.loadProfile = function loadProfile() {
       levelFamiliarRewards: loaded.levelFamiliarRewards || {}
     };
 
-    if (window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(loaded.camp)) {
-      delete window.FitnessRpgState.profile.camp;
-    }
-
     window.FitnessRpgState.selectedCoachId = window.FitnessRpgState.profile.coachId || "korvan";
     window.FitnessRpgState.selectedGoalId = window.FitnessRpgState.profile.goalId || "reprise-douce";
     window.FitnessRpgState.selectedProgramId = window.FitnessRpgState.profile.activeProgramId || null;
@@ -178,8 +177,16 @@ window.FitnessRpgState.saveProfile = function saveProfile() {
 
   if (!window.FitnessRpgState.profile) return;
 
-  window.FitnessRpgState.profile.updatedAt = window.FitnessRpgState.nowIso();
-  window.FitnessRpgState.writeJson(profileKey, window.FitnessRpgState.profile);
+  const profile = window.FitnessRpgState.profile;
+  const updatedAt = profile.updatedAt;
+  profile.updatedAt = window.FitnessRpgState.nowIso();
+  try {
+    if (window.FitnessRpgCampStorage) window.FitnessRpgCampStorage.save(profile);
+    else window.FitnessRpgState.writeJson(profileKey, profile);
+  } catch (error) {
+    profile.updatedAt = updatedAt;
+    throw error;
+  }
 };
 
 window.FitnessRpgState.hasProfile = function hasProfile() {
@@ -361,7 +368,8 @@ window.FitnessRpgState.clearProfile = function clearProfile() {
   const keys = window.FitnessRpgState.getKeys();
   const profileKey = keys.profile || "fitnessRpgV5Profile";
 
-  window.FitnessRpgState.removeKey(profileKey);
+  if (window.FitnessRpgCampStorage) window.FitnessRpgCampStorage.clear();
+  else window.FitnessRpgState.removeKey(profileKey);
   window.FitnessRpgState.profile = null;
   window.FitnessRpgState.currentPage = "home";
   window.FitnessRpgState.currentPose = "idle";

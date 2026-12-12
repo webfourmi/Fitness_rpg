@@ -25,6 +25,9 @@ window.FitnessRpgApp.requiredModules = [
   "FitnessRpgConfig",
   "FitnessRpgData",
   "FitnessRpgState",
+  "FitnessRpgCampStorage",
+  "FitnessRpgCamp",
+  "FitnessRpgBackup",
   "FitnessRpgProgress",
   "FitnessRpgRender",
   "FitnessRpgNavigation",
@@ -801,8 +804,14 @@ window.FitnessRpgApp.init = function init() {
 // Lancement
 // ============================================================
 
+window.FitnessRpgApp.start = function start() {
+  if (window.FitnessRpgApp.checkModules()) {
+    window.FitnessRpgCampStorage.start(window.FitnessRpgApp.init);
+  }
+};
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", window.FitnessRpgApp.init);
+  document.addEventListener("DOMContentLoaded", window.FitnessRpgApp.start);
 } else {
-  window.FitnessRpgApp.init();
+  window.FitnessRpgApp.start();
 }

@@ -7,7 +7,8 @@ window.FitnessRpgCamp = (() => {
     broche: "Accessoire",
     aura: "Aura",
     arm: "Brassard",
-    belt: "Ceinture"
+    belt: "Ceinture",
+    feet: "Pieds"
   };
   const catalog = [
     { id: "garnet-headband", slot: "head", name: "Bandeau grenat", price: 40, style: "grenat" },
@@ -63,7 +64,7 @@ window.FitnessRpgCamp = (() => {
   ].map(item => ({ ...item, id: "trophy-campaign-" + item.programId }))
     .concat(trophies.filter(item => item.week === 4));
   const weightTrophies = [
-    { id: "weight-traveler", name: "Bottes du voyageur", slot: "broche", style: "dragon", mark: "◈", color: "#d5a86b" },
+    { id: "weight-traveler", name: "Bottes du voyageur", slot: "feet", style: "traveler", mark: "◈", color: "#d5a86b" },
     { id: "weight-strength", name: "Gardien de la force", slot: "arm", style: "brassard", mark: "◆", color: "#a7b5c7" },
     { id: "weight-rest", name: "Sage du campement", slot: "cape", style: "aventurier", mark: "❧", color: "#82b292" },
     { id: "weight-phoenix", name: "Phénix de la renaissance", slot: "aura", style: "solaire", mark: "✦", color: "#f98f55" }
@@ -159,7 +160,7 @@ window.FitnessRpgCamp = (() => {
   }
 
   function empty(startedOn) {
-    return { startedOn, gold: 0, claims: {}, owned: [], equipped: {}, months: {},
+    return { legends: { schema: 1, revision: 0 }, startedOn, gold: 0, claims: {}, owned: [], equipped: {}, months: {},
       protectedThrough: null, restedSinceWorkout: false, lastFreeze: null };
   }
 
@@ -180,15 +181,19 @@ window.FitnessRpgCamp = (() => {
     const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
     const isCount = (value, max = Number.MAX_SAFE_INTEGER) =>
       Number.isSafeInteger(value) && value >= 0 && value <= max;
-    return Boolean(isRecord(camp) && isDate(camp.startedOn) && isCount(camp.gold)
+    const legacy = camp?.legends === undefined;
+    return Boolean(isRecord(camp) && (legacy || (isRecord(camp.legends)
+      && camp.legends.schema === 1 && isCount(camp.legends.revision)))
+      && isDate(camp.startedOn) && isCount(camp.gold)
       && (camp.levelRewardedThrough === undefined || isCount(camp.levelRewardedThrough))
       && (camp.levelCatchUpGold === undefined || isCount(camp.levelCatchUpGold))
       && (camp.trophiesMigrated === undefined || typeof camp.trophiesMigrated === "boolean")
       && isRecord(camp.claims) && Object.values(camp.claims).every((value) => value === true)
       && (camp.showFamiliar === undefined || typeof camp.showFamiliar === "boolean")
-      && Array.isArray(camp.owned) && camp.owned.every((id) => typeof id === "string" && getItem(id))
+      && Array.isArray(camp.owned) && camp.owned.length <= 10000 && camp.owned.every((id) => typeof id === "string" && getItem(id))
       && isRecord(camp.equipped) && Object.entries(camp.equipped).every(([slot, id]) =>
-        camp.owned.includes(id) && getItem(id)?.slot === slot)
+        camp.owned.includes(id) && (getItem(id)?.slot === slot ||
+          (legacy && slot === "broche" && id === "weight-traveler")))
       && isRecord(camp.months) && Object.entries(camp.months).every(([key, quota]) =>
         isDate(key + "-01") && isRecord(quota) && isCount(quota.freeUsed, freePerMonth)
         && isCount(quota.bought, maxPurchases) && isCount(quota.paidUsed, quota.bought))
@@ -197,8 +202,27 @@ window.FitnessRpgCamp = (() => {
       && typeof camp.restedSinceWorkout === "boolean");
   }
 
+  function convert(source) {
+    if (!hasValidSave(source)) throw new Error("Campement non reconnu.");
+    const camp = structuredClone(source);
+    if (!camp.legends) {
+      if (camp.equipped.broche === "weight-traveler") {
+        if (camp.equipped.feet && camp.equipped.feet !== "weight-traveler")
+          throw new Error("Deux paires sont portées. Choix requis avant conversion.");
+        camp.equipped.feet = camp.equipped.broche;
+        delete camp.equipped.broche;
+      }
+      camp.legends = { schema: 1, revision: 0 };
+    }
+    if (!hasValidSave(camp)) throw new Error("Conversion impossible.");
+    return camp;
+  }
+
   function migrate(profile) {
-    if (profile.camp) return profile.camp;
+    if (profile.camp) {
+      if (!profile.camp.legends) profile.camp = convert(profile.camp);
+      return profile.camp;
+    }
     const camp = empty(state().todayKey());
     for (const entry of state().getAllEntries()) {
       if (entry.type === "program" || entry.type === "program-boss") {
@@ -519,6 +543,18 @@ window.FitnessRpgCamp = (() => {
     return item?.price !== undefined ? { name: item.name, price: item.price } : null;
   }
 
+  // Reprendre les ancrages validés du pilote, en masquant le revers des bottes.
+  function boots(heroine) {
+    const pair = heroine ? [[157,119,3],[351,137,-3]] : [[150,124,4],[345,146,-4]];
+    return `<svg class="camp-avatar-boots" viewBox="0 0 660 1024" aria-hidden="true">
+      ${pair.map(([x,w,angle],i) => `<g transform="translate(${x+w/2} 902) rotate(${angle}) scale(${i?1:-1} 1)">
+        <svg x="${-w/2}" y="-109" width="${w}" height="218" overflow="hidden"
+             viewBox="815 797 187 402" preserveAspectRatio="none">
+          <image href="assets/equipements/tenue-dragon.webp" width="1254" height="1254"
+                 style="clip-path:path('M815 806Q904 837 1002 806V1199H815Z')"/>
+        </svg></g>`).join("")}</svg>`;
+  }
+
   function avatar(alt, imageAttributes = "", imageClass = "", level = null, previewItem = null) {
     const profile = state().getProfile();
     const camp = profile?.camp;
@@ -544,6 +580,7 @@ window.FitnessRpgCamp = (() => {
     const escape = window.FitnessRpgRender?.escapeHtml;
     return `<div class="camp-avatar camp-avatar--ranked camp-avatar--rank-${rank.appearance} camp-avatar--rank-step-${rankStep} ${styles}${pose}" ${hues ? `style="${hues}"` : ""}>
       <img src="${heroPath}" alt="${alt}" class="${imageClass}" ${imageAttributes}>
+      ${outfit.feet === "weight-traveler" ? boots(heroine) : ""}
       <span class="camp-avatar-rank-marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
       <span class="camp-avatar-aura"${decoration("aura")} aria-hidden="true"></span>
       <span class="camp-avatar-cloak"${decoration("cape")} aria-hidden="true"></span>
@@ -724,7 +761,7 @@ window.FitnessRpgCamp = (() => {
     `;
   }
 
-  return { migrate, reward, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
+  return { convert, migrate, reward, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
     settle, nextDay, isDate, hasValidSave, resolveOvernight, mutate, getPurchaseDetails, getLevelItem, getTrophy, getTrophyForVictory,
     isEquipped, stepShop, stepTitle, avatar, fittingHtml, programTrophyHtml, getHeroTitle, getChallengeTitle, render };
 })();

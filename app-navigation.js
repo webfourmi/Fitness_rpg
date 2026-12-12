@@ -1833,6 +1833,21 @@ if (target.closest("#openBackupFromHeroMenuButton")) {
     return;
   }
 
+  const archiveButton = target.closest("#campArchives [data-camp-archive]");
+  if (archiveButton) {
+    event.preventDefault();
+    const key = archiveButton.dataset.campArchive;
+    const backup = window.FitnessRpgBackup;
+    try {
+      if (!window.FitnessRpgCampStorage.archives().includes(key)) throw new Error("Copie indisponible.");
+      const records = JSON.parse(localStorage.getItem(key));
+      backup.downloadJson(backup.buildBackup({records}), "avant-conversion");
+    } catch {
+      backup.setImportStatus("error", "Impossible de télécharger cette copie.");
+    }
+    return;
+  }
+
   if (target.closest("#exportBackupButton")) {
     event.preventDefault();
     window.FitnessRpgBackup?.exportCurrentBackup?.();

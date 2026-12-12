@@ -34,6 +34,8 @@ const CORE_ASSETS = [
   "./app-rewards.js?v=7.2.0",
   "./app-state.js?v=7.2.0",
   "./app-camp.js?v=7.2.0",
+  "./app-camp-storage.js?v=7.2.0",
+  "./assets/equipements/tenue-dragon.webp",
   "./app-progress.js?v=7.2.0",
   "./app-render.js?v=7.2.0",
   "./app-navigation.js?v=7.2.0",
