@@ -957,7 +957,7 @@
     }
 
     const options = {
-      boss: session.type === "program-boss", dayNumber: Number(session.dayNumber), planningSource: session.planningSource
+      boss: session.type === "program-boss", dayNumber: Number(session.dayNumber), weekNumber: Number(session.weekNumber), planningSource: session.planningSource
     };
     const heroPlan = window.FitnessRpgHeroPlanning?.adaptWorkout(session.programId, sourceWorkout, options);
     const planned = heroPlan || window.FitnessRpgWeightPlanning?.adaptWorkout(session.programId, sourceWorkout, options);
@@ -979,7 +979,9 @@
       session.weightVariant = planned.substitutions > 0;
       session.adaptation = {
         version: Sport.adaptationVersion,
-        estimatedDurationMinutes: planned.minutes,
+        estimatedDurationMinutes: planned.actualMinutes ?? planned.minutes,
+        durationLimitMinutes: planned.minutes,
+        personalizationVersion: planned.personalizationVersion,
         summary: [
           "Séance ajustée au temps disponible. Fractionne-la avec des pauses si nécessaire.",
           planned.coachNote,
@@ -1064,7 +1066,8 @@
     if (!training) return null;
 
     const restricted = training.medicalRestriction;
-    const gradualStart = training.activity === "inactive" || training.limitations.length > 0 || sport.kneeFriendly;
+    const gradualStart = training.activity === "inactive" || training.recovery === "difficult"
+      || (!window.FitnessRpgPersonalization && (training.limitations.length > 0 || sport.kneeFriendly));
     return {
       level: sport.level,
       mode: restricted ? "professional-review" : gradualStart ? "gradual-start" : "usual",
@@ -1129,6 +1132,7 @@
       kneeFriendly: Boolean(value?.kneeFriendly),
       smallSpace: Boolean(value?.smallSpace),
       trainingProfile: normalizeTrainingProfile(value?.trainingProfile),
+      personalization: window.FitnessRpgPersonalization?.normalize(value?.personalization, level) || value?.personalization || null,
       lastUpdatedAt: value?.lastUpdatedAt || null
     };
   };
@@ -2695,6 +2699,7 @@
 
     return {
       sourceSessionId: session.id || null,
+      personalizationVersion: session.adaptation?.personalizationVersion,
       weightPlanningWorkout: Boolean(session.weightPlanningWorkout || session.heroPlanningWorkout),
       heroPlanningFocus: session.heroPlanningFocus,
       heroProgressionAllowed: session.heroProgressionAllowed,
@@ -2977,6 +2982,7 @@
       const savedSport = State.updateSportProfile?.({
         trainingProfile: hasTrainingData ? trainingProfile : null,
         level: panel.querySelector("#sportLevelSelect")?.value,
+        personalization: window.FitnessRpgPersonalization?.readProfile(panel),
         sessionsPerWeek: Number(panel.querySelector("#sportSessionsInput")?.value || 3),
         preferredDuration: Number(panel.querySelector("#sportDurationInput")?.value || 20),
         equipment,
@@ -3121,7 +3127,7 @@
       ${settings ? window.FitnessRpgHeroPlanning.controlsHtml() : ""}
       <div class="sport-profile-grid">
         <label>
-          Niveau
+          Niveau technique
           <select id="sportLevelSelect">
             ${Object.entries(Sport.levels).map(([id, label]) => `
               <option value="${id}" ${sport.level === id ? "selected" : ""}>${label}</option>
@@ -3216,6 +3222,7 @@
         ${training ? '<button id="clearTrainingProfileButton" class="secondary-btn" type="button">Effacer ces données</button>' : ""}
       </details>
 
+      ${window.FitnessRpgPersonalization?.profileHtml(sport) || ""}
       ${Sport.trainingRecommendationHtml(sport)}
       <p class="muted">Arrête immédiatement l’effort en cas de douleur thoracique, de malaise ou d’essoufflement inhabituel. Si les signes sont intenses, associés ou persistent, appelle le 15 ou le 112 en France.</p>
       <p role="status">${feedback}</p>
@@ -3307,6 +3314,7 @@
         <span><strong>${avgRpe}</strong><small>RPE moyen</small></span>
       </div>
 
+      ${window.FitnessRpgPersonalization?.progressHtml("stats") || ""}
       <div class="sport-performance-history">
         ${history.length
           ? history.map((item) => Sport.performanceRowHtml(item)).join("")
