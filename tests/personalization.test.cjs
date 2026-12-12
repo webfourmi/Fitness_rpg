@@ -295,3 +295,15 @@ test("Champion des Arènes conserve ses routines complètes dans la prescription
   assert.ok(result.exercises.some(item => item.exerciseId === "bird_dog"));
   assert.ok(p.estimate(result.exercises) <= 30);
 });
+
+test("les variantes temporelles gardent leur dose même si la fiche utilise une autre unité de temps", () => {
+  const { p, state } = boot();
+  const result = p.adapt("dragon-apprenti", { day: 1, exercises: [
+    { exerciseId: "walk", amount: 120, unit: "sec", phase: "Cycle 1" }
+  ] }, { override: { intensity: "gentle" } });
+  assert.equal(result.exercises[0].exerciseId, "slow_walk");
+  assert.equal(result.exercises[0].unit, "sec");
+  assert.ok(result.exercises[0].amount <= 120);
+  const next = p.slots(state.getSportProfile(), { essentialCount: 2, optionalCount: 0, used: [0], essentialUsed: [0] });
+  assert.equal(next.essentials.join(","), "2,4");
+});

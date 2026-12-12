@@ -182,8 +182,8 @@
     </section>`;
   }
 
-  function sessionSlots(sport, { essentialCount = 3, optionalCount = 2, used = [] } = {}) {
-    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.slots(sport, { essentialCount, optionalCount, used });
+  function sessionSlots(sport, { essentialCount = 3, optionalCount = 2, used = [], essentialUsed = [] } = {}) {
+    if (window.FitnessRpgPersonalization) return window.FitnessRpgPersonalization.slots(sport, { essentialCount, optionalCount, used, essentialUsed });
     const available = sport.trainingProfile?.availableDays || [];
     const candidates = days.map((_, index) => index).filter((index) =>
       !used.includes(index) && (!available.length || available.includes(days[index])));
@@ -463,6 +463,7 @@
     const slots = sessionSlots(sport, {
       essentialCount: checked.rule ? pending.length : 0,
       optionalCount: pendingOptional.length,
+      essentialUsed: [...completedThisWeek.keys()],
       used: [...new Set([...completedThisWeek.keys(), ...optionalByDate.keys()])]
     });
     const isDragon = window.FitnessRpgDragon?.levels.includes(id);

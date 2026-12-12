@@ -57,7 +57,9 @@
       alert: input.alert === true,
       ...(draft.personalizationVersion === 1 && {
         comparisonKey: [draft.programId, draft.type, draft.dayNumber].join("/"),
-        movements: [...new Set((draft.exercises || []).filter(item => Number.isFinite(item.actualAmount) && item.actualAmount >= item.plannedAmount && item.plannedAmount > 0).map(item => item.exerciseId))]
+        movements: [...new Set((draft.exercises || []).filter(item => Number.isFinite(item.actualAmount) && item.actualAmount >= item.plannedAmount && item.plannedAmount > 0
+          && !["warmup", "cooldown"].includes(window.FitnessRpgPrograms.parseProgramPhase(item.phase).type)
+          && window.FitnessRpgExerciseAdaptation.getMetadata(item.exerciseId)?.family !== "breathing").map(item => item.exerciseId))]
       }),
       exerciseId: draft.exercises?.find((item) => item.exerciseId === input.exerciseId)?.exerciseId || null
     };

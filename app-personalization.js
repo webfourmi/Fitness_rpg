@@ -111,8 +111,9 @@
       const exercise = Data.getExerciseById(id);
       if (!meta || meta.family !== source.family || !exercise || pref.excludedExerciseIds.includes(id) || paused.includes(id)) return false;
       if (pref.position === "standing" && floorMove(id)) return false;
-      if (id !== item.exerciseId && window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit) !==
-        window.FitnessRpgWeightPlanning.secondsPerUnit(exercise.unit)) return false;
+      const sourceRate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
+      const alternateRate = window.FitnessRpgWeightPlanning.secondsPerUnit(exercise.unit);
+      if (id !== item.exerciseId && (!sourceRate || !alternateRate || (sourceRate === 4) !== (alternateRate === 4))) return false;
       return Catalogue.resolveMovement({ ...item, exerciseId: id }, sport, { paused, maxIntensity }).status === "keep";
     }).sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)) ||
       (pref.position === "floor" ? Number(floorMove(b)) - Number(floorMove(a)) : 0));
@@ -437,7 +438,7 @@
     return selected;
   }
 
-  function slots(sport, { essentialCount = 3, optionalCount = 2, used = [] } = {}) {
+  function slots(sport, { essentialCount = 3, optionalCount = 2, used = [], essentialUsed = [] } = {}) {
     const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
     const availability = sport.trainingProfile?.availableDays || [];
     const available = days.map((_, index) => index).filter(index => !used.includes(index) &&
@@ -448,8 +449,9 @@
     let best = -Infinity;
     const choose = (start, selected) => {
       if (selected.length === count) {
-        const distance = selected.length > 1 ? Math.min(7 - selected.at(-1) + selected[0],
-          ...selected.slice(1).map((value, index) => value - selected[index])) : 7;
+        const all = [...new Set([...essentialUsed, ...selected])].sort((a, b) => a - b);
+        const distance = all.length > 1 ? Math.min(7 - all.at(-1) + all[0],
+          ...all.slice(1).map((value, index) => value - all[index])) : 7;
         const score = distance * 100 - selected.reduce((sum, index) => sum + index, 0);
         if (score > best) { best = score; essentials.splice(0, essentials.length, ...selected); }
         return;
