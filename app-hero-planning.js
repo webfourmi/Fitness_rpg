@@ -26,7 +26,6 @@
   }
 
   function selection() {
-    window.FitnessRpgPersonalization?.migrateLegacyPlanning();
     const profile = State.getProfile();
     const saved = profile?.heroPlanning;
     return profile?.planningMode !== "standard" && saved && (saved.programId || saved.goalId === State.getGoalId())
@@ -72,7 +71,9 @@
     const continuing = window.FitnessRpgPersonalization && previous?.focus === focus && config.getProgramById(previous.programId)
       && (!dragonSelected || dragonLevels.includes(previous.programId))
       && !State.isGoalProgramComplete(previous.programId) && previous.programId;
-    const programId = continuing || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
+    const legacyStage = window.FitnessRpgPersonalization && !previous && planning().enabled() && focus === "perte-poids"
+      ? planning().currentStage().id : null;
+    const programId = continuing || legacyStage || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
       || available.at(-1)?.id || goal?.recommendedProgramId;
     const previousSettings = {
       heroPlanning: previous, planningMode: profile.planningMode,

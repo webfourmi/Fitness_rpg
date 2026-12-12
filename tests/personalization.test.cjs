@@ -329,7 +329,7 @@ test("une variante plus exigeante exige performances, bilans et accord sans intr
   assert.match(result.coachNote, /Variante plus exigeante/);
 });
 
-test("l’ancien planning Perte de poids adopte le coach en conservant sa campagne et ses acquis", () => {
+test("l’ancien planning Perte de poids reste accessible et conserve sa campagne après enregistrement des paramètres", () => {
   const { state, p, hero, window } = boot();
   state.setGoal("perte-poids");
   delete state.getProfile().heroPlanning;
@@ -337,10 +337,12 @@ test("l’ancien planning Perte de poids adopte le coach en conservant sa campag
   state.getProfile().planningMode = "personalized";
   const stage = window.FitnessRpgWeightPlanning.currentStage().id;
   const before = plain(state.getProfile());
-  assert.equal(p.migrateLegacyPlanning(), true);
+  assert.equal(window.FitnessRpgWeightPlanning.enabled(), true);
+  assert.equal(state.getProfile().heroPlanning, undefined);
+  assert.equal(hero.saveSettings("perte-poids", state.getSportProfile()), true);
   assert.equal(state.getProfile().heroPlanning.programId, stage);
   assert.equal(state.getProfile().heroPlanning.focus, "perte-poids");
-  assert.equal(p.migrateLegacyPlanning(), false);
+  assert.equal(window.FitnessRpgWeightPlanning.enabled(), false);
   state.loadProfile();
   assert.equal(hero.isPersonalized(), true);
   assert.equal(state.getProfile().totalXp, before.totalXp);
