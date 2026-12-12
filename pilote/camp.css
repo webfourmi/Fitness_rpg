@@ -62,8 +62,8 @@ small,.description{font-size:.85rem;color:#d6e0f1}.mint{color:var(--mint)}
 [data-view="bag"]{--scene:url('echoppe.webp')}
 [data-view="shop"] .preview:before{background:url('boutique.webp') center 53%/cover}
 [data-view="shop"] .preview:after{
-  content:'';position:absolute;z-index:-1;left:-3%;bottom:4%;width:50%;height:88%;
-  background:url('marchand.webp') left bottom/contain no-repeat;
+  content:'';position:absolute;z-index:-1;left:-17%;bottom:-3%;width:70%;height:100%;
+  background:url('marchand.webp') center 87%/contain no-repeat;
   filter:drop-shadow(5px 7px 4px #1609188c);pointer-events:none
 }
 [data-view="shop"] .hero{margin:0 0 0 auto;width:61%;padding-bottom:3%}

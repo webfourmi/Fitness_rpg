@@ -36,9 +36,14 @@ const {pathToFileURL}=require('node:url');
         if(screen==='shop'){
           const merchant=await page.locator('.preview').evaluate(el=>{
             const layer=getComputedStyle(el,'::after');
-            return [layer.backgroundSize,layer.backgroundImage!=='none'];
+            // Largeurs visibles des deux dessins après mise à l’échelle proportionnelle.
+            const vendor=Math.min(parseFloat(layer.width),parseFloat(layer.height)*2/3);
+            const hero=el.querySelector('.hero > svg').getBoundingClientRect();
+            const model=Math.min(hero.width,hero.height*660/1024);
+            return [layer.backgroundSize,layer.backgroundImage!=='none',vendor/model];
           });
-          assert.deepEqual(merchant,['contain',true]);
+          assert.deepEqual(merchant.slice(0,2),['contain',true]);
+          assert.ok(merchant[2]>=1 && merchant[2]<1.25,width+' / taille du marchand '+merchant[2]);
         }
         if(screen==='pet'){
           for(const form of ['young','adult','legend','pet']){
@@ -55,6 +60,24 @@ const {pathToFileURL}=require('node:url');
       }
     }
     await page.setViewportSize({width:390,height:844});
+    // La doublure et son ourlet doivent traverser le centre du masque derrière le héros.
+    for(const model of ['femme','homme']){
+      for(const cape of ['cape','stars']){
+        const visible=await page.evaluate(({model,cape})=>{
+          const host=document.createElement('div');
+          host.innerHTML=Portrait.draw(model,{cape});
+          document.body.append(host);
+          const mask=host.querySelector('clipPath path');
+          const body=host.querySelector('svg[width="660"]');
+          const points=cape==='cape'?[[913,600],[913,740]]:[[930,420],[930,566]];
+          const ok=!!(mask.compareDocumentPosition(body)&Node.DOCUMENT_POSITION_FOLLOWING)
+            && points.every(([x,y])=>mask.isPointInFill(Object.assign(mask.ownerSVGElement.createSVGPoint(),{x,y})));
+          host.remove();
+          return ok;
+        },{model,cape});
+        assert.ok(visible,model+' / '+cape);
+      }
+    }
     await nav('bag');await act('model');await act('clear');assert.deepEqual((await status()).gear,{});
     await act('set');await act('wear','feet');assert(!(await status()).gear.feet);
     await act('wear','feet');await nav('shop');await act('try','sun');await act('buy');await act('cancel');

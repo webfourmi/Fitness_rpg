@@ -27,10 +27,10 @@ const Portrait = (() => {
     }
   };
   // Contours visibles sur le corps, en coordonnées de chaque planche.
-  // Le V inversé des capes laisse passer le décor entre les jambes.
+  // Les capes passent derrière le corps. Masquer seulement le col, garder la doublure et l’ourlet.
   const fronts = {
-    cape:'M671 346Q915 304 1156 346V776H1037Q949 598 910 433Q875 598 785 776H671Z',
-    stars:'M625 114Q930 31 1232 115V620H1080Q967 408 940 204Q890 438 773 620H625Z',
+    cape:'M671 346Q915 304 1156 346V776H671Z',
+    stars:'M625 114Q930 31 1232 115V620H625Z',
     head:'M130 182Q156 148 285 144L338 70L387 144Q499 146 535 182V199L379 180L337 231L292 180L130 199Z',
     crown:'M24 662H607V1018Q514 988 356 975L338 1180H287L275 975Q116 985 24 1018Z',
     belt:'M700 145Q755 133 820 130L860 87H981L1012 130L1125 145V223L1005 207L961 245H850L810 207L700 223Z',
