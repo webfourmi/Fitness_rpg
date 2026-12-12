@@ -130,7 +130,7 @@
   function refuge() {
     const next=d.thresholds.find(v=>v>p.sessions);
     const count=p.prize==='egg'?5:4;
-    return split(`<div class="loot">${icon(form)}</div>`,`
+    return split(`<div class="loot" data-form="${form}">${icon(form,true)}</div>`,`
       <div class="row"><h2>Pyrolins</h2><small>${p.sessions} séances</small></div>
       <progress aria-label="Lien avec Pyrolins" value="${Math.min(75,p.sessions)}" max="${next||75}"></progress>
       <p class="description">${p.prize==='egg'?(p.hatch<5?'Œuf astral · '+p.hatch+' / 5 séances':'Forme astrale débloquée !'):next?'Prochaine évolution à '+next+' séances.':'Toutes les évolutions sont disponibles.'}</p>

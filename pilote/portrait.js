@@ -51,9 +51,10 @@ const Portrait = (() => {
         <image href="${source}" width="1254" height="1254" ${clip?`clip-path="url(#${clip})"`:''}/>
       </svg></g>`;
   }
-  function icon(id) {
+  function icon(id,grounded=false) {
     if(['moon','sun'].includes(id))return `<span aria-hidden="true" class="orb ${id}">${id==='sun'?'☀':'☾'}</span>`;
     const [,,w,h]=regions[id==='garnet'?'head':id],scale=94/Math.max(w,h);
+    if(grounded)return `<svg aria-hidden="true" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax meet">${piece(id,[0,0,w,h])}</svg>`;
     return `<svg aria-hidden="true" viewBox="0 0 100 100">${piece(id,[50-w*scale/2,50-h*scale/2,w*scale,h*scale])}</svg>`;
   }
   function draw(model,gear,styles={}) {

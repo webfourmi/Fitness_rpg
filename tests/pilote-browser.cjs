@@ -33,6 +33,25 @@ const {pathToFileURL}=require('node:url');
             document.querySelector('#stage').scrollWidth<=innerWidth,blocked];
         });
         assert.deepEqual(result,[true,true,true,[]],width+' / '+screen+' '+JSON.stringify(result));
+        if(screen==='shop'){
+          const merchant=await page.locator('.preview').evaluate(el=>{
+            const layer=getComputedStyle(el,'::after');
+            return [layer.backgroundSize,layer.backgroundImage!=='none'];
+          });
+          assert.deepEqual(merchant,['contain',true]);
+        }
+        if(screen==='pet'){
+          for(const form of ['young','adult','legend','pet']){
+            await act('form',form);
+            const aligned=await page.locator('.loot > svg').evaluate(svg=>{
+              const pen=svg.closest('.preview').getBoundingClientRect();
+              const cushion=pen.top-110+.89*(pen.height+122);
+              return svg.getAttribute('preserveAspectRatio')==='xMidYMax meet' &&
+                Math.abs(svg.getBoundingClientRect().bottom-cushion)<1;
+            });
+            assert.ok(aligned,width+' / '+form);
+          }
+        }
       }
     }
     await page.setViewportSize({width:390,height:844});
