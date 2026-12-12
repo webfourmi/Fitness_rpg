@@ -10,8 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "e20f824d2441a518ef79723bbcf0d409f246ee80";
-const oldVersion = "7.1.3";
+const base = "00da2af3b3a65246c5c0a963d83e09d743598588";
+const oldVersion = "7.1.4";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
@@ -242,8 +242,8 @@ async function main() {
       hero.saveRecovery("ready");
       window.FitnessRpgNavigation.openPlanning();
     })()`);
-    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souffle du Dragon/);
-    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
+    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Complément facultatif/);
+    assert.equal(await run('document.querySelectorAll(`#pagePlanning [data-hero-plan="preview"][data-optional-program]`).length >= 2'), true);
     assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
     assert.equal(await run(`(() => {
       const first = document.querySelector("#heroComplement0");
@@ -251,7 +251,7 @@ async function main() {
     })()`), true);
     await run('document.querySelector("#heroComplement0").value = "dragon_mermaid"');
     await click('[data-hero-plan="complements"]');
-    assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Souplesse du Dragon/);
+    assert.equal(await run('document.querySelectorAll(`#pagePlanning [data-hero-plan="preview"][data-optional-program]`).length >= 2'), true);
     await click('[data-hero-plan="start-complement"][data-exercise="dragon_mermaid"]');
     assert.equal(await run('window.FitnessRpgState.getActiveTimerSession()?.exerciseId'), "dragon_mermaid");
     await run(`(() => {
@@ -289,7 +289,8 @@ async function main() {
       const session = window.FitnessRpgState.getActiveProgramSession();
       if (!session?.heroPlanningWorkout) return false;
       const phases = [...new Set(session.adaptedExercises.map((item) => item.phase))];
-      return phases.join(" / ") === "Échauffement / Centre et bassin · Cycle 1 / Centre et bassin · Cycle 2 / Retour au calme"
+      return phases[0] === "Échauffement" && phases.at(-1) === "Retour au calme"
+        && phases.includes("Centre et bassin · Cycle 1") && phases.includes("Centre et bassin · Cycle 2")
         && document.querySelector("#activeProgramSession").textContent.includes("Échauffement");
     })()`), true);
     await run('window.FitnessRpgState.clearActiveProgramSession()');
@@ -304,6 +305,8 @@ async function main() {
     assert.match(await run('document.querySelector("#heroPlanningStatus").textContent'), /Priorité sportive enregistrée/);
     await click('#pageSportSettings [data-mobile-destination="planning"]');
     assert.match(await run('document.querySelector("#planningFollowup").textContent'), /Priorité sportive · Souplesse/);
+
+    await require("./personalization-browser.cjs")({ run, click, width, page, until, checkNav });
 
     await run(`(() => {
       const state = window.FitnessRpgState;

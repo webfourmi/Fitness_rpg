@@ -257,3 +257,41 @@ test("le bilan quatre ou huit semaines compte les vraies séances et compare le 
   assert.match(p.progressHtml(), /Comparaison des semaines/);
   assert.match(p.progressHtml(), /Charge kg/);
 });
+
+test("les nouvelles prescriptions valident les essentielles, débloquent le boss et gardent un crédit unique", () => {
+  const { state, hero, programs, window } = boot();
+  window.FitnessRpgRender.renderAll = window.FitnessRpgRender.renderProgramDetail = window.FitnessRpgRender.showModal = () => {};
+  const finish = day => {
+    const session = state.startProgramSession("dragon-apprenti", day, 1, day >= 4 ? { planningSource: "hero-optional" } : {});
+    assert.ok(session.heroPlanningWorkout && session.adaptedExercises.length);
+    session.adaptedExercises.forEach((item, index) => state.completeProgramSessionExercise(`${index}-${item.exerciseId}`));
+    programs.finishProgramSession();
+    assert.equal(state.getActiveProgramSession(), null);
+  };
+  finish(4); finish(5);
+  assert.equal(programs.isProgramBossUnlocked("dragon-apprenti", 1), false);
+  finish(1); finish(2);
+  assert.equal(programs.isProgramBossUnlocked("dragon-apprenti", 1), false);
+  finish(3);
+  assert.equal(programs.isProgramBossUnlocked("dragon-apprenti", 1), true);
+  const xp = state.getProfile().totalXp;
+  const gold = state.getProfile().camp.gold;
+  finish(3);
+  assert.equal(state.getProfile().totalXp, xp);
+  assert.equal(state.getProfile().camp.gold, gold);
+  assert.equal(state.getAllEntries().filter(entry => entry.type === "program" && entry.programId === "dragon-apprenti" && entry.dayNumber === 3).length, 1);
+  assert.equal(hero.saveSettings("affinement-silhouette", state.getSportProfile()), true);
+  assert.equal(state.getProfile().heroPlanning.programId, "dragon-apprenti");
+});
+
+test("Champion des Arènes conserve ses routines complètes dans la prescription adaptée", () => {
+  const { state, p, programs, window } = boot();
+  state.updateSportProfile({ level: "advanced", preferredDuration: 30, equipment: window.FitnessRpgSport.equipmentOptions.map(item => item[0]) });
+  state.getProfile().heroPlanning.programId = "champion-arenes";
+  const result = p.adapt("champion-arenes", programs.getProgramDay("champion-arenes", 1, 1));
+  assert.ok(result.exercises.length);
+  assert.ok(result.exercises.some(item => programs.parseProgramPhase(item.phase).type === "warmup"));
+  assert.ok(result.exercises.some(item => programs.parseProgramPhase(item.phase).type === "cooldown"));
+  assert.ok(result.exercises.some(item => item.exerciseId === "bird_dog"));
+  assert.ok(p.estimate(result.exercises) <= 30);
+});

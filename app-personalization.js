@@ -200,6 +200,13 @@
       if (light) source = dragon.gentleWorkout(source);
       source = dragon.selectStanding(source, pref.position === "standing" || State.getProfile()?.dragonStanding || !sport.equipment.includes("mat"));
     }
+    const routines = {
+      advanced_standard_warmup: ["walk", "arm_circles", "squats", "bird_dog", "wall_pushups"],
+      advanced_standard_cooldown: ["slow_walk", "thigh_calf_stretch", "hip_quad_stretch", "shoulder_arm_stretch", "slow_breathing"]
+    };
+    source.exercises = (source.exercises || []).flatMap(item => routines[item.exerciseId]
+      ? routines[item.exerciseId].map(exerciseId => ({ ...item, exerciseId,
+        amount: seconds(item) / 5, unit: "sec", excludeEndurance: true })) : [item]);
     const effectiveSport = constrainedSport(sport, pref, light);
     const paused = coach?.paused || [];
     let substitutions = 0;
@@ -253,7 +260,9 @@
         pieces.splice(cooldown < 0 ? pieces.length : cooldown, 0, ...extra);
       }
     }
-    let exercises = fit(pieces, minutes);
+    const missingPhase = ["warmup", "cooldown"].some(type => source.exercises.some(item => phaseType(item) === type)
+      && !pieces.some(item => phaseType(item) === type));
+    let exercises = missingPhase ? [] : fit(pieces, minutes);
     const progressionAllowed = !boss && !optional && !light && !sport.kneeFriendly &&
       !sport.trainingProfile?.limitations?.length && !Programs.getRepeatWeek(id) &&
       exercises.some(item => working(item) && (item.unit === "répétitions" ? item.amount >= 10 : seconds(item) >= 10));
@@ -265,7 +274,7 @@
     const actualMinutes = estimate(exercises);
     const short = exercises.length && actualMinutes < requested * 0.7;
     const reason = progress ? `Progression acceptée sur ${progress.title}. Les autres mouvements gardent leur prescription.`
-      : !exercises.length ? "Temps insuffisant pour conserver une séance complète avec ces contraintes. Choisis un créneau plus long ou un autre programme."
+      : !exercises.length ? "Aucune séance complète compatible avec ces contraintes et ce créneau. Choisis un créneau plus long ou un autre programme."
       : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
       : light ? "Séance allégée selon la récupération et le profil."
       : "Travail ajusté à ta condition physique et au temps disponible.";

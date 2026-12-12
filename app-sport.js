@@ -1066,7 +1066,8 @@
     if (!training) return null;
 
     const restricted = training.medicalRestriction;
-    const gradualStart = training.activity === "inactive" || training.limitations.length > 0 || sport.kneeFriendly;
+    const gradualStart = training.activity === "inactive" || training.recovery === "difficult"
+      || (!window.FitnessRpgPersonalization && (training.limitations.length > 0 || sport.kneeFriendly));
     return {
       level: sport.level,
       mode: restricted ? "professional-review" : gradualStart ? "gradual-start" : "usual",
