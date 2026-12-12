@@ -1129,6 +1129,7 @@
       kneeFriendly: Boolean(value?.kneeFriendly),
       smallSpace: Boolean(value?.smallSpace),
       trainingProfile: normalizeTrainingProfile(value?.trainingProfile),
+      personalization: window.FitnessRpgPersonalization?.normalize(value?.personalization, level) || value?.personalization || null,
       lastUpdatedAt: value?.lastUpdatedAt || null
     };
   };
@@ -2977,6 +2978,7 @@
       const savedSport = State.updateSportProfile?.({
         trainingProfile: hasTrainingData ? trainingProfile : null,
         level: panel.querySelector("#sportLevelSelect")?.value,
+        personalization: window.FitnessRpgPersonalization?.readProfile(panel),
         sessionsPerWeek: Number(panel.querySelector("#sportSessionsInput")?.value || 3),
         preferredDuration: Number(panel.querySelector("#sportDurationInput")?.value || 20),
         equipment,
@@ -3121,7 +3123,7 @@
       ${settings ? window.FitnessRpgHeroPlanning.controlsHtml() : ""}
       <div class="sport-profile-grid">
         <label>
-          Niveau
+          Niveau technique
           <select id="sportLevelSelect">
             ${Object.entries(Sport.levels).map(([id, label]) => `
               <option value="${id}" ${sport.level === id ? "selected" : ""}>${label}</option>
@@ -3216,6 +3218,7 @@
         ${training ? '<button id="clearTrainingProfileButton" class="secondary-btn" type="button">Effacer ces données</button>' : ""}
       </details>
 
+      ${window.FitnessRpgPersonalization?.profileHtml(sport) || ""}
       ${Sport.trainingRecommendationHtml(sport)}
       <p class="muted">Arrête immédiatement l’effort en cas de douleur thoracique, de malaise ou d’essoufflement inhabituel. Si les signes sont intenses, associés ou persistent, appelle le 15 ou le 112 en France.</p>
       <p role="status">${feedback}</p>
