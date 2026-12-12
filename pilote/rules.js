@@ -50,7 +50,8 @@ const CampDemo = (() => {
       case 'set': for(const k of base) p.gear[k]=k;break;
       case 'clear': p.gear={};break;
       case 'upgrade':
-        if(p.tier===4||id!==p.tier+1) return current;
+        if(p.tier===4||id?.tier!==p.tier+1||![0,1,2,3].includes(id.tint))return current;
+        p.tint=id.tint;
         pay(fees[p.tier]);p.level=++p.tier;p.gear.arm='arm';break;
       case 'finish':
         if(!Number.isInteger(id)||id<0||id>3||p.tier<2) return current;

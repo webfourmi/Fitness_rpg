@@ -27,11 +27,11 @@ test('achats, forge et retours gratuits',()=>{
   for(const id of Object.keys(d.prices)){
     p=d.apply(p,'buy',id);assert.equal(d.apply(p,'buy',id),p);
   }
-  assert.equal(d.apply(p,'upgrade',4),p);
+  assert.equal(d.apply(p,'upgrade',{tier:4,tint:0}),p);
   for(const t of [2,3]){
-    p=d.apply(p,'upgrade',t);assert.equal(d.apply(p,'upgrade',t),p);
+    p=d.apply(p,'upgrade',{tier:t,tint:2});assert.equal(d.apply(p,'upgrade',{tier:t,tint:2}),p);assert.equal(p.tint,2);
   }
-  assert.throws(()=>d.apply(p,'upgrade',4),/Solde/);
+  assert.throws(()=>d.apply(p,'upgrade',{tier:4,tint:0}),/Solde/);
   const q=d.apply(d.apply(p,'level',1),'finish',3);
   assert.equal(q.level,3);assert.equal(q.gold,p.gold);
 });

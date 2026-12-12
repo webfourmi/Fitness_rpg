@@ -3,12 +3,14 @@
 // Un atlas par famille. Les vignettes et les pièces portées partagent les mêmes dessins.
 const Portrait = (() => {
   const regions = {
+    young:[87,8,507,556],adult:[638,1,592,580],legend:[34,580,600,654],astral:[668,618,566,605],
     head:[130,70,405,162], belt:[700,87,425,158], outfit:[155,316,374,449],
     cape:[671,296,485,480], arm:[238,800,184,388], feet:[815,797,187,402],
     pet:[29,8,563,592], stars:[625,26,607,594], crown:[24,665,583,519], egg:[695,667,480,563]
   };
   const names = {head:'Diadème',belt:'Ceinture',outfit:'Plastron',cape:'Cape',arm:'Brassards',feet:'Bottes',
     pet:'Pyrolins',stars:'Cape étoilée',crown:'Diadème des constellations',egg:'Œuf astral'};
+  Object.assign(names,{young:'Jeune',adult:'Adulte',legend:'Légendaire',astral:'Astral',moon:'Aura lunaire',sun:'Aura solaire',garnet:'Bandeau grenat'});
   const slots = ['head','outfit','feet','cape','arm','belt'];
   const anchors = {
     femme:{
@@ -26,7 +28,8 @@ const Portrait = (() => {
   };
   function piece(id,placement,style='') {
     const [x,y,w,h,angle=0,mirror=false]=placement;
-    const source=slots.includes(id)?'tenue.webp':'astral.webp';
+    if(id==='garnet'){ id='head'; style='filter:hue-rotate(-128deg)'; }
+    const source=slots.includes(id)?'tenue.webp':['young','adult','legend','astral'].includes(id)?'dragons.webp':'astral.webp';
     return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${angle}) scale(${mirror?-1:1} 1)" style="${style}">
       <svg x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" overflow="hidden"
         viewBox="${regions[id].join(' ')}" preserveAspectRatio="none">
@@ -34,7 +37,8 @@ const Portrait = (() => {
       </svg></g>`;
   }
   function icon(id) {
-    const [,,w,h]=regions[id],scale=94/Math.max(w,h);
+    if(['moon','sun'].includes(id))return `<span aria-hidden="true" class="orb ${id}">${id==='sun'?'☀':'☾'}</span>`;
+    const [,,w,h]=regions[id==='garnet'?'head':id],scale=94/Math.max(w,h);
     return `<svg aria-hidden="true" viewBox="0 0 100 100">${piece(id,[50-w*scale/2,50-h*scale/2,w*scale,h*scale])}</svg>`;
   }
   function draw(model,gear,styles={}) {
