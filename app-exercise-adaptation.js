@@ -196,7 +196,7 @@
     if (options.paused?.includes(item.exerciseId)) return { status: "skip" };
 
     const level = difficulty[sport?.level] ?? difficulty.beginner;
-    const maxIntensity = profile?.activity === "inactive" || options.maxIntensity === "light" ? intensity.light : intensity.moderate;
+    const maxIntensity = profile?.activity === "inactive" || options.maxIntensity === "light" ? intensity.light : options.maxIntensity === "vigorous" ? intensity.vigorous : intensity.moderate;
     const equipment = new Set(sport?.equipment || []);
     const limitations = new Set(profile?.limitations || []);
     if (sport?.kneeFriendly) limitations.add("knees");

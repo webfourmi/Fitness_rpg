@@ -5790,6 +5790,60 @@ button .btn-icon {
   color: var(--accent);
 }
 
+.personal-progress {
+  min-width: 0;
+  margin-block: 12px;
+}
+.personal-progress-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+  padding: 12px 0;
+}
+.personal-progress-chart > div {
+  display: grid;
+  text-align: center;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.personal-progress-track {
+  height: 110px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  border-bottom: 1px solid var(--border-strong);
+}
+.personal-progress-track > span {
+  width: 65%;
+  background: var(--accent);
+  border-radius: 5px 5px 0 0;
+}
+.personal-progress-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.personal-progress-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.personal-progress-table :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border-strong);
+  text-align: left;
+}
+#personalSessionEditor :is(select, input),
+#personalizationFields select {
+  max-width: 100%;
+  min-width: 0;
+}
+#personalSessionEditor label {
+  display: block;
+  margin-block: 8px;
+}
+
 .planning-recommendation {
   margin-top: var(--space-sm);
   color: var(--text);

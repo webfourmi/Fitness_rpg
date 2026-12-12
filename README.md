@@ -1,10 +1,22 @@
-# Fitness RPG — V7.0.3
+# Fitness RPG — V7.2.0
 
 Fitness RPG est une application web mobile-first qui transforme l'entraînement sportif en aventure RPG.
 
 La série V6.1 a principalement consolidé l'expérience mobile, les séances guidées, les écrans secondaires, les images d'exercices et la stabilité générale de l'application.
 
 ## Version actuelle
+
+**V7.2.0 — Le Coach du Héros**
+
+- Condition physique et niveau technique distincts, intensité, positions, objectif secondaire, activités préférées et exclusions.
+- Trois essentielles du programme en cours et jusqu’à deux facultatives variées selon les objectifs, le matériel et les disponibilités.
+- Ajustement avant séance avec aperçu, durée et variantes compatibles.
+- Progression du Dragon après deux bilans comparables et accord du héros, sans augmentation automatique des charges.
+- Bilan sportif sur quatre ou huit semaines dans le planning et les statistiques.
+- Sauvegardes et prescriptions déjà commencées conservées.
+
+[Décisions, résultats des tests et point de reprise](docs/v7.2.0-coach-heros-reprise.md).
+
 
 **V7.0.3 — Combats de boss et suivi du poids**
 
