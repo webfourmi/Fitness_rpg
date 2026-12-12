@@ -26,6 +26,7 @@
   }
 
   function selection() {
+    window.FitnessRpgPersonalization?.migrateLegacyPlanning();
     const profile = State.getProfile();
     const saved = profile?.heroPlanning;
     return profile?.planningMode !== "standard" && saved && (saved.programId || saved.goalId === State.getGoalId())

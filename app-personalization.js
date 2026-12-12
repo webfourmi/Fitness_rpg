@@ -33,6 +33,19 @@
     return normalize(sport.personalization, sport.level);
   }
 
+  function migrateLegacyPlanning() {
+    const profile = State.getProfile();
+    const legacy = window.FitnessRpgWeightPlanning;
+    if (!profile || profile.heroPlanning || !legacy?.enabled()) return false;
+    const previous = { heroPlanning: profile.heroPlanning, planningMode: profile.planningMode,
+      weightPlanningEnabled: profile.weightPlanningEnabled, updatedAt: profile.updatedAt };
+    profile.heroPlanning = { goalId: State.getGoalId(), focus: "perte-poids", programId: legacy.currentStage().id };
+    profile.planningMode = "personalized";
+    profile.weightPlanningEnabled = false;
+    try { State.saveProfile(); return true; }
+    catch (error) { Object.assign(profile, previous); console.error("Planning conservé dans son état précédent", error); return false; }
+  }
+
   function profileHtml(sport) {
     const saved = preferences(sport);
     const options = (choices, value) => Object.entries(choices).map(([id, label]) =>
@@ -559,7 +572,7 @@
     return true;
   }
 
-  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit,
+  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, migrateLegacyPlanning, adapt, alternatives, estimate, fit,
     performanceSignal, getOverride, saveOverride, openEditor, handleEditor, rankOptionals, accessible, slots,
     progressRows, progressHtml, handleProgress };
 })();
