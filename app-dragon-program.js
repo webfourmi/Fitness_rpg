@@ -14,7 +14,7 @@
     "Le Souffle du Dragon", "La Souplesse du Dragon"
   ];
   const instructions = [
-    "Enchaîne les appuis sans saut. Garde assez de souffle pour parler en phrases.",
+    "Suis les intervalles sans saut. Enchaîne les mouvements quand ton souffle le permet. Garde assez de souffle pour parler en phrases.",
     "Travaille lentement avec un appui stable à portée. Garde les côtes au-dessus du bassin et respire.",
     "Dessine les diagonales sans élan. Laisse les pieds se réorienter et réduis la rotation si elle gêne.",
     "Endurance complémentaire. Marche à un rythme qui permet de parler en phrases. Fractionne si besoin.",
@@ -71,31 +71,55 @@
     return `≈ ${Math.round(seconds / 60)} min`;
   }
 
-  function circuit(stations, rounds, rest, warmup) {
+  function circuit(stations, rounds, rest, warmup, { groupSize = 1, stationRest = rest } = {}) {
     const cooldown = time("slow_breathing", 45, "Reste debout sur deux pieds. Relâche les épaules et respire librement.");
     return [
       ...block("Échauffement", [time("march_on_spot", warmup, "Monte les pieds à faible hauteur."), time("arm_open_close", 40, "Ouvre et ramène les bras sous la hauteur des épaules.")]),
-      ...Array.from({ length: rounds }, (_, round) => block(`Circuit · Cycle ${round + 1}`, stations.flatMap((item, index) =>
-        index === stations.length - 1 && round === rounds - 1
-          ? [item]
-          : [item, time("slow_breathing", rest, "Pause debout. Relâche les bras et repars quand la respiration est confortable.")]))).flat(),
+      ...Array.from({ length: rounds }, (_, round) => block(`Circuit · Cycle ${round + 1}`, stations.flatMap((item, index) => {
+        const lastStation = index === stations.length - 1;
+        const needsPause = lastStation ? round + 1 < rounds : (index + 1) % groupSize === 0;
+        if (!needsPause) return [item];
+        return [item, time("slow_breathing", lastStation ? rest : stationRest,
+          "Pause debout. Relâche les bras et repars quand la respiration est confortable.")];
+      }))).flat(),
       ...block("Retour au calme", [time("slow_walk", 45), cooldown])
     ];
   }
 
+  // Les anciennes séances standard ne stockaient que les indices des mouvements cochés.
+  const sourceRows = new Map();
+
+  function essentialCircuit(row, day, rank, gentle = false) {
+    const [, [interval, reps, hold, rest, rounds], cardio, balance, spiral] = row;
+    const extra = gentle ? 0 : rank;
+    const stations = day === 1 ? cardio.map((entry) => {
+      const [id, cue] = Array.isArray(entry) ? entry : [entry];
+      return time(id, interval + extra * 5, cue);
+    }) : (day === 2 ? balance : spiral).map((id) =>
+      station(id, reps + extra, hold + (day === 2 ? extra * 4 : extra * 2)));
+    if (gentle) return circuit(stations, rounds, rest, 60);
+    return circuit(stations, rounds, rest, 60, {
+      groupSize: day === 1 ? 2 : 1,
+      stationRest: day === 1 ? rest : Math.ceil(rest * [0.65, 0.55, 0.5][rank])
+    });
+  }
+
+  function gentleWorkout(day) {
+    const rows = sourceRows.get(day.dragonProgramId);
+    if (!rows || day.day > 3) return day;
+    const exercises = essentialCircuit(rows[day.dragonWeek - 1], day.day, 0, true);
+    return { ...day, difficultyLabel: durationLabel(exercises), exercises, standingExercises: standingItems(exercises) };
+  }
+
   function registerLevel(level, rows) {
     const { id, title, tier, material, subtitle, notes } = level;
+    const rank = { beginner: 0, intermediate: 1, advanced: 2 }[tier];
+    sourceRows.set(id, rows);
     const progression = rows.map(([focus]) => focus);
-    const weeks = rows.map(([focus, dose, cardio, balance, spiral], index) => {
-      const [interval, reps, hold, rest, rounds, walkMinutes, mobility] = dose;
-      const cardioItems = cardio.map((entry) => {
-        const [id, cue] = Array.isArray(entry) ? entry : [entry];
-        return time(id, interval, cue);
-      });
+    const weeks = rows.map((row, index) => {
+      const [focus, [, , , , , walkMinutes, mobility]] = row;
       const sequence = [
-        circuit(cardioItems, rounds, rest, 60),
-        circuit(balance.map((id) => station(id, reps, hold)), rounds, rest, 60),
-        circuit(spiral.map((id) => station(id, reps, hold)), rounds, rest, 60),
+        ...[1, 2, 3].map((day) => essentialCircuit(row, day, rank)),
         [
           ...block("Échauffement", [time("slow_walk", 60)]),
           ...block("Endurance", [
@@ -118,6 +142,7 @@
         progression: focus,
         days: sequence.map((exercises, dayIndex) => ({
           day: dayIndex + 1,
+          dragonProgramId: id, dragonWeek: index + 1,
           title: names[dayIndex],
           optional: dayIndex >= 3,
           xp: dayIndex >= 3 ? 0 : config.xpRules.normalSession,
@@ -141,7 +166,7 @@
     config.programs.push(program);
     data.programDetails[id] = {
       ...program, subtitle, material, notes,
-      progression, weeks, workoutRevision: "dragon-1"
+      progression, weeks, workoutRevision: "dragon-2"
     };
   }
 
@@ -308,7 +333,7 @@
     program.reward = detail.reward = { badgeId, title: reward.title, nextPrograms };
     data.badges.push({
       id: badgeId, title: reward.title, type: "program-boss", programId, weekNumber: 8, target: 1,
-      description: reward.trophy, icon: "🐉", image: "assets/badges/badge_boss.webp"
+      description: reward.trophy, icon: "🐉", image: `assets/badges/badge_dragon_${["bronze", "argent", "or"][rank]}.webp`
     });
 
     detail.bosses = bossNames[rank].map((title, index) => {
@@ -362,5 +387,5 @@
     return standing && workout.standingExercises ? { ...workout, exercises: workout.standingExercises, standing: true } : workout;
   }
 
-  window.FitnessRpgDragon = { levels, rewards, selectStanding };
+  window.FitnessRpgDragon = { levels, rewards, selectStanding, gentleWorkout };
 })();

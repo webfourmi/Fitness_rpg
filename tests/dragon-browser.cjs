@@ -10,8 +10,8 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
-const base = "eec13a7666860bd08f35dc4acf74b031d7c420b6";
-const oldVersion = "7.1.2";
+const base = "e20f824d2441a518ef79723bbcf0d409f246ee80";
+const oldVersion = "7.1.3";
 const version = JSON.parse(fs.readFileSync(path.join(root, "version.json"))).version;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
@@ -257,6 +257,19 @@ async function main() {
     await run(`(() => {
       window.FitnessRpgExercises.stopTimer();
       const state = window.FitnessRpgState;
+      state.updateSportProfile({ trainingProfile: { activity: "regular", noImpact: true } });
+      window.FitnessRpgHeroPlanning.saveRecovery("ready");
+      window.FitnessRpgPrograms.validateProgramDay("dragon-apprenti", 1, 3);
+    })()`);
+    assert.equal(await run(`(() => {
+      const session = window.FitnessRpgState.getActiveProgramSession();
+      const phases = [...new Set(session?.adaptedExercises?.map((item) => item.phase))];
+      return session?.heroPlanningWorkout && phases.join(" / ") ===
+        "Échauffement / Circuit · Cycle 1 / Circuit · Cycle 2 / Retour au calme";
+    })()`), true);
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.clearActiveProgramSession();
       state.setActiveProgramId("tour-mage");
       window.FitnessRpgHeroPlanning.saveSettings("posture-stabilite", state.getSportProfile());
       window.FitnessRpgRender.renderPlanningPage();
@@ -292,15 +305,28 @@ async function main() {
     await click('#pageSportSettings [data-mobile-destination="planning"]');
     assert.match(await run('document.querySelector("#planningFollowup").textContent'), /Priorité sportive · Souplesse/);
 
+    await run(`(() => {
+      const state = window.FitnessRpgState;
+      state.profile.camp.gold = 120;
+      state.saveProfile();
+      window.confirm = () => true;
+      window.FitnessRpgNavigation.openMobileDestination("camp");
+    })()`);
+    await click('[data-camp-action="buy"][data-camp-item="dragon-scales-arm"]');
+    assert.equal(await run('window.FitnessRpgState.profile.camp.gold'), 0);
+    await click('[data-fitting-action="preview"][data-camp-item="dragon-scales-arm"]');
+    assert.equal(await run('Boolean(document.querySelector(".camp-fitting .camp-avatar--dragon-scales"))'), true);
+    await run('window.FitnessRpgCamp.mutate("equip", "dragon-scales-arm")');
+    console.log("Brassard Dragon acheté à 120 PO, présent dans l’inventaire et essayé sur le personnage.");
     await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.send("Page.reload");
     await until(() => run(`document.readyState === "complete" && window.FitnessRpgConfig?.version === ${JSON.stringify(version)} && !navigator.onLine`),
       "Rechargement hors connexion incomplet");
     assert.equal(await run(`(async () => {
       const image = new Image();
-      image.src = "assets/exercices/dragon/femme_diagonal_chop.webp";
+      image.src = "assets/exercices/dragon/femme_diagonal_chop_v3.webp";
       await image.decode();
-      return image.naturalWidth === 512 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
+      return image.naturalWidth === 768 && window.FitnessRpgDragon.series().hips.at(-1).value === 96;
     })()`), true);
     console.log("Rechargement hors connexion, carnet et image précachée vérifiés.");
     assert.equal(await run(`(() => {
@@ -310,6 +336,22 @@ async function main() {
         && document.querySelector("#planningFollowup").textContent.includes("Priorité sportive · Souplesse");
     })()`), true);
     console.log("Priorité sportive distincte de l’objectif du héros, confirmée après rechargement hors connexion.");
+    assert.equal(await run(`(async () => {
+      const paths = ["assets/equipements/dragon_scales_arm.webp",
+        ...["bronze", "argent", "or"].map(metal => "assets/badges/badge_dragon_" + metal + ".webp"),
+        ...window.FitnessRpgData.exercises.filter(item => item.dragonMovement)
+          .flatMap(item => [item.images.homme, item.images.femme])];
+      for (const path of paths) {
+        const image = new Image(); image.src = path; await image.decode();
+        const edge = path.includes("/exercices/dragon/") ? 768 : 512;
+        if (image.naturalWidth !== edge || image.naturalHeight !== edge) return false;
+      }
+      window.FitnessRpgNavigation.openMobileDestination("camp");
+      const equipped = document.querySelector("#campContent .camp-avatar--dragon-scales .camp-avatar-arm");
+      return window.FitnessRpgState.profile.camp.equipped.arm === "dragon-scales-arm"
+        && getComputedStyle(equipped).backgroundImage.includes("dragon_scales_arm.webp");
+    })()`), true);
+    console.log("46 planches masculines et féminines, trois badges et brassard décodés hors connexion. Équipement restauré.");
     await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await verifyInstallation(page, browser, url);
   } catch (error) {

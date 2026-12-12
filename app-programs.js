@@ -320,7 +320,8 @@ window.FitnessRpgPrograms.getProgramDay = function getProgramDay(programId, dayN
   const active = session?.programId === programId && Number(session.dayNumber) === Number(dayNumber)
     && Number(session.weekNumber) === Number(weekNumber);
   const preference = window.FitnessRpgState?.getProfile?.()?.dragonStanding;
-  return dragon.selectStanding(day, active ? session.dragonStanding ?? preference : preference);
+  const prescription = active && session.workoutRevision === "dragon-1" ? dragon.gentleWorkout(day) : day;
+  return dragon.selectStanding(prescription, active ? session.dragonStanding ?? preference : preference);
 };
 
 window.FitnessRpgPrograms.getProgramBosses = function getProgramBosses(programId) {

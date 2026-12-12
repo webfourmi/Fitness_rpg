@@ -22,7 +22,8 @@
     const tier = { beginner: 0, intermediate: 1, advanced: 2 };
     if (sport.kneeFriendly) limitations.add("knees");
     const reduced = light || sport.trainingProfile?.activity === "inactive";
-    const source = dragon.selectStanding(workout, state.getProfile()?.dragonStanding || !equipment.has("mat"));
+    const prescription = reduced ? dragon.gentleWorkout(workout) : workout;
+    const source = dragon.selectStanding(prescription, state.getProfile()?.dragonStanding || !equipment.has("mat"));
     const compatible = (id) => {
       const metadata = catalogue.getMetadata(id);
       return metadata && !paused.includes(id)
@@ -56,7 +57,13 @@
     });
 
     const cycles = (item) => Number(item.phase?.match(/Cycle (\d+)/)?.[1] || 0);
-    const preferred = exercises.filter((item) => cycles(item) <= (reduced || minutes < 12 ? 1 : minutes < 18 ? 2 : 3));
+    const essential = workout.dragonProgramId && workout.day <= 3;
+    const singleCycle = reduced || minutes < (essential ? 10 : 12);
+    const cycleLimit = singleCycle ? 1 : minutes < 18 ? 2 : 3;
+    const preferred = exercises.filter((item) => cycles(item) <= cycleLimit);
+    // Lorsqu’un tour est retiré, le retour au calme prend la place de sa pause finale.
+    const lastCycleItem = preferred.findLastIndex((item) => cycles(item) > 0);
+    if (essential && preferred[lastCycleItem]?.exerciseId === "slow_breathing") preferred.splice(lastCycleItem, 1);
     const fit = planning.fitWorkout(preferred, minutes, 5);
     const main = (item) => !["Échauffement", "Retour au calme"].includes(item.phase) &&
       catalogue.getMetadata(item.exerciseId)?.family !== "breathing";
