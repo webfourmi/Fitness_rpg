@@ -154,16 +154,33 @@
       return [{ ratio: valid.reduce((sum, item) => sum + item.actualAmount, 0) /
         valid.reduce((sum, item) => sum + item.plannedAmount, 0), rpe: record.rpe }];
     }).slice(0, 2);
-    return samples.length === 2 && samples.every(sample => sample.ratio < 0.8 && sample.rpe >= 7) ? "reduce" : "hold";
+    if (samples.length === 2 && samples.every(sample => sample.ratio < 0.8 && sample.rpe >= 7)) return "reduce";
+    return samples.length === 2 && samples.every(sample => sample.ratio >= 1.15 && sample.rpe >= 1 && sample.rpe <= 4) ? "progress" : "hold";
   }
 
-  function advance(items, programId, coach, allowed, minutes) {
+  function advance(items, programId, coach, allowed, minutes, sport, pref) {
     if (!allowed || !coach?.increase) return null;
     const latest = State.getProfile()?.adaptiveCoach?.history?.[0];
     const permitted = new Set(latest?.movements || []);
     for (let index = 0; index < items.length; index++) {
       const item = items[index];
       if (!working(item) || !permitted.has(item.exerciseId) || item.amount < 1) continue;
+      const current = Catalogue.getMetadata(item.exerciseId);
+      if (current && performanceSignal(item.exerciseId, item.unit, programId) === "progress") {
+        const harder = alternatives(item, sport, pref, coach.paused).find(id => {
+          const meta = Catalogue.getMetadata(id);
+          const effort = { light: 0, moderate: 1, vigorous: 2 };
+          return id !== item.exerciseId &&
+            (rank[meta.difficulty] > rank[current.difficulty] || effort[meta.intensity] > effort[current.intensity]) &&
+            !meta.equipment.some(equipment => ["dumbbells", "kettlebell", "resistance-band"].includes(equipment) && !current.equipment.includes(equipment));
+        });
+        if (harder) {
+          const alternate = Data.getExerciseById(harder);
+          const replacement = { ...item, exerciseId: harder, cue: alternate.description || alternate.shortDescription || alternate.title };
+          const next = items.map((move, position) => position === index ? replacement : move);
+          if (estimate(next) <= minutes) return { exercises: next, title: alternate.title, variant: true };
+        }
+      }
       const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
       const extra = rate === 4 ? item.amount >= 10 ? 1 : 0 :
         Math.floor(Math.min(item.amount * 0.1, 5 / rate) * 10) / 10;
@@ -270,11 +287,11 @@
     const acceptedKey = State.getProfile()?.adaptiveCoach?.history?.[0]?.comparisonKey;
     const sameSessionKind = !acceptedKey || acceptedKey === [id, boss ? "program-boss" : "program", workout.day].join("/");
     const progress = advance(exercises, id, coach,
-      allowIncrease && progressionAllowed && sameSessionKind && readiness === "ready", minutes);
+      allowIncrease && progressionAllowed && sameSessionKind && readiness === "ready", minutes, effectiveSport, pref);
     if (progress) exercises = progress.exercises;
     const actualMinutes = estimate(exercises);
     const short = exercises.length && actualMinutes < requested * 0.7;
-    const reason = progress ? `Progression acceptée sur ${progress.title}. Les autres mouvements gardent leur prescription.`
+    const reason = progress ? `${progress.variant ? "Variante plus exigeante acceptée" : "Progression acceptée"} sur ${progress.title}. Les autres mouvements gardent leur prescription.`
       : !exercises.length ? "Aucune séance complète compatible avec ces contraintes et ce créneau. Choisis un créneau plus long ou un autre programme."
       : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
       : light ? "Séance allégée selon la récupération et le profil."

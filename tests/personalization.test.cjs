@@ -307,3 +307,24 @@ test("les variantes temporelles gardent leur dose même si la fiche utilise une 
   const next = p.slots(state.getSportProfile(), { essentialCount: 2, optionalCount: 0, used: [0], essentialUsed: [0] });
   assert.equal(next.essentials.join(","), "2,4");
 });
+
+test("une variante plus exigeante exige performances, bilans et accord sans introduire une charge", () => {
+  const { state, p, coach } = boot();
+  state.updateSportProfile({ level: "intermediate", equipment: ["chair", "wall"], preferredDuration: 20, personalization: { physicalLevel: "intermediate" } });
+  const source = { day: 1, exercises: [{ exerciseId: "chair_squat", amount: 10, unit: "répétitions", phase: "Cycle 1" }] };
+  const draft = { programId: "dragon-apprenti", type: "program", dayNumber: 1, personalizationVersion: 1,
+    heroPlanningFocus: "affinement-silhouette", heroProgressionAllowed: true,
+    exercises: [{ ...source.exercises[0], plannedAmount: 10, actualAmount: 13 }] };
+  const easy = { effort: 3, pain: "none", fatigue: "low", recovery: "good" };
+  for (const id of ["strong-1", "strong-2"]) {
+    state.addPerformanceRecord({ ...draft, sourceSessionId: id, rpe: 3 });
+    coach.record({ ...draft, sourceSessionId: id }, easy);
+  }
+  assert.equal(p.adapt("dragon-apprenti", source).exercises[0].exerciseId, "chair_squat");
+  coach.choose("accepted");
+  const result = p.adapt("dragon-apprenti", source);
+  assert.equal(result.exercises[0].exerciseId, "squats");
+  assert.equal(result.exercises[0].amount, 10);
+  assert.equal(result.increased, true);
+  assert.match(result.coachNote, /Variante plus exigeante/);
+});

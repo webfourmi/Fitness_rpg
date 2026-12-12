@@ -339,6 +339,12 @@ async function main() {
         && document.querySelector("#planningFollowup").textContent.includes("Priorité sportive · Souplesse");
     })()`), true);
     console.log("Priorité sportive distincte de l’objectif du héros, confirmée après rechargement hors connexion.");
+    await click('[data-hero-plan="customize"][data-day="1"]');
+    await click('[data-hero-plan="personal-preview"]');
+    assert.equal(await run('Boolean(window.FitnessRpgPersonalization) && document.querySelector("#personalSessionPreview").children.length > 0'), true);
+    await click("#rpgModalOkButton");
+    assert.equal(await run('window.FitnessRpgPersonalization.progressRows(8).rows.length'), 8);
+    console.log("Éditeur de séance et bilan huit semaines opérationnels hors connexion après rechargement.");
     assert.equal(await run(`(async () => {
       const paths = ["assets/equipements/dragon_scales_arm.webp",
         ...["bronze", "argent", "or"].map(metal => "assets/badges/badge_dragon_" + metal + ".webp"),
