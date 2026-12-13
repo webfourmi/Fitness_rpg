@@ -4,30 +4,30 @@ window.FitnessRpgCampViews = (() => {
   const camp = () => window.FitnessRpgCamp;
   const state = () => window.FitnessRpgState;
   const esc = text => window.FitnessRpgRender.escapeHtml(String(text));
-  const places = {camp:"Camp",chest:"Coffre",bag:"Tenue",trophy:"Trophées",pet:"Refuge"};
-  const titles = {camp:"Le Camp des Légendes",chest:"Le Coffre des récompenses",
+  const shop = window.FitnessRpgCampShop;
+  const places = {camp:"Camp",shop:"Boutique",chest:"Coffre",bag:"Tenue",trophy:"Trophées",pet:"Refuge"};
+  const titles = {shop:"La Boutique",camp:"Le Camp des Légendes",chest:"Le Coffre des récompenses",
     bag:"Le Vestiaire",trophy:"La Salle des trophées",pet:"Le Refuge des familiers"};
   const labels = {crown:"Diadème des constellations",finish:"Finition Constellation",egg:"Œuf astral"};
   const names = ["Bébé","Jeune","Adulte","Légende","Astral"];
   const areas = {
     pet:[29,8,563,592], young:[87,8,507,556], adult:[638,1,592,580],
     legend:[34,580,600,654], astral:[668,618,566,605], crown:[24,665,583,519],
-    finish:[625,26,607,594], egg:[695,667,480,563], cape:[671,296,485,480]
+    finish:[625,26,607,594], egg:[695,667,480,563]
   };
   const masks = {
-    cape:"M671 346Q915 304 1156 346V776H671Z",
     finish:"M625 114Q930 31 1232 115V620H625Z",
     crown:"M24 662H607V1018Q514 988 356 975L338 1180H287L275 975Q116 985 24 1018Z"
   };
   let view="camp", pick="finish", preview=false, selectedForm=null, notice="", owner=null;
   function reset(next) {
+    shop.reset();
     owner=state().getProfile()?.id;
     view=Object.hasOwn(places,next)?next:"camp";
     pick="finish";preview=false;selectedForm=null;notice="";
   }
   function sprite(id,worn=false) {
-    const source=id==="cape"?"assets/equipements/tenue-dragon.webp":
-      ["young","adult","legend","astral"].includes(id)?"assets/camp/dragons.webp":"assets/camp/astral.webp";
+    const source=["young","adult","legend","astral"].includes(id)?"assets/camp/dragons.webp":"assets/camp/astral.webp";
     const [x,y,w,h]=areas[id];
     const crop=worn?masks[id]:`M${x} ${y}h${w}v${h}h-${w}Z`;
     return `<svg viewBox="${areas[id].join(" ")}" overflow="hidden" aria-hidden="true"
@@ -45,8 +45,8 @@ window.FitnessRpgCampViews = (() => {
     };
     const stars=outfit.cape===rules.cape;
     const glow=stars && (show ?? profile.camp?.legends?.constellation);
-    return (stars || outfit.cape==="emerald-cloak" ?
-      slot(stars?"finish":"cape",female?[28,196,583,610]:[14,148,618,662],"astral-back"+(glow?" lit":"")):"")
+    return (stars ?
+      slot("finish",female?[28,196,583,610]:[14,148,618,662],"astral-back"+(glow?" lit":"")):"")
       + (outfit.head===rules.crown?slot("crown",female?[275,34,124,75,-5]:[278,9,121,67,-5],"astral-front"):"");
   }
   function smallDragon(profile) {
@@ -70,6 +70,7 @@ window.FitnessRpgCampViews = (() => {
       ? btn("view","pet",active.id===rules.dragon?dragon(p):`<img alt="" src="${esc(active.image)}">`,'class="astral-pet-link" aria-label="Ouvrir le Refuge"'):"";
     return [portrait()+companion+(pin?btn("view","trophy",'<img src="assets/badges/badge_dragonastral.webp" alt="Dragon Astral">','class="astral-pin"'):""),
       `<div class="astral-row"><strong>${esc(p.name)}</strong><span>${p.camp.gold} PO</span></div>
+      ${btn("view","shop","Visiter la boutique",'class="astral-primary"')}
       ${box?.status==="pending"?go("chest","Ouvrir le coffre du Dragon Astral"):
         box?go("chest","Revoir mon butin"):go("trophy","Découvrir le Dragon Astral")}`];
   }
@@ -145,9 +146,9 @@ window.FitnessRpgCampViews = (() => {
   function html(p) {
     if(owner!==p.id) reset();
     const box=rules.chest(p.camp);
-    const [image,body]=({camp:campScene,chest:chestScene,bag:bagScene,trophy:trophyScene,pet:refuge})[view](p,box);
-    return `<section class="astral" data-place="${view}" data-revision="${p.camp.legends.revision}">
-      <div class="astral-stage"><h2 tabindex="-1">${titles[view]}</h2>${image}</div>
+    const [image,body]=({shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:bagScene,trophy:trophyScene,pet:refuge})[view](p,box);
+    return `<section class="astral" data-place="${view}" data-collection="${view==="shop" && shop.showingSets()}" data-revision="${p.camp.legends.revision}">
+      <div class="astral-stage"><h2 tabindex="-1">${view==="shop" && shop.showingSets()?"Les collections":titles[view]}</h2>${image}</div>
       <nav aria-label="Lieux du camp">${Object.entries(places).map(([id,label])=>
         btn("view",id,label+(id==="chest" && box?.status==="pending"?" •":""),id===view?'aria-current="page"':"")).join("")}</nav>
       <div class="astral-panel">${body}<div role="status">${esc(notice)}</div></div></section>`;
@@ -164,10 +165,12 @@ window.FitnessRpgCampViews = (() => {
       }
       return;
     }
+    if (action==="shop-back" && window.FitnessRpgNavigation.browserHistory.backToShelf()) return;
     const rev=Number(button.closest(".astral")?.dataset.revision);
     notice="";
     try {
       if (action==="view") reset(value);
+      else if(action.startsWith("shop-") && view==="shop") notice=shop.handle(action,value,p,rev);
       else if(action==="all"){
         document.querySelector("#campContent .camp-equipment")?.scrollIntoView({block:"start"});
         return;
@@ -197,7 +200,13 @@ window.FitnessRpgCampViews = (() => {
     const root=document.querySelector("#campContent .astral");
     const focus=[...root.querySelectorAll("button")].find(b=>b.dataset.astral===action && b.dataset.value===value);
     (action!=="view" && focus || root.querySelector("h2")).focus({preventScroll:true});
-    if (action==="view" || action==="claim") root.scrollIntoView({block:"start"});
+    if (action==="shop-back") window.scrollTo({top:shop.listingScroll(),behavior:"instant"});
+    if (["view","claim","shop-mode","shop-try","shop-step","shop-page"].includes(action)) root.scrollIntoView({block:"start"});
   }
-  return { current:()=>view,reset,html,handle,layers,smallDragon };
+  function itemIcon(item){
+    if (item.id===rules.crown) return sprite("crown");
+    if (item.id===rules.cape) return sprite("finish");
+    return "";
+  }
+  return { itemIcon,current:()=>view,reset,html,handle,layers,smallDragon };
 })();

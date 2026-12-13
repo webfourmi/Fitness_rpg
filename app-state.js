@@ -618,6 +618,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
   if (camp && ["program", "program-boss"].includes(cleanEntry.type)) {
     const trophyId = window.FitnessRpgCamp.rewardCampaignTrophy?.(camp, cleanEntry.programId);
     if (trophyId) cleanEntry.campaignTrophyId = trophyId;
+    window.FitnessRpgCollections?.grant(camp);
   }
   window.FitnessRpgState.updateStreak(dateKey, { save: false });
 

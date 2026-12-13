@@ -2,7 +2,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-function boot(records = new Map(), date = '2026-11-20', extra = []) {
+function boot(records = new Map(), date = '2026-11-20', extra = [], beforeCamp = []) {
   const window = { addEventListener() {} };
   const document = { addEventListener() {}, querySelector: () => null };
   const localStorage = {
@@ -12,7 +12,7 @@ function boot(records = new Map(), date = '2026-11-20', extra = []) {
   };
   const context = vm.createContext({ window, document, localStorage, console, structuredClone });
   for (const file of ['config', 'data', 'program-forge-exercises', 'program-forge',
-    'program-champion-arenes', 'rewards', 'state', 'camp', ...extra, 'progress', 'programs', 'backup']) {
+    'program-champion-arenes', 'rewards', 'state', ...beforeCamp, 'camp', ...extra, 'progress', 'programs', 'backup']) {
     const filename = 'app-' + file + '.js';
     vm.runInContext(readFileSync(join(__dirname, '..', filename), 'utf8'), context, { filename });
   }

@@ -1,5 +1,6 @@
 /* Campement, portefeuille et équipement du héros. */
 window.FitnessRpgCamp = (() => {
+  const collections = window.FitnessRpgCollections;
   const slots = {
     head: "Tête",
     outfit: "Tenue",
@@ -96,6 +97,7 @@ window.FitnessRpgCamp = (() => {
   }
 
   function getItem(id) {
+    if (collections?.items.has(id)) return collections.items.get(id);
     if (id === astralCrown.id) return astralCrown;
     const levelId = /^boss-gear-([1-9]\d*)$/.exec(id);
     return levelId
@@ -109,6 +111,8 @@ window.FitnessRpgCamp = (() => {
   }
 
   function itemArtwork(item) {
+    const icon = !item.art && window.FitnessRpgCampShop?.icon(item);
+    if (icon) return `<span class="trophy-display" aria-hidden="true">${icon}</span>`;
     if (item.image) return `<span class="trophy-display" aria-hidden="true"><img class="trophy-image" src="${item.image}" alt=""></span>`;
     const marks = { head: "♢", broche: "✦", outfit: "◆", cape: "❖", aura: "◉", arm: "◆", belt: "◆" };
     return `<span class="trophy-display" aria-hidden="true"><span class="trophy-art trophy-art--${item.art || "emblem"}"
@@ -193,6 +197,7 @@ window.FitnessRpgCamp = (() => {
       && isRecord(camp.claims) && Object.values(camp.claims).every((value) => value === true)
       && (camp.showFamiliar === undefined || typeof camp.showFamiliar === "boolean")
       && Array.isArray(camp.owned) && camp.owned.length <= 10000 && camp.owned.every((id) => typeof id === "string" && getItem(id))
+      && (!collections || collections.valid(camp))
       && (!window.FitnessRpgAstral || window.FitnessRpgAstral.valid(camp))
       && isRecord(camp.equipped) && Object.entries(camp.equipped).every(([slot, id]) =>
         camp.owned.includes(id) && (getItem(id)?.slot === slot ||
@@ -407,7 +412,8 @@ window.FitnessRpgCamp = (() => {
     const today = state().todayKey();
     try {
       const restored = restoreBossTrophies(catchUpLevels(profile));
-      const migratedCamp = window.FitnessRpgAstral?.reconcile(profile,restored) || restored;
+      const upgraded = collections?.restore(restored) || restored;
+      const migratedCamp = window.FitnessRpgAstral?.reconcile(profile,upgraded) || upgraded;
       profile.camp = structuredClone(migratedCamp);
       if (settle(profile, today) || migratedCamp !== previousCamp) {
         state().saveProfile();
@@ -455,11 +461,13 @@ window.FitnessRpgCamp = (() => {
     return title?.unlocked ? title.name : "";
   }
 
-  function mutate(action, id) {
+  function mutate(action, id, quote) {
     const profile = state().getProfile();
     if (!profile) return "Crée un héros pour accéder au campement.";
     resolveOvernight();
     const previous = migrate(profile);
+    if (quote && (quote.profileId !== profile.id || quote.id !== id || quote.revision !== previous.legends.revision
+      || quote.gold !== previous.gold || quote.price !== getItem(id)?.price)) return "La boutique a changé. Vérifie le prix et ton solde.";
     const previousUpdatedAt = profile.updatedAt;
     const camp = structuredClone(previous);
     const today = state().todayKey();
@@ -493,7 +501,17 @@ window.FitnessRpgCamp = (() => {
         camp.gold -= item.price;
         camp.owned.push(id);
         message = item.name + " rejoint ton inventaire.";
+        for (const reward of collections?.grant(camp) || []) message += " Objet débloqué · " + getItem(reward).name;
         break;
+      case "equip-set": {
+        const set = collections?.sets.find(s => s.id === id);
+        if (!set || collections.progress(set,camp.owned) !== 6) return "Collection incomplète.";
+        for (const {slot,ids} of set.pieces) {
+          if (!ids.includes(camp.equipped[slot])) camp.equipped[slot] = ids.find(key => camp.owned.includes(key));
+        }
+        message = "Collection équipée · " + set.name;
+        break;
+      }
       case "title-equip": {
         const challengeId = id || "squats";
         const title = titleStatus(challengeId, camp);
@@ -564,9 +582,9 @@ window.FitnessRpgCamp = (() => {
     const camp = profile?.camp;
     const heroine = profile?.gender === "femme";
     const heroPath = heroine ? "assets/heros-campement/heroine.webp" : "assets/heros-campement/heros.webp";
-    const outfit = previewItem
+    const outfit = previewItem?.previewOutfit || (previewItem
       ? { ...camp.equipped, [previewItem.slot]: previewItem.id }
-      : camp?.equipped || {};
+      : camp?.equipped || {});
     const equipped = Object.values(outfit).map(getItem).filter(Boolean);
     const styles = equipped.flatMap((item) => item.variant ? [item.style, item.variant] : [item.style])
       .map((style) => `camp-avatar--${style}`).join(" ");
@@ -576,6 +594,7 @@ window.FitnessRpgCamp = (() => {
     const hues = equipped.filter((item) => item.hue)
       .map((item) => `--camp-${item.slot}-hue:${item.hue}deg`).join(";");
     const layers = window.FitnessRpgCampViews?.layers(profile,outfit,previewItem?.constellation);
+    const worn = window.FitnessRpgCampShop?.layers(outfit,heroine);
     const pose = heroine ? " camp-avatar--heroine" : "";
     const config = window.FitnessRpgConfig;
     const shownLevel = level ?? getLevel(profile);
@@ -586,6 +605,7 @@ window.FitnessRpgCamp = (() => {
     return `<div class="camp-avatar camp-avatar--ranked camp-avatar--rank-${rank.appearance} camp-avatar--rank-step-${rankStep} ${styles}${pose}" ${hues ? `style="${hues}"` : ""}>
       <img src="${heroPath}" alt="${alt}" class="${imageClass}" ${imageAttributes}>
       ${layers || ""}
+      ${worn || ""}
       ${outfit.feet === "weight-traveler" ? boots(heroine) : ""}
       <span class="camp-avatar-rank-marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
       <span class="camp-avatar-aura"${decoration("aura")} aria-hidden="true"></span>
@@ -603,7 +623,8 @@ window.FitnessRpgCamp = (() => {
   }
 
   function itemOrigin(item) {
-    if (item === astralCrown) return "Coffre du Dragon Astral";
+    if (collections?.membership.has(item.id)) return collections.origin(item);
+    if (item === astralCrown) return "Choisir le diadème dans le coffre du Dragon Astral · Tour du Mage · semaine 4.";
     if (weightTrophies.includes(item)) return "Trophée · Parcours du héros";
     if (item.programId) {
       const title = window.FitnessRpgPrograms?.getProgram?.(item.programId)?.title || item.programId;
@@ -766,12 +787,23 @@ window.FitnessRpgCamp = (() => {
         <button class="secondary-btn" data-camp-action="freeze" type="button"
           ${camp.gold < freezePrice || quota.bought >= maxPurchases || paid >= maxPurchases ? "disabled" : ""}>Acheter une fiole · ${freezePrice} PO</button>
       </div>
-      <h2>Boutique</h2>
-      ${store}
+      <details class="camp-classic-store" ${root.querySelector?.(".camp-classic-store[open]")?"open":""}>
+        <summary>Boutique classique · par emplacement</summary>${store}
+      </details>
     `;
   }
 
-  return { convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
+  function shopCatalog(profile) {
+    // Première étagère variée. Un identifiant ne figure jamais sur deux cartes.
+    const ids = new Set(["dragon-scales-arm","set-lune-cape","set-bastion-outfit",
+      "set-pins-feet","set-braise-arm","set-sylphe-outfit",...collections.sets.flatMap(set=>[
+      ...set.pieces.flatMap(piece=>piece.ids),set.aura.id
+    ]), ...catalog.map(item=>item.id), ...profile.camp.owned, astralCrown.id]);
+    const limit=getLevel(profile)+bossGear.length;
+    for (let i=2;i<=limit;i++) ids.add("boss-gear-"+i);
+    return [...ids].map(getItem).filter(Boolean);
+  }
+  return { slots, itemOrigin, shopCatalog, getLevel, convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
     settle, nextDay, isDate, hasValidSave, resolveOvernight, mutate, getPurchaseDetails, getLevelItem, getTrophy, getTrophyForVictory,
     isEquipped, stepShop, stepTitle, avatar, fittingHtml, programTrophyHtml, getHeroTitle, getChallengeTitle, render };
 })();

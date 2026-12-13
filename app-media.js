@@ -292,7 +292,14 @@ window.FitnessRpgMedia.openImageOverlay = function openImageOverlay(src, title =
     avatar.className = sourceAvatar?.className || "camp-avatar";
     avatar.style.cssText = sourceAvatar?.style.cssText || "";
 
-    const familiar = avatar.querySelector(".camp-avatar-familiar");
+    // Synchroniser aussi les calques des collections et les familiers en SVG.
+    if (sourceAvatar?.children) {
+      const layers = [...sourceAvatar.children].filter(el=>el.tagName!=="IMG" || el.classList.contains("camp-avatar-familiar"));
+      avatar.replaceChildren(img,...layers.map(el=>el.cloneNode(true)));
+    } else if (!sourceAvatar) {
+      avatar.replaceChildren?.(img);
+    }
+    const familiar = avatar.querySelector("img.camp-avatar-familiar");
     const sourceFamiliar = sourceAvatar?.querySelector(".camp-avatar-familiar");
     if (familiar) {
       familiar.classList.toggle("hidden", !sourceFamiliar?.src);

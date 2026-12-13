@@ -56,7 +56,10 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const state = window.FitnessRpgState;
     const page = state.getPage();
     const view = { page, profileId: state.getProfile()?.id || null };
-    if (page === "camp") view.campView = window.FitnessRpgCampViews?.current();
+    if (page === "camp") {
+      view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "shop") view.shop = window.FitnessRpgCampShop.snapshot();
+    }
     if (page === "programs") {
       const detail = document.querySelector("#programDetail:not(.hidden)");
       if (detail?.dataset.programId) {
@@ -78,7 +81,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
   }
 
   function viewKey(view) {
-    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode, view.campView]);
+    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode, view.campView, view.shop?.fromSets, view.shop?.item]);
   }
 
   function write(next, replace = false) {
@@ -115,7 +118,10 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     if (page === "hero-setup") {
       navigation.heroSetupMode = safePage && view.setupMode ? view.setupMode : state.hasProfile() ? "edit-hero" : "create";
     }
-    if (page === "camp") window.FitnessRpgCampViews?.reset(view.campView);
+    if (page === "camp") {
+      window.FitnessRpgCampViews?.reset(view.campView);
+      if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
+    }
     state.setPage(page);
     navigation.render();
 
@@ -198,7 +204,13 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     return entry?.parent === viewKey(list) && back();
   }
 
-  return { start, back, backToList };
+  function backToShelf() {
+    sync();
+    const view=entry?.view;
+    if(!view?.shop?.item) return false;
+    return entry.parent===viewKey({...view,shop:{...view.shop,item:undefined}}) && back();
+  }
+  return { start, back, backToList, backToShelf };
 })();
 
 // ============================================================
@@ -1943,6 +1955,10 @@ window.FitnessRpgNavigation.handleDocumentInput = function handleDocumentInput(e
   const target = event.target;
   if (!(target instanceof Element)) return;
 
+  if (target.matches("#campContent [data-market-filter]")) {
+    window.FitnessRpgCampShop.filter(target);
+    return;
+  }
   if (target.matches("#exerciseSearchInput")) {
     window.FitnessRpgExercises?.renderExerciseSearchResults?.(target.value, 0);
     return;
