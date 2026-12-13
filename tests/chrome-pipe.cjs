@@ -53,7 +53,7 @@ function connection(input, output) {
         const timeout = setTimeout(() => {
           callbacks.delete(id);
           reject(new Error(`Délai dépassé pour ${method}`));
-        }, 12_000);
+        }, 30_000);
         callbacks.set(id, { resolve, reject, timeout });
         input.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
       });
@@ -66,4 +66,31 @@ async function attach(browser, targetId) {
   return { send: (method, params) => browser.send(method, params, sessionId) };
 }
 
-module.exports = {until,connection,attach};
+// La réponse à Browser.close précède la fin des écritures du profil.
+// Laisser le processus sortir normalement avant de fermer le canal.
+async function closeChrome(chrome,browser) {
+  if (chrome.pid && chrome.exitCode===null && chrome.signalCode===null) {
+    const exited = new Promise(resolve=>chrome.once("exit",resolve));
+    const fallback = setTimeout(()=>chrome.kill(),8000);
+    const forced = setTimeout(()=>chrome.kill("SIGKILL"),12000);
+    try {
+      void browser.send("Browser.close").catch(()=>{});
+      await exited;
+    } finally {
+      clearTimeout(fallback);
+      clearTimeout(forced);
+    }
+  }
+  browser.close();
+}
+
+async function clearTestProfile(dir) {
+  try {
+    await require("node:fs/promises").rm(dir,{recursive:true,force:true,maxRetries:8,retryDelay:200});
+  } catch (error) {
+    if (!["EBUSY","ENOTEMPTY"].includes(error.code)) throw error;
+    console.warn("Profil Chrome de test encore occupé dans le dossier temporaire.",error.code);
+  }
+}
+
+module.exports = {until,connection,attach,closeChrome,clearTestProfile};

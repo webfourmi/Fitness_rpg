@@ -4,9 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {spawn} = require("node:child_process");
-const {once} = require("node:events");
-const {setTimeout: delay} = require("node:timers/promises");
-const {until,connection,attach} = require("./chrome-pipe.cjs");
+const {until,connection,attach,closeChrome,clearTestProfile} = require("./chrome-pipe.cjs");
 
 async function exerciseWardrobe() {
   for(let i=0; i<200 && !window.FitnessRpgApp?.ready; i++) await new Promise(resolve=>setTimeout(resolve,25));
@@ -380,14 +378,7 @@ async function runWardrobe(url,width,profile) {
     if (chrome.exitCode !== null && stderr) throw new Error(stderr,{cause:error});
     throw error;
   } finally {
-    if (chrome.exitCode===null && chrome.signalCode===null && !launchError)
-      await Promise.race([browser.send("Browser.close").catch(()=>{}),delay(1000)]);
-    browser.close();
-    if (chrome.exitCode===null && chrome.signalCode===null && !launchError) {
-      const exited = once(chrome,"exit");
-      chrome.kill();
-      await exited;
-    }
+    await closeChrome(chrome,browser);
   }
 }
 
@@ -401,7 +392,7 @@ async function main() {
         await runWardrobe(`http://127.0.0.1:${server.address().port}/`,width,profile);
         console.log(`Vestiaire, trophées, profil sportif et variante du grimoire validés dans Chrome (fenêtre ${width} px).`);
       } finally {
-        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+        await clearTestProfile(profile);
       }
     }
   } finally {

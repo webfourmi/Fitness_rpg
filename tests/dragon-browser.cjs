@@ -6,8 +6,6 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
-const { once } = require("node:events");
-const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.join(__dirname, "..");
 const base = "00da2af3b3a65246c5c0a963d83e09d743598588";
@@ -17,7 +15,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json",
   ".webmanifest": "application/manifest+json" };
 
-const {until,connection,attach} = require("./chrome-pipe.cjs");
+const {until,connection,attach,closeChrome,clearTestProfile} = require("./chrome-pipe.cjs");
 
 async function verifyInstallation(page, browser, url, expectedVersion = version) {
   const manifest = await page.send("Page.getAppManifest");
@@ -313,22 +311,10 @@ async function main() {
     if (chrome.exitCode !== null) throw new Error(chromeStderr || error.message, { cause: error });
     throw error;
   } finally {
-    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
-      await Promise.race([browser.send("Browser.close").catch(() => {}), delay(1000)]);
-    }
-    browser.close();
-    if (chrome.exitCode === null && chrome.signalCode === null && !launchError) {
-      const exited = once(chrome, "exit");
-      chrome.kill();
-      await exited;
-    }
+    await closeChrome(chrome,browser);
     server.closeAllConnections();
     server.close();
-    try {
-      await fs.promises.rm(profileDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
-    } catch (error) {
-      console.warn("Nettoyage différé du profil Chrome temporaire.", error.code);
-    }
+    await clearTestProfile(profileDir);
   }
 }
 
