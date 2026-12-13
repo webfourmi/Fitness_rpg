@@ -88,11 +88,14 @@
   pwa.hasActiveWorkout = function hasActiveWorkout() {
     const activeProgramSession = window.FitnessRpgState?.getActiveProgramSession?.();
     const activeTimerSession = window.FitnessRpgState?.getActiveTimerSession?.();
-    const activeTimerPhases = ["countdown", "running", "paused"];
+    // Un chrono arrivé à zéro attend encore la validation du joueur.
+    const activeTimerPhases = ["countdown", "running", "paused", "finished"];
 
     return Boolean(
       activeProgramSession
       || window.FitnessRpgChallenges?.hasActiveAttempt?.()
+      || window.FitnessRpgExercises?.customProgramRun
+      || window.FitnessRpgCampStorage?.isWriting?.()
       || activeTimerPhases.includes(activeTimerSession?.phase)
     );
   };

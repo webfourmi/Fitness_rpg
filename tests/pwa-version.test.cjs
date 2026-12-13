@@ -129,3 +129,24 @@ test("la mise à jour attend la validation du résultat d’une épreuve", () =>
   active = false;
   assert.equal(pwa.hasActiveWorkout(), false);
 });
+
+test("la mise à jour attend le résultat du minuteur, une séance libre ou l’écriture du camp", () => {
+  const {pwa,win} = createPwa(nextVersion);
+  let phase, writing = false, activated = 0;
+  win.FitnessRpgState = {getActiveTimerSession:() => phase && {phase}};
+  win.FitnessRpgCampStorage = {isWriting:() => writing};
+  win.FitnessRpgExercises = {};
+  pwa.waitingWorker = {postMessage:() => { activated++; }};
+  pwa.updateDismissed = true;
+  for (phase of ["countdown","running","paused","finished"]) pwa.applyUpdate();
+  phase = null;
+  win.FitnessRpgExercises.customProgramRun = {currentIndex:1};
+  pwa.applyUpdate();
+  win.FitnessRpgExercises.customProgramRun = null;
+  writing = true;
+  pwa.applyUpdate();
+  assert.equal(activated,0);
+  writing = false;
+  pwa.applyUpdate();
+  assert.equal(activated,1);
+});

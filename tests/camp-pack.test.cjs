@@ -34,8 +34,8 @@ test("le socle contient chaque script et chaque feuille de style de la page",() 
   const worker = file("service-worker.js").toString();
   const core = worker.split("const CORE_ASSETS = [")[1].split("];")[0];
   const html = file("index.html").toString();
-  for (const [,url] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:js|css)\?v=[^"]+)"/g)) {
-    assert.ok(core.includes('"'+url+'"'),url);
+  for (const [,url] of html.matchAll(/(?:src|href)="((?:\.\/)?[^"]+\.(?:js|css)\?v=[^"]+)"/g)) {
+    assert.ok(core.includes('"./'+url.replace(/^\.\//,"")+'"'),url);
     assert.ok(file(url.split("?")[0]).length);
   }
   assert.ok(!core.includes("assets/camp/"));

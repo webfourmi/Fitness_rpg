@@ -239,5 +239,17 @@ window.FitnessRpgCampStorage = (() => {
       });
     }).catch(() => protect("Le verrou de sauvegarde n’a pas pu être obtenu."));
   }
-  return { start, read, save, clear, restore, archives };
+  // Ces opérations localStorage sont synchrones. Inclure la relecture et
+  // l’éventuel retour arrière dans la période protégée de la mise à jour.
+  let writes = 0;
+  function protectedWrite(operation) {
+    return (...args) => {
+      writes++;
+      try { return operation(...args); }
+      finally { writes--; }
+    };
+  }
+  return { start, archives, isWriting:() => writes > 0,
+    read:protectedWrite(read), save:protectedWrite(save),
+    clear:protectedWrite(clear), restore:protectedWrite(restore) };
 })();

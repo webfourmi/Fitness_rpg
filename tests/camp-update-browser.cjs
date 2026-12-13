@@ -1,0 +1,146 @@
+"use strict";
+// CHROME_PATH=/chemin/chromium node tests/camp-update-browser.cjs ../stable
+// ../stable = worktree V7.2.0 e5b935d. Les numéros d’essai sont servis en mémoire.
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+const root = path.resolve(__dirname,"..");
+const stable = path.resolve(process.argv[2] || path.join(root,"../stable"));
+const version = "7.3.0";
+const legacy = "7.2.0";
+const types = {".html":"text/html",".css":"text/css",".js":"text/javascript",".json":"application/json",
+  ".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp"};
+const versioned = ["app-config.js","index.html","service-worker.js","version.json"];
+let upgrade = false;
+const server = http.createServer((req,res)=>{
+  const dir = upgrade ? root : stable;
+  const pathname = new URL(req.url,"http://localhost").pathname;
+  const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+  const file = path.resolve(dir,relative);
+  if (!file.startsWith(dir+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile())
+    return res.writeHead(404).end();
+  res.writeHead(200,{"Cache-Control":"no-store","Content-Type":types[path.extname(file)]||"application/octet-stream"});
+  if (upgrade && versioned.includes(relative))
+    return res.end(fs.readFileSync(file,"utf8").replaceAll(legacy,version));
+  fs.createReadStream(file).pipe(res);
+});
+
+async function scenario(browser,url,interrupt) {
+  upgrade = false;
+  const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await context.addInitScript(()=>location.protocol==="http:" && localStorage.setItem("fitnessRpgPwaInstallGuideDismissed","1"));
+  context.setDefaultTimeout(12000);
+  const errors = [];
+  context.on("weberror",e=>errors.push(String(e.error())));
+  let page = await context.newPage();
+  const ready = async target=>{
+    await page.waitForFunction(v=>window.FitnessRpgConfig?.assetVersion===v && window.FitnessRpgApp?.ready &&
+      navigator.serviceWorker.controller && window.FitnessRpgPwa?.registration,target);
+    await page.evaluate(()=>document.querySelector("#sportProfilePrompt")?.close());
+  };
+  const profile = () => page.evaluate(()=>JSON.parse(localStorage.getItem(FitnessRpgConfig.storageKeys.profile)));
+  const session = () => page.evaluate(()=>FitnessRpgState.getActiveProgramSession());
+  const proof = async name=>{
+    if (process.env.CAMP_PROOF) await page.screenshot({path:process.env.CAMP_PROOF+name+".jpg",quality:90});
+  };
+  await page.goto(url);await ready(legacy);
+  await page.evaluate(async gender=>{
+    const s = FitnessRpgState;
+    const p = s.createProfile({name:"Alix",gender,activeProgramId:"tour-mage"});
+    FitnessRpgCamp.resolveOvernight();
+    p.camp.owned.push("weight-traveler");
+    p.camp.equipped.broche = "weight-traveler";
+    p.camp.gold = 81;
+    s.saveProfile();
+    s.startProgramSession("tour-mage",1,1);
+    const ex = FitnessRpgPrograms.getActiveProgramWorkout().exercises[0];
+    s.completeProgramSessionExercise("0-"+ex.exerciseId);
+    FitnessRpgNavigation.goHome();
+    const cache = await caches.open("fitness-rpg-images-v1");
+    await cache.put("./temoin.jpg",new Response("conservé"));
+  },interrupt?"homme":"femme");
+  const started = await session();
+  assert.equal(started.completedExerciseKeys.length,1);
+  upgrade = true;
+  await page.evaluate(()=>FitnessRpgPwa.checkForUpdate(true));
+  await page.waitForFunction(()=>FitnessRpgPwa.waitingWorker?.state==="installed");
+  const button = page.locator("#pwaUpdateButton");
+  assert.ok(await button.isDisabled());
+  assert.match(await page.locator("#pwaPromptPrimaryButton").textContent(),/Après la séance/);
+  await page.evaluate(()=>FitnessRpgPwa.applyUpdate());
+  assert.equal(await page.evaluate(()=>FitnessRpgConfig.assetVersion),legacy);
+  assert.deepEqual(await session(),started);
+  await proof("camp-maj-differee");
+  if (!interrupt) {
+    await page.evaluate(()=>{
+      const s = FitnessRpgState, progs = FitnessRpgPrograms;
+      progs.getActiveProgramWorkout().exercises.forEach((ex,i)=>s.completeProgramSessionExercise(i+"-"+ex.exerciseId));
+      progs.finishProgramSession();
+      FitnessRpgRender.closeWorkoutSummaryOverlay();
+      FitnessRpgNavigation.goHome();
+      FitnessRpgPwa.refreshPrompt();
+    });
+    for (let i=0;i<10;i++) {
+      const reward = page.locator("#closeBadgeRewardButton:visible,#closeLevelUpButton:visible,.close-chest-reward-modal-btn:visible");
+      if (!await reward.count()) break;
+      await reward.first().click();
+    }
+    assert.equal(await session(),null);
+    assert.ok(await button.isEnabled());
+  }
+  const old = await profile();
+  if (interrupt) {
+    // Une fois le dernier client fermé, le navigateur peut activer le worker en attente.
+    await page.close();
+    page = await context.newPage();
+    await page.goto(url);
+  } else {
+    await page.locator("#pwaPromptPrimaryButton").click();
+  }
+  await ready(version);
+  await page.evaluate(()=>FitnessRpgNavigation.goTraining());
+  await page.waitForFunction(async()=>!(await caches.has("fitness-rpg-static-v7.2.0")));
+  assert.ok(await page.evaluate(async v=>await caches.has("fitness-rpg-static-v"+v) &&
+    (await (await caches.match("./temoin.jpg")).text())==="conservé",version));
+  const migrated = await profile();
+  for (const key of ["id","totalXp","completedByDate","journal","badges","streak"])
+    assert.deepEqual(migrated[key],old[key],key);
+  for (const key of ["gold","claims","owned"]) assert.deepEqual(migrated.camp[key],old.camp[key],key);
+  assert.equal(migrated.camp.equipped.feet,"weight-traveler");
+  assert.equal(migrated.camp.equipped.broche,undefined);
+  assert.ok(await page.evaluate(()=>FitnessRpgCampStorage.archives().length === 1));
+  assert.deepEqual(await session(),interrupt ? started : null);
+  const bar = await page.locator("#mobilePrimaryNav").boundingBox();
+  assert.ok(bar && bar.height>0 && bar.y+bar.height<=845);
+  if (interrupt) {
+    await page.evaluate(()=>FitnessRpgNavigation.goTraining());
+    await page.locator("#resumeActiveProgramSessionButton").waitFor();
+    await page.locator("#activeSessionResumeCard").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await proof("camp-maj-reprise");
+    await page.locator("#resumeActiveProgramSessionButton").click();
+    await page.locator("#activeProgramSession").waitFor();
+    assert.deepEqual(await session(),started);
+  } else {
+    assert.ok(migrated.totalXp>0);
+    assert.equal(Object.values(migrated.completedByDate).flat().filter(e=>e.type==="program").length,1);
+  }
+  await context.setOffline(true);
+  await page.reload();await ready(version);
+  assert.deepEqual(await session(),interrupt ? started : null);
+  assert.deepEqual((await profile()).camp,migrated.camp);
+  assert.deepEqual(errors,[]);
+  console.log("R15 •",interrupt?"Reprise de la séance et de sa première coche":"Activation après validation, gain unique",
+    "• version de recette",version,"• caches et profil vérifiés •",browser.version());
+  await context.close();
+}
+
+(async()=>{
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stable,"version.json"))).version,legacy);
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+  try {
+    for(const interrupt of [false,true]) await scenario(browser,"http://127.0.0.1:"+server.address().port+"/",interrupt);
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>server.close());

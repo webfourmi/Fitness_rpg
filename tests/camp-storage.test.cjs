@@ -167,3 +167,22 @@ test("R10 • un minuteur illisible ne disparaît pas avant la conversion",()=>{
   assert.throws(()=>storage.read());
   assert.deepEqual(records,previous);
 });
+test("R15 • la protection de mise à jour couvre la conversion et est libérée après un échec",()=>{
+  const flags=[];
+  let full=false;
+  const {storage}=boot(seed(),name=>{
+    flags.push(storage.isWriting());
+    return full && name===key;
+  });
+  const hero=storage.read();
+  assert.ok(flags.length>=2);
+  assert.ok(flags.every(Boolean));
+  assert.equal(storage.isWriting(),false);
+  full=true;
+  assert.throws(()=>storage.save(hero),/quota/);
+  assert.equal(storage.isWriting(),false);
+  full=false;
+  storage.save(hero);
+  assert.ok(flags.every(Boolean));
+  assert.equal(storage.isWriting(),false);
+});
