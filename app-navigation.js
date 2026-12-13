@@ -56,6 +56,14 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const state = window.FitnessRpgState;
     const page = state.getPage();
     const view = { page, profileId: state.getProfile()?.id || null };
+    if (page === "camp") {
+      view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "trophy") view.hall = window.FitnessRpgTrophies.snapshot();
+      if (view.campView === "bag") view.bag = window.FitnessRpgWardrobe.snapshot();
+      if (view.campView === "pet") view.companion = window.FitnessRpgCampRefuge.current();
+      if (view.campView === "forge") view.forgeItem = document.querySelector("[data-forge-select]")?.value;
+      if (view.campView === "shop") view.shop = window.FitnessRpgCampShop.snapshot();
+    }
     if (page === "programs") {
       const detail = document.querySelector("#programDetail:not(.hidden)");
       if (detail?.dataset.programId) {
@@ -77,7 +85,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
   }
 
   function viewKey(view) {
-    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode]);
+    return JSON.stringify([view.profileId, view.page, view.programId, view.categoryId, view.customProgramId, view.setupMode, view.campView, view.shop?.fromSets, view.shop?.item]);
   }
 
   function write(next, replace = false) {
@@ -91,16 +99,28 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = getView();
     if (viewKey(view) !== viewKey(entry.view)) {
       const next = entry.overlay
-        ? { ...entry, view, overlay: false }
+        ? { ...entry, view, overlay: false, bagZoom:false }
         : { view, depth: entry.depth + 1, parent: viewKey(entry.view) };
       write(next, Boolean(entry.overlay));
+    } else if (entry.bagZoom && !getVisibleOverlay()) {
+      // Revenir à l'essayage quand on ferme la loupe avec son bouton ou Échap.
+      window.history.back();
+      return;
+    } else if (view.bag?.open && !entry.view.bag?.open) {
+      // Le bouton Retour ferme d’abord l’essayage. Aucun ordre d’écriture dans l’historique.
+      write({ view, depth:entry.depth+1, parent:viewKey(entry.view) });
+    } else if (entry.view.bag?.open && view.bag && !view.bag.open && !entry.overlay) {
+      window.history.back();
+      return;
     } else if (JSON.stringify(view) !== JSON.stringify(entry.view)) {
       write({ ...entry, view }, true);
     }
 
-    if (!entry.overlay && getVisibleOverlay()) {
+    const overlay = !entry.overlay && getVisibleOverlay();
+    if (overlay) {
       // Une entrée temporaire permet à Retour de fermer un panneau sans changer de page.
-      write({ ...entry, depth: entry.depth + 1, overlay: true });
+      write({ ...entry, depth: entry.depth + 1, overlay: true,
+        bagZoom: Boolean(view.bag && overlay.id==="imageOverlay") });
     }
   }
 
@@ -113,6 +133,13 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const exercises = window.FitnessRpgExercises;
     if (page === "hero-setup") {
       navigation.heroSetupMode = safePage && view.setupMode ? view.setupMode : state.hasProfile() ? "edit-hero" : "create";
+    }
+    if (page === "camp") {
+      window.FitnessRpgCampViews?.reset(view.campView,view.companion);
+      if (view.campView === "trophy") window.FitnessRpgTrophies.reset(view.hall);
+      if (view.campView === "bag") window.FitnessRpgWardrobe.reset(view.bag);
+      if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
+      if (view.campView === "forge") window.FitnessRpgCampForge.reset(state.getProfile(),view.forgeItem);
     }
     state.setPage(page);
     navigation.render();
@@ -141,6 +168,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     if (previous?.overlay && target.depth < previous.depth && viewKey(previous.view) === viewKey(target.view)) {
       const node = getVisibleOverlay();
       if (!node) {
+        if (previous.bagZoom) return;
         // Le panneau avait déjà été fermé par son propre bouton.
         window.history.back();
         return;
@@ -150,7 +178,18 @@ window.FitnessRpgNavigation.browserHistory = (() => {
       return;
     }
 
+    if (previous?.view.bag?.open && !target.view.bag?.open && target.view.bag &&
+        viewKey(target.view)===viewKey(previous.view) && !window.FitnessRpgWardrobe.snapshot().open) {
+      // La confirmation ou l’annulation a déjà actualisé la grille et son annonce.
+      write({ ...target, view:getView() },true);
+      return;
+    }
     restore(target.view);
+    if (previous?.view.shop?.item && target.view.shop && !target.view.shop.item) {
+      const card = [...document.querySelectorAll('#campContent [data-astral="shop-try"]')]
+        .find(node=>node.dataset.value===previous.view.shop.item);
+      card?.focus({preventScroll:true});
+    }
     write({ ...target, view: getView() }, true);
     sync();
   }
@@ -176,6 +215,8 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     observer.observe(document.body, { childList: true, attributes: true, attributeFilter: ["data-page"] });
     const detail = document.getElementById("programDetail");
     if (detail) observer.observe(detail, { childList: true, attributes: true, attributeFilter: ["class", "data-program-id"] });
+    const camp = document.getElementById("campContent");
+    if (camp) observer.observe(camp, { childList: true });
     const library = document.getElementById("exerciseList");
     if (library) observer.observe(library, { childList: true, subtree: true });
     observeOverlays();
@@ -194,7 +235,13 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     return entry?.parent === viewKey(list) && back();
   }
 
-  return { start, back, backToList };
+  function backToShelf() {
+    sync();
+    const view=entry?.view;
+    if(!view?.shop?.item) return false;
+    return entry.parent===viewKey({...view,shop:{...view.shop,item:undefined}}) && back();
+  }
+  return { start, back, backToList, backToShelf };
 })();
 
 // ============================================================
@@ -286,7 +333,10 @@ window.FitnessRpgNavigation.openMobileDestination = function openMobileDestinati
     badges: () => window.FitnessRpgNavigation.openBadges(),
     familiars: () => window.FitnessRpgNavigation.openFamiliars(),
     journal: () => window.FitnessRpgNavigation.openJournal(),
-    camp: () => window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "camp" : "hero-setup"),
+    camp: () => {
+      window.FitnessRpgCampViews?.reset();
+      window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "camp" : "hero-setup");
+    },
     "hero-menu": () => window.FitnessRpgNavigation.openHeroMenu(),
     coach: () => window.FitnessRpgNavigation.openCoach(),
     weight: () => window.FitnessRpgNavigation.openWeight(),
@@ -1291,6 +1341,12 @@ window.FitnessRpgNavigation.handleDocumentClick = function handleDocumentClick(e
 
   if (window.FitnessRpgChallenges?.handleClick(target)) return;
 
+  const astral = target.closest("#campContent [data-astral], #workoutSummaryCard [data-astral]");
+  if (astral && window.FitnessRpgCampViews) {
+    window.FitnessRpgNavigation.stopEvent(event);
+    window.FitnessRpgCampViews.handle(astral);
+    return;
+  }
   const dragonButton = target.closest("[data-dragon-action]");
   if (dragonButton) {
     window.FitnessRpgNavigation.stopEvent(event);
@@ -1469,6 +1525,14 @@ if (
   return true;
 }
 
+  const refugeLink = target.closest("[data-open-refuge]");
+  if (refugeLink) {
+    window.FitnessRpgNavigation.stopEvent(event);
+    window.FitnessRpgRender.closeFamiliarModal();
+    window.FitnessRpgCampViews.reset("pet",refugeLink.dataset.openRefuge);
+    window.FitnessRpgNavigation.setPage("camp");
+    return;
+  }
   const familiarCarouselButton = target.closest(".familiar-carousel-btn");
 
 if (familiarCarouselButton) {
@@ -1493,7 +1557,12 @@ if (setActiveFamiliarButton && !setActiveFamiliarButton.disabled) {
   window.FitnessRpgNavigation.stopEvent(event);
 
   const familiarId = setActiveFamiliarButton.dataset.familiarId;
-  const familiar = window.FitnessRpgRewards?.setActiveFamiliar?.(familiarId);
+  let familiar;
+  try { familiar = window.FitnessRpgRewards?.setActiveFamiliar?.(familiarId); }
+  catch {
+    setActiveFamiliarButton.textContent = "Échec de sauvegarde · Réessayer";
+    return;
+  }
 
   if (familiar) {
     window.FitnessRpgRender?.renderFamiliarsPage?.();
@@ -1833,6 +1902,21 @@ if (target.closest("#openBackupFromHeroMenuButton")) {
     return;
   }
 
+  const archiveButton = target.closest("#campArchives [data-camp-archive]");
+  if (archiveButton) {
+    event.preventDefault();
+    const key = archiveButton.dataset.campArchive;
+    const backup = window.FitnessRpgBackup;
+    try {
+      if (!window.FitnessRpgCampStorage.archives().includes(key)) throw new Error("Copie indisponible.");
+      const records = JSON.parse(localStorage.getItem(key));
+      backup.downloadJson(backup.buildBackup({records}), "avant-conversion");
+    } catch {
+      backup.setImportStatus("error", "Impossible de télécharger cette copie.");
+    }
+    return;
+  }
+
   if (target.closest("#exportBackupButton")) {
     event.preventDefault();
     window.FitnessRpgBackup?.exportCurrentBackup?.();
@@ -1915,6 +1999,21 @@ window.FitnessRpgNavigation.handleDocumentInput = function handleDocumentInput(e
   const target = event.target;
   if (!(target instanceof Element)) return;
 
+  if (target.matches("#campContent select[data-hall]")) {
+    window.FitnessRpgCampViews.handle(target);
+    return;
+  }
+  if (target.matches("#campContent [data-forge-select]")) {
+    window.FitnessRpgCampViews.reset("forge");
+    window.FitnessRpgCampForge.reset(window.FitnessRpgState.getProfile(),target.value);
+    window.FitnessRpgCamp.render();
+    document.querySelector("[data-forge-select]")?.focus({preventScroll:true});
+    return;
+  }
+  if (target.matches("#campContent [data-market-filter]")) {
+    window.FitnessRpgCampShop.filter(target);
+    return;
+  }
   if (target.matches("#exerciseSearchInput")) {
     window.FitnessRpgExercises?.renderExerciseSearchResults?.(target.value, 0);
     return;
@@ -1944,12 +2043,15 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
   if (window.FitnessRpgChallenges?.handleKey(event)) return;
 
   if (event.key === "Escape") {
-  window.FitnessRpgNavigation.closeMobileMorePanel({
-    restoreFocus: false
-  });
-  window.FitnessRpgRender?.closeModal?.();
-  return;
-}
+    if (event.defaultPrevented || document.querySelector("#imageOverlay:not(.hidden)")) return;
+    const cancel=document.querySelector('#pageCamp:not(.hidden) :is([data-astral="forge-dismiss"],[data-astral="bag-cancel"],[data-astral="shop-cancel"],[data-astral="shop-back"])');
+    if (cancel) { cancel.click(); return; }
+    window.FitnessRpgNavigation.closeMobileMorePanel({
+      restoreFocus: false
+    });
+    window.FitnessRpgRender?.closeModal?.();
+    return;
+  }
 
   if (!target) return;
 
@@ -1974,6 +2076,21 @@ window.FitnessRpgNavigation.init = function initNavigation() {
   document.addEventListener("input", window.FitnessRpgNavigation.handleDocumentInput);
   document.addEventListener("submit", (event) => window.FitnessRpgDragon?.handleMeasures?.(event));
   document.addEventListener("keydown", window.FitnessRpgNavigation.handleDocumentKeydown);
+  let swipe;
+  document.addEventListener("pointerdown", event => {
+    const stage = event.target.closest('.astral[data-place="trophy"] .astral-stage');
+    swipe = stage && !event.target.closest("button") && event.isPrimary && event.button===0
+      ? {stage,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
+  });
+  document.addEventListener("pointercancel", () => { swipe=null; });
+  document.addEventListener("pointerup", event => {
+    const start=swipe;
+    swipe=null;
+    if(!start?.stage.isConnected || event.pointerId!==start.id) return;
+    const dx=event.clientX-start.x, dy=event.clientY-start.y;
+    if(Math.abs(dx)>48 && Math.abs(dx)>Math.abs(dy)*1.5)
+      start.stage.querySelector('.hall-arrow[data-value="'+(dx<0?1:-1)+'"]')?.click();
+  });
   window.FitnessRpgNavigation.browserHistory.start();
 
   window.FitnessRpgNavigation.isInitialized = true;

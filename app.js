@@ -25,6 +25,17 @@ window.FitnessRpgApp.requiredModules = [
   "FitnessRpgConfig",
   "FitnessRpgData",
   "FitnessRpgState",
+  "FitnessRpgCampStorage",
+  "FitnessRpgAstral",
+  "FitnessRpgCampRefuge",
+  "FitnessRpgCampForge",
+  "FitnessRpgCampShop",
+  "FitnessRpgWardrobe",
+  "FitnessRpgTrophies",
+  "FitnessRpgCampViews",
+  "FitnessRpgCollections",
+  "FitnessRpgCamp",
+  "FitnessRpgBackup",
   "FitnessRpgProgress",
   "FitnessRpgRender",
   "FitnessRpgNavigation",
@@ -667,7 +678,8 @@ window.FitnessRpgApp.applyDataUpdates = function applyDataUpdates() {
       programId: "maitre-flux",
       weekNumber: 2,
       target: 1,
-      imageId: "ventsinvisibles"
+      imageId: "ventsinvisibles",
+      image: "assets/badges/badge_sylphedesruines.webp"
     },
     {
       id: "flux-arcanes-mouvement",
@@ -678,7 +690,8 @@ window.FitnessRpgApp.applyDataUpdates = function applyDataUpdates() {
       programId: "maitre-flux",
       weekNumber: 3,
       target: 1,
-      imageId: "arcanesdumouvement"
+      imageId: "arcanesdumouvement",
+      image: "assets/badges/badge_gardiendesnuages.webp"
     },
     {
       id: "flux-dragon-astral",
@@ -792,6 +805,7 @@ window.FitnessRpgApp.init = function init() {
   window.FitnessRpgApp.render();
 
   window.FitnessRpgApp.ready = true;
+  window.FitnessRpgCampOffline?.refresh();
   window.FitnessRpgSport?.promptForSportProfile?.();
 
   console.info(`Fitness RPG chargé : ${window.FitnessRpgConfig.displayVersion}`);
@@ -801,8 +815,14 @@ window.FitnessRpgApp.init = function init() {
 // Lancement
 // ============================================================
 
+window.FitnessRpgApp.start = function start() {
+  if (window.FitnessRpgApp.checkModules()) {
+    window.FitnessRpgCampStorage.start(window.FitnessRpgApp.init);
+  }
+};
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", window.FitnessRpgApp.init);
+  document.addEventListener("DOMContentLoaded", window.FitnessRpgApp.start);
 } else {
-  window.FitnessRpgApp.init();
+  window.FitnessRpgApp.start();
 }

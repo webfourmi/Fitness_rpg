@@ -285,6 +285,7 @@ window.FitnessRpgMedia.openImageOverlay = function openImageOverlay(src, title =
 
   if (!overlay || !img) return;
 
+  window.FitnessRpgMedia.imageTrigger = document.activeElement;
   img.src = src;
   img.alt = title;
   const avatar = document.querySelector("#imageOverlayAvatar");
@@ -292,7 +293,14 @@ window.FitnessRpgMedia.openImageOverlay = function openImageOverlay(src, title =
     avatar.className = sourceAvatar?.className || "camp-avatar";
     avatar.style.cssText = sourceAvatar?.style.cssText || "";
 
-    const familiar = avatar.querySelector(".camp-avatar-familiar");
+    // Synchroniser aussi les calques des collections et les familiers en SVG.
+    if (sourceAvatar?.children) {
+      const layers = [...sourceAvatar.children].filter(el=>el.tagName!=="IMG" || el.classList.contains("camp-avatar-familiar"));
+      avatar.replaceChildren(img,...layers.map(el=>el.cloneNode(true)));
+    } else if (!sourceAvatar) {
+      avatar.replaceChildren?.(img);
+    }
+    const familiar = avatar.querySelector("img.camp-avatar-familiar");
     const sourceFamiliar = sourceAvatar?.querySelector(".camp-avatar-familiar");
     if (familiar) {
       familiar.classList.toggle("hidden", !sourceFamiliar?.src);
@@ -306,18 +314,21 @@ window.FitnessRpgMedia.openImageOverlay = function openImageOverlay(src, title =
 
   overlay.classList.remove("hidden");
   overlay.setAttribute("aria-hidden", "false");
+  document.querySelector("#closeImageOverlayButton")?.focus({preventScroll:true});
 };
 
 window.FitnessRpgMedia.closeImageOverlay = function closeImageOverlay() {
   const overlay = document.querySelector("#imageOverlay");
   const img = document.querySelector("#imageOverlayImg");
 
-  if (!overlay) return;
+  if (!overlay || overlay.classList.contains("hidden")) return;
 
+  const trigger = window.FitnessRpgMedia.imageTrigger;
+  window.FitnessRpgMedia.imageTrigger = null;
   overlay.classList.add("hidden");
+  if (trigger?.isConnected) trigger.focus({preventScroll:true});
   overlay.setAttribute("aria-hidden", "true");
-
-  if (img) img.src = "";
+  img?.removeAttribute("src");
 };
 
 window.FitnessRpgMedia.openHeroImage = function openHeroImage() {
@@ -387,7 +398,13 @@ window.FitnessRpgMedia.handleDocumentClick = function handleDocumentClick(event)
 };
 
 window.FitnessRpgMedia.handleDocumentKeydown = function handleDocumentKeydown(event) {
-  if (event.key === "Escape") {
+  if (!document.querySelector("#imageOverlay:not(.hidden)")) return;
+  if (event.key === "Tab") {
+    // Le bouton Retour est le seul contrôle du portrait agrandi.
+    event.preventDefault();
+    document.querySelector("#closeImageOverlayButton")?.focus({preventScroll:true});
+  } else if (event.key === "Escape") {
+    event.preventDefault();
     window.FitnessRpgMedia.closeImageOverlay();
   }
 };

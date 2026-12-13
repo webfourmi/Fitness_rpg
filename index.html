@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <!--
-    Fitness RPG - V7.2.0
+    Fitness RPG - V7.3.0
     ------------------------------------------------------------
     Charte graphique commune et harmonisation responsive.
     La version officielle reste centralisée dans app-config.js.
@@ -18,15 +18,50 @@
   <meta name="apple-mobile-web-app-title" content="Fitness RPG" />
   <title>Fitness RPG</title>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=7.2.0" />
+  <link rel="manifest" href="./manifest.webmanifest?v=7.3.0" />
   <link rel="icon" href="./assets/pwa/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png" />
-  <link rel="stylesheet" href="app-v5.css?v=7.2.0">
-  <link rel="stylesheet" href="app-sport.css?v=7.2.0">
-  <link rel="stylesheet" href="./app-challenges.css?v=7.2.0">
+  <link rel="stylesheet" href="app-v5.css?v=7.3.0">
+  <link rel="stylesheet" href="app-sport.css?v=7.3.0">
+  <link rel="stylesheet" href="./app-challenges.css?v=7.3.0">
 </head>
 
 <body>
+  <!-- Palettes de l’atelier, appliquées uniquement aux calques d’équipement. -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>
+    <filter id="forge-tone-0" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.039 0.012 0.031 0.149 1.0 1.0 1.0"/>
+        <feFuncG type="table" tableValues="0.067 0.176 0.451 0.835 0.749 0.925 0.992"/>
+        <feFuncB type="table" tableValues="0.125 0.153 0.329 0.647 0.282 0.58 0.953"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="forge-tone-1" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.035 0.047 0.082 0.263 0.647 0.886 1.0"/>
+        <feFuncG type="table" tableValues="0.051 0.141 0.325 0.62 0.741 0.961 1.0"/>
+        <feFuncB type="table" tableValues="0.145 0.365 0.733 1.0 0.855 1.0 1.0"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="forge-tone-2" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.118 0.314 0.702 0.945 0.855 1.0 1.0"/>
+        <feFuncG type="table" tableValues="0.035 0.035 0.035 0.216 0.475 0.773 0.965"/>
+        <feFuncB type="table" tableValues="0.09 0.145 0.196 0.322 0.255 0.561 0.91"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="forge-tone-3" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.078 0.227 0.471 0.761 0.973 1.0 1.0"/>
+        <feFuncG type="table" tableValues="0.043 0.067 0.169 0.478 0.678 0.89 0.988"/>
+        <feFuncB type="table" tableValues="0.18 0.404 0.776 0.98 0.212 0.541 0.937"/>
+      </feComponentTransfer>
+    </filter>
+  </defs></svg>
   <div id="app" class="app-shell">
     <header id="appHeader" class="app-header">
       <div class="app-header-title">
@@ -267,7 +302,16 @@
     <main id="pageCamp" class="app-page hidden" data-page="camp">
       <section class="card camp-card">
         <h1>Campement</h1>
+        <div id="campAnnouncement" role="status" aria-atomic="true"></div>
         <div id="campContent"></div>
+        <section id="campOffline" class="camp-offline" hidden aria-labelledby="campOfflineTitle">
+          <h2 id="campOfflineTitle">Le camp hors connexion</h2>
+          <p role="status"></p>
+          <progress aria-label="Images du camp vérifiées"></progress>
+          <small></small>
+          <p data-network hidden>Reconnecte-toi pour récupérer les images manquantes.</p>
+          <button type="button" class="secondary-btn" data-pwa-action="camp-pack">Télécharger tout le camp</button>
+        </section>
       </section>
     </main>
 
@@ -519,6 +563,7 @@
         </div>
         <div id="backupCurrentSummary"></div>
         <button id="exportBackupButton" class="primary-btn" type="button">Télécharger ma sauvegarde</button>
+        <div id="campArchives"></div>
         <p class="backup-help-text">Un seul fichier JSON contient toute ton aventure.</p>
       </section>
 
@@ -644,7 +689,7 @@
     </button>
   </nav>
 
-    <div id="imageOverlay" class="image-overlay hidden" aria-hidden="true">
+    <div id="imageOverlay" class="image-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="imageOverlayTitle" aria-hidden="true">
       <button id="closeImageOverlayButton" class="ghost-btn" type="button">← Retour</button>
       <div class="camp-avatar" id="imageOverlayAvatar">
         <img id="imageOverlayImg" alt="Image agrandie" />
@@ -733,37 +778,49 @@
     </section>
   </div>
 
-  <script src="./app-config.js?v=7.2.0"></script>
-  <script src="./app-data.js?v=7.2.0"></script>
-  <script src="./app-dragon-exercises.js?v=7.2.0"></script>
-  <script src="./app-dragon-program.js?v=7.2.0"></script>
-  <script src="./app-program-forge-exercises.js?v=7.2.0"></script>
-  <script src="./app-program-forge.js?v=7.2.0"></script>
-  <script src="./app-program-champion-arenes.js?v=7.2.0"></script>
-  <script src="./app-rewards.js?v=7.2.0"></script>
-  <script src="./app-state.js?v=7.2.0"></script>
-  <script src="./app-camp.js?v=7.2.0"></script>
-  <script src="./app-progress.js?v=7.2.0"></script>
-  <script src="app-render.js?v=7.2.0"></script>
-  <script src="./app-navigation.js?v=7.2.0"></script>
-  <script src="./app-exercises.js?v=7.2.0"></script>
-  <script src="app-programs.js?v=7.2.0"></script>
-  <script src="./app-media.js?v=7.2.0"></script>
-  <script src="./app-backup.js?v=7.2.0"></script>
-  <script src="./app-stats.js?v=7.2.0"></script>
-  <script src="./app-exercise-adaptation.js?v=7.2.0"></script>
-  <script src="./app-goal-rules.js?v=7.2.0"></script>
-  <script src="./app-sport.js?v=7.2.0"></script>
-  <script src="./app-weight-planning.js?v=7.2.0"></script>
-  <script src="./app-hero-planning.js?v=7.2.0"></script>
-  <script src="./app-hero-dashboard.js?v=7.2.0"></script>
-  <script src="./app-adaptive-coach.js?v=7.2.0"></script>
-  <script src="./app-weight-dashboard.js?v=7.2.0"></script>
-  <script src="./app-dragon-tools.js?v=7.2.0"></script>
-  <script src="./app-personalization.js?v=7.2.0"></script>
-  <script src="./app.js?v=7.2.0"></script>
-  <script src="./app-pwa.js?v=7.2.0"></script>
-  <script src="./app-challenge-lessons.js?v=7.2.0"></script>
-  <script src="./app-challenges.js?v=7.2.0"></script>
+  <script src="./app-config.js?v=7.3.0"></script>
+  <script src="./app-data.js?v=7.3.0"></script>
+  <script src="./app-dragon-exercises.js?v=7.3.0"></script>
+  <script src="./app-dragon-program.js?v=7.3.0"></script>
+  <script src="./app-program-forge-exercises.js?v=7.3.0"></script>
+  <script src="./app-program-forge.js?v=7.3.0"></script>
+  <script src="./app-program-champion-arenes.js?v=7.3.0"></script>
+  <script src="./app-rewards.js?v=7.3.0"></script>
+  <script src="./app-state.js?v=7.3.0"></script>
+  <script src="./app-camp-catalog.js?v=7.3.0"></script>
+  <script src="./app-camp.js?v=7.3.0"></script>
+  <script src="./app-camp-storage.js?v=7.3.0"></script>
+  <script src="./app-camp-astral.js?v=7.3.0"></script>
+  <script src="./app-camp-refuge.js?v=7.3.0"></script>
+  <script src="./app-camp-forge.js?v=7.3.0"></script>
+  <script src="./app-camp-shop.js?v=7.3.0"></script>
+  <script src="./app-camp-wardrobe.js?v=7.3.0"></script>
+  <script src="./app-camp-trophies.js?v=7.3.0"></script>
+  <script src="./app-camp-views.js?v=7.3.0"></script>
+  <script src="./app-progress.js?v=7.3.0"></script>
+  <script src="app-render.js?v=7.3.0"></script>
+  <script src="./app-navigation.js?v=7.3.0"></script>
+  <script src="./app-exercises.js?v=7.3.0"></script>
+  <script src="app-programs.js?v=7.3.0"></script>
+  <script src="./app-media.js?v=7.3.0"></script>
+  <script src="./app-backup.js?v=7.3.0"></script>
+  <script src="./app-stats.js?v=7.3.0"></script>
+  <script src="./app-exercise-adaptation.js?v=7.3.0"></script>
+  <script src="./app-goal-rules.js?v=7.3.0"></script>
+  <script src="./app-sport.js?v=7.3.0"></script>
+  <script src="./app-weight-planning.js?v=7.3.0"></script>
+  <script src="./app-hero-planning.js?v=7.3.0"></script>
+  <script src="./app-hero-dashboard.js?v=7.3.0"></script>
+  <script src="./app-adaptive-coach.js?v=7.3.0"></script>
+  <script src="./app-weight-dashboard.js?v=7.3.0"></script>
+  <script src="./app-dragon-tools.js?v=7.3.0"></script>
+  <script src="./app-personalization.js?v=7.3.0"></script>
+  <script src="./app.js?v=7.3.0"></script>
+  <script src="./app-camp-manifest.js?v=7.3.0"></script>
+  <script src="./app-camp-pack.js?v=7.3.0"></script>
+  <script src="./app-camp-offline.js?v=7.3.0"></script>
+  <script src="./app-pwa.js?v=7.3.0"></script>
+  <script src="./app-challenge-lessons.js?v=7.3.0"></script>
+  <script src="./app-challenges.js?v=7.3.0"></script>
 </body>
 </html>

@@ -2117,6 +2117,7 @@ window.FitnessRpgRender.getBadgeImagePath = function getBadgeImagePath(badge) {
   const rawName = String(badge?.imageId || badge?.title || badge?.id || "badge");
 
   const safeName = rawName
+    .replace(/œ/gi, "oe")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -2902,6 +2903,7 @@ window.FitnessRpgRender.queueWorkoutSummary = function queueWorkoutSummary(summa
 
   window.FitnessRpgRender.pendingWorkoutSummary = {
     type: summary.type || "workout",
+    astralChest: summary.astralChest === true,
     icon: summary.icon || "✅",
     eyebrow: summary.eyebrow || "Quête accomplie",
     title: summary.title || "Séance terminée",
@@ -3079,6 +3081,11 @@ window.FitnessRpgRender.renderWorkoutSummaryOverlay = function renderWorkoutSumm
       <ul class="workout-summary-exercises">${itemsHtml}</ul>
     </section>
 
+    ${summary.astralChest && window.FitnessRpgAstral?.chest(window.FitnessRpgState.getProfile()?.camp)?.status === "pending"
+      ? `<section class="workout-summary-rewards"><h2>Coffre du Dragon Astral</h2>
+          <p>Un butin à choisir. Ton coffre t’attend au campement.</p>
+          <div class="camp-actions"><button type="button" class="primary-btn" data-astral="open">Ouvrir le coffre</button>
+          <button type="button" class="secondary-btn" data-astral="later">Plus tard</button></div></section>` : ""}
     ${rewardsHtml}
 
     ${familiarRewardHtml}
@@ -3736,18 +3743,21 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
 
   summary.innerHTML = `
     <p class="eyebrow">🐾 Ménagerie du héros</p>
+    <button class="secondary-btn" data-open-refuge="" type="button">Le Refuge des familiers</button>
     <h2>${unlockedCount} / ${totalCount} familiers découverts</h2>
     ${activeFamiliar ? `
       <div class="familiar-active-summary">
-        <img src="${window.FitnessRpgRender.escapeHtml(activeFamiliar.image)}" alt="${window.FitnessRpgRender.escapeHtml(activeFamiliar.name)}">
+        ${window.FitnessRpgCampRefuge?.supports(activeFamiliar.id)
+          ? window.FitnessRpgCampRefuge.badge(window.FitnessRpgState.getProfile(),activeFamiliar)
+          : `<img src="${window.FitnessRpgRender.escapeHtml(activeFamiliar.image)}" alt="${window.FitnessRpgRender.escapeHtml(activeFamiliar.name)}">`}
         <div>
           <small>Compagnon actif</small>
-          <strong>${window.FitnessRpgRender.escapeHtml(activeFamiliar.name)}</strong>
+          <strong>${window.FitnessRpgRender.escapeHtml(window.FitnessRpgCampRefuge?.label(activeFamiliar) || activeFamiliar.name)}</strong>
           <span>Affinité ${activeInfo?.points || 0} · Niv. ${activeInfo?.level || 1} ${window.FitnessRpgRender.escapeHtml(activeInfo?.title || "Compagnon")}</span>
           <span>Passif · +${window.FitnessRpgRewards.getFamiliarPassiveXp(activeInfo?.level)} XP</span>
         </div>
       </div>
-    ` : `<p>Découvre tes compagnons au fil de l’aventure. Leur identité reste secrète jusqu’à leur déblocage.</p>`}
+    ` : `<p>Découvre tes compagnons au fil de l’aventure. Visite le Refuge pour découvrir leurs évolutions.</p>`}
   `;
 
   if (!allFamiliars.length) {
@@ -3762,7 +3772,7 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
 
   const familiarCardsHtml = unlockedFamiliars.map((familiar) => {
     const safeId = window.FitnessRpgRender.escapeHtml(familiar.id);
-    const safeName = window.FitnessRpgRender.escapeHtml(familiar.name);
+    const safeName = window.FitnessRpgRender.escapeHtml(window.FitnessRpgCampRefuge?.label(familiar) || familiar.name);
     const safeImage = window.FitnessRpgRender.escapeHtml(familiar.image);
     const info = window.FitnessRpgRewards?.getFamiliarLevelInfo?.(familiar.id) || {};
     const isActive = activeFamiliar?.id === familiar.id;
@@ -3811,7 +3821,7 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
       </div>
       <button class="familiar-carousel-btn" type="button" data-direction="1" aria-label="Familier suivant" ${cardCount <= 1 ? "disabled" : ""}>›</button>
     </div>
-    <p class="familiar-carousel-help">Seuls les familiers déjà découverts sont révélés. Les autres restent mystérieux jusqu’à leur déblocage.</p>
+    <p class="familiar-carousel-help">Retrouve tes compagnons ici et découvre les autres au Refuge.</p>
   `;
 };
 
@@ -3828,7 +3838,7 @@ window.FitnessRpgRender.openFamiliarModal = function openFamiliarModal(familiarI
     document.body.appendChild(overlay);
   }
 
-  const safeName = window.FitnessRpgRender.escapeHtml(familiar.name);
+  const safeName = window.FitnessRpgRender.escapeHtml(window.FitnessRpgCampRefuge?.label(familiar) || familiar.name);
   const safeImage = window.FitnessRpgRender.escapeHtml(familiar.image);
   const description = window.FitnessRpgRewards?.getFamiliarDescription?.(familiar) || "Compagnon de route du héros.";
   const info = window.FitnessRpgRewards?.getFamiliarLevelInfo?.(familiar.id) || {};
@@ -3843,6 +3853,7 @@ window.FitnessRpgRender.openFamiliarModal = function openFamiliarModal(familiarI
       ${isActive ? `<span class="familiar-detail-active-chip">🐾 Compagnon actif</span>` : ""}
       <img src="${safeImage}" alt="${safeName}" class="familiar-detail-image" />
       <h2>${safeName}</h2>
+      <button type="button" class="secondary-btn" data-open-refuge="${window.FitnessRpgRender.escapeHtml(familiar.id)}">Voir ses évolutions au Refuge</button>
       <p class="familiar-detail-description">${window.FitnessRpgRender.escapeHtml(description)}</p>
 
       <p class="familiar-detail-description"><strong>Passif · +${window.FitnessRpgRewards.getFamiliarPassiveXp(info.level)} XP</strong><br>
@@ -3914,6 +3925,7 @@ window.FitnessRpgRender.renderCurrentPage = function renderCurrentPage() {
       
     case "camp":
       window.FitnessRpgCamp.render();
+      window.FitnessRpgCampOffline?.refresh();
       break;
 
     case "training":

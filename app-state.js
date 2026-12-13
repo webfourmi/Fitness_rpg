@@ -134,7 +134,10 @@ window.FitnessRpgState.loadProfile = function loadProfile() {
   const keys = window.FitnessRpgState.getKeys();
   const profileKey = keys.profile || "fitnessRpgV5Profile";
 
-  const loaded = window.FitnessRpgState.readJson(profileKey, null);
+  const storage = window.FitnessRpgCampStorage;
+  const loaded = storage ? storage.read() : window.FitnessRpgState.readJson(profileKey, null);
+  if (loaded?.camp !== undefined && window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(loaded.camp))
+    throw new Error("Campement non reconnu. Profil conservé.");
 
   if (loaded) {
     window.FitnessRpgState.profile = {
@@ -158,10 +161,6 @@ window.FitnessRpgState.loadProfile = function loadProfile() {
       levelFamiliarRewards: loaded.levelFamiliarRewards || {}
     };
 
-    if (window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(loaded.camp)) {
-      delete window.FitnessRpgState.profile.camp;
-    }
-
     window.FitnessRpgState.selectedCoachId = window.FitnessRpgState.profile.coachId || "korvan";
     window.FitnessRpgState.selectedGoalId = window.FitnessRpgState.profile.goalId || "reprise-douce";
     window.FitnessRpgState.selectedProgramId = window.FitnessRpgState.profile.activeProgramId || null;
@@ -178,8 +177,16 @@ window.FitnessRpgState.saveProfile = function saveProfile() {
 
   if (!window.FitnessRpgState.profile) return;
 
-  window.FitnessRpgState.profile.updatedAt = window.FitnessRpgState.nowIso();
-  window.FitnessRpgState.writeJson(profileKey, window.FitnessRpgState.profile);
+  const profile = window.FitnessRpgState.profile;
+  const updatedAt = profile.updatedAt;
+  profile.updatedAt = window.FitnessRpgState.nowIso();
+  try {
+    if (window.FitnessRpgCampStorage) window.FitnessRpgCampStorage.save(profile);
+    else window.FitnessRpgState.writeJson(profileKey, profile);
+  } catch (error) {
+    profile.updatedAt = updatedAt;
+    throw error;
+  }
 };
 
 window.FitnessRpgState.hasProfile = function hasProfile() {
@@ -361,7 +368,8 @@ window.FitnessRpgState.clearProfile = function clearProfile() {
   const keys = window.FitnessRpgState.getKeys();
   const profileKey = keys.profile || "fitnessRpgV5Profile";
 
-  window.FitnessRpgState.removeKey(profileKey);
+  if (window.FitnessRpgCampStorage) window.FitnessRpgCampStorage.clear();
+  else window.FitnessRpgState.removeKey(profileKey);
   window.FitnessRpgState.profile = null;
   window.FitnessRpgState.currentPage = "home";
   window.FitnessRpgState.currentPose = "idle";
@@ -576,6 +584,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
   const previousEntries = profile.completedByDate[dateKey];
   const previous = {
     camp: profile.camp ? structuredClone(profile.camp) : undefined,
+    familiars: profile.familiars,
     familiarPassiveClaims: profile.familiarPassiveClaims,
     lastActiveDate: profile.lastActiveDate,
     streak: profile.streak,
@@ -593,6 +602,8 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
 
   }
 
+  const astral = window.FitnessRpgAstral;
+  const paidBefore = camp?.claims?.[astral?.sessionKey(cleanEntry)] === true;
   // La séance et son droit aux PO sont enregistrés dans la même sauvegarde.
   profile.completedByDate[dateKey] = [...entries, cleanEntry];
   if (camp && campGold > 0) {
@@ -607,6 +618,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
   if (camp && ["program", "program-boss"].includes(cleanEntry.type)) {
     const trophyId = window.FitnessRpgCamp.rewardCampaignTrophy?.(camp, cleanEntry.programId);
     if (trophyId) cleanEntry.campaignTrophyId = trophyId;
+    window.FitnessRpgCollections?.grant(camp);
   }
   window.FitnessRpgState.updateStreak(dateKey, { save: false });
 
@@ -620,6 +632,7 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
     gold: cleanEntry.gold || 0
   };
   try {
+    if (camp) astral?.complete(profile,cleanEntry,paidBefore);
     if (cleanEntry.xp > 0) {
       window.FitnessRpgState.addXp(cleanEntry.xp, cleanEntry.title, journalEntry);
     } else {
@@ -673,6 +686,7 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
   const profile = state.getProfile();
   if (!profile || state.getProgramComplementCompletion(programId, weekNumber, dayNumber)) return;
   const previous = profile.programComplements;
+  const previousFamiliars = profile.familiars;
   const previousXp = profile.totalXp;
   const camp = window.FitnessRpgCamp?.migrate(profile);
   const previousCamp = camp ? structuredClone(camp) : null;
@@ -689,6 +703,9 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
   try {
     const gold = camp ? window.FitnessRpgCamp.rewardComplement(camp, programId, weekNumber, dayNumber) : 0;
     const xp = gold || !camp ? window.FitnessRpgConfig.xpRules.optionalProgramComplement : 0;
+    if (camp && gold > 0) window.FitnessRpgAstral?.complete(profile,{
+      type:"program", programId, weekNumber:Number(weekNumber), dayNumber:Number(dayNumber), xp
+    },false);
     if (xp > 0) state.addXp(xp, title, {
       sessionId: `complement-${programId}-${weekNumber}-${dayNumber}`,
       type: "program",
@@ -701,6 +718,7 @@ window.FitnessRpgState.completeProgramComplement = function completeProgramCompl
     return { gold, xp };
   } catch (error) {
     if (profile.totalXp === previousXp) {
+      profile.familiars = previousFamiliars;
       profile.programComplements = previous;
       if (camp) profile.camp = previousCamp;
     }
@@ -749,6 +767,12 @@ window.FitnessRpgState.resetProgramProgress = function resetProgramProgress(prog
       delete profile.completedByDate[dateKey];
     }
   });
+
+  // Une ancienne séance peut être la seule trace de cette victoire, sans badge ni droit.
+  if (profile.camp?.legends?.showcase?.length && window.FitnessRpgTrophies) {
+    const won = new Set(window.FitnessRpgTrophies.victories(profile).filter(row => row.won).map(row => row.key));
+    profile.camp.legends.showcase = profile.camp.legends.showcase.filter(key => won.has(key));
+  }
 
   if (profile.programComplements?.[programId]) {
     removedEntries += Object.keys(profile.programComplements[programId]).length;

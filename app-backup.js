@@ -336,12 +336,23 @@ window.FitnessRpgBackup.validateProfile = function validateProfile(profile, erro
     errors.push("Le nom du héros est invalide.");
   }
 
-  if (!Number.isFinite(Number(profile.totalXp || 0)) || Number(profile.totalXp || 0) < 0) {
+  if (!Number.isSafeInteger(Number(profile.totalXp ?? 0)) || Number(profile.totalXp || 0) < 0) {
     errors.push("La quantité d’XP du héros est invalide.");
+  }
+
+  if (profile.id !== undefined && (typeof profile.id !== "string" || !profile.id.trim())) {
+    errors.push("Identifiant de héros invalide.");
+  }
+  for (const field of ["customPrograms", "familiars", "familiarAffinityHistory"]) {
+    if (profile[field] !== undefined && !Array.isArray(profile[field])) {
+      errors.push("Une collection du héros est invalide.");
+    }
   }
 
   if (profile.camp !== undefined && window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(profile.camp)) {
     errors.push("Les données du campement sont invalides.");
+  } else if (window.FitnessRpgTrophies && !window.FitnessRpgTrophies.verifiedPins(profile)) {
+    errors.push("Une statue exposée ne correspond à aucune victoire.");
   }
 
   if (profile.completedByDate !== undefined) {
@@ -565,6 +576,7 @@ window.FitnessRpgBackup.clearPendingImport = function clearPendingImport() {
 // ============================================================
 
 window.FitnessRpgBackup.applyRecordsTransaction = function applyRecordsTransaction(records) {
+  if (window.FitnessRpgCampStorage) return window.FitnessRpgCampStorage.restore(records);
   const previousRecords = window.FitnessRpgBackup.collectRecords();
 
   try {
@@ -656,11 +668,11 @@ window.FitnessRpgBackup.restorePendingImport = function restorePendingImport() {
 
     window.FitnessRpgBackup.setImportStatus(
       "error",
-      "La restauration a échoué. Les données précédentes ont été remises en place."
+      "Restauration interrompue. Vérifie le stockage et recharge la page."
     );
 
     window.alert(
-      "La restauration a échoué. Les données précédentes ont été remises en place et n’ont pas été remplacées."
+      "Restauration interrompue. Recharge la page pour vérifier la reprise avant de continuer."
     );
 
     return false;
@@ -706,6 +718,18 @@ window.FitnessRpgBackup.setImportStatus = function setImportStatus(type, message
 };
 
 window.FitnessRpgBackup.renderPage = function renderPage() {
+  const archives = document.querySelector("#campArchives");
+  if (archives && window.FitnessRpgCampStorage) {
+    archives.replaceChildren();
+    for (const key of window.FitnessRpgCampStorage.archives()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary-btn";
+      button.textContent = "Exporter la copie avant conversion · " + (archives.childElementCount + 1);
+      button.dataset.campArchive = key;
+      archives.append(button);
+    }
+  }
   const currentSummaryNode = document.querySelector("#backupCurrentSummary");
   const previewNode = document.querySelector("#backupPreview");
   const restoreButton = document.querySelector("#restoreBackupButton");
