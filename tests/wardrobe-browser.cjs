@@ -3,10 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const http = require("node:http");
-const { promisify } = require("node:util");
-const exec = promisify(require("node:child_process").execFile);
-const root = path.resolve(__dirname, "..");
+const {spawn} = require("node:child_process");
+const {once} = require("node:events");
+const {setTimeout: delay} = require("node:timers/promises");
+const {until,connection,attach} = require("./chrome-pipe.cjs");
 
 async function exerciseWardrobe() {
   for(let i=0; i<200 && !window.FitnessRpgApp?.ready; i++) await new Promise(resolve=>setTimeout(resolve,25));
@@ -21,9 +21,10 @@ async function exerciseWardrobe() {
     state.createProfile({ name: "Test", gender: "femme" });
     window.FitnessRpgSport.promptForSportProfile();
     check(profilePrompt.open, "Invitation affichée quand le profil sportif est vierge");
+    const dismissed = new Promise(resolve => profilePrompt.addEventListener("close", resolve, { once: true }));
     profilePrompt.querySelector('[value="later"]').click();
     check(!profilePrompt.open && !state.getSportProfile().lastUpdatedAt, "Plus tard laisse le profil sportif vierge");
-    await new Promise(resolve => profilePrompt.addEventListener("close", resolve, { once: true }));
+    await dismissed;
     window.FitnessRpgSport.promptForSportProfile();
     const openProfile = new Promise(resolve => profilePrompt.addEventListener("close", resolve, { once: true }));
     profilePrompt.querySelector('[value="edit"]').click();
@@ -347,32 +348,57 @@ async function exerciseWardrobe() {
   }
 }
 
-async function main() {
-  const index = fs.readFileSync(path.join(root, "index.html"), "utf8").replace("</body>",
-    `<script>window.addEventListener("DOMContentLoaded", ${exerciseWardrobe.toString()});</script></body>`);
-  const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json",
-    ".webmanifest": "application/manifest+json", ".png": "image/png" };
-  const server = http.createServer((req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    if (url.pathname === "/") return res.writeHead(200, {"Content-Type": "text/html; charset=utf-8"}).end(index);
-    const file = path.resolve(root, "." + url.pathname);
-    if (!file.startsWith(root + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
-      return res.writeHead(404).end();
+// Une capture --dump-dom pouvait se terminer avant les événements de
+// fermeture des dialogues. Attendre la promesse du scénario dans Chrome.
+async function runWardrobe(url,width,profile) {
+  const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+    "--headless","--disable-gpu","--no-sandbox","--no-first-run","--disable-dev-shm-usage",
+    "--hide-scrollbars","--remote-debugging-pipe","--disable-background-networking",
+    `--user-data-dir=${profile}`,"about:blank"
+  ],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
+  let stderr = "", launchError;
+  chrome.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-2000);});
+  chrome.on("error",error=>{launchError=error;});
+  const browser = connection(chrome.stdio[3],chrome.stdio[4]);
+  try {
+    const {targetInfos} = await browser.send("Target.getTargets");
+    const page = await attach(browser,targetInfos.find(target=>target.type==="page").targetId);
+    await page.send("Emulation.setDeviceMetricsOverride",{width,height:850,deviceScaleFactor:1,mobile:false});
+    await page.send("Page.navigate",{url});
+    const evaluate = async expression=>{
+      const response = await page.send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+      if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
+      return response.result.value;
+    };
+    await until(()=>evaluate("document.readyState==='complete' && window.FitnessRpgApp?.ready"),
+      "Démarrage du vestiaire incomplet");
+    assert.equal(await evaluate("innerWidth"),width);
+    const result = await evaluate(`(${exerciseWardrobe.toString()})().then(()=>document.body.dataset.wardrobeTest)`);
+    assert.equal(result,"passed");
+  } catch (error) {
+    if (launchError) throw launchError;
+    if (chrome.exitCode !== null && stderr) throw new Error(stderr,{cause:error});
+    throw error;
+  } finally {
+    if (chrome.exitCode===null && chrome.signalCode===null && !launchError)
+      await Promise.race([browser.send("Browser.close").catch(()=>{}),delay(1000)]);
+    browser.close();
+    if (chrome.exitCode===null && chrome.signalCode===null && !launchError) {
+      const exited = once(chrome,"exit");
+      chrome.kill();
+      await exited;
     }
-    res.setHeader("Content-Type", mime[path.extname(file)] || "application/octet-stream");
-    fs.createReadStream(file).pipe(res);
-  });
+  }
+}
+
+async function main() {
+  const server = require("./camp-server.cjs");
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   try {
     for (const width of [360, 1280]) {
       const profile = fs.mkdtempSync(path.join(os.tmpdir(), "fitness-wardrobe-"));
       try {
-        const { stdout } = await exec(process.env.CHROME_BIN || "google-chrome", [
-          "--headless", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage",
-          "--hide-scrollbars", `--user-data-dir=${profile}`, `--window-size=${width},850`,
-          "--virtual-time-budget=20000", "--dump-dom", `http://127.0.0.1:${server.address().port}/`
-        ], { timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
-        assert.equal(stdout.match(/<body\b[^>]*data-wardrobe-test="([^"]+)"/)?.[1], "passed");
+        await runWardrobe(`http://127.0.0.1:${server.address().port}/`,width,profile);
         console.log(`Vestiaire, trophées, profil sportif et variante du grimoire validés dans Chrome (fenêtre ${width} px).`);
       } finally {
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });

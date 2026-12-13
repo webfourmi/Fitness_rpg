@@ -302,6 +302,7 @@
     <main id="pageCamp" class="app-page hidden" data-page="camp">
       <section class="card camp-card">
         <h1>Campement</h1>
+        <div id="campAnnouncement" role="status" aria-atomic="true"></div>
         <div id="campContent"></div>
         <section id="campOffline" class="camp-offline" hidden aria-labelledby="campOfflineTitle">
           <h2 id="campOfflineTitle">Le camp hors connexion</h2>
@@ -688,7 +689,7 @@
     </button>
   </nav>
 
-    <div id="imageOverlay" class="image-overlay hidden" aria-hidden="true">
+    <div id="imageOverlay" class="image-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="imageOverlayTitle" aria-hidden="true">
       <button id="closeImageOverlayButton" class="ghost-btn" type="button">← Retour</button>
       <div class="camp-avatar" id="imageOverlayAvatar">
         <img id="imageOverlayImg" alt="Image agrandie" />

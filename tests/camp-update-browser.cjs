@@ -5,7 +5,8 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const {execFileSync} = require("node:child_process");
+const {until} = require("./chrome-pipe.cjs");
 const root = path.resolve(__dirname,"..");
 const stable = path.resolve(process.argv[2] || path.join(root,"../stable"));
 const version = "7.3.0";
@@ -19,9 +20,20 @@ const server = http.createServer((req,res)=>{
   const pathname = new URL(req.url,"http://localhost").pathname;
   const relative = pathname === "/" ? "index.html" : pathname.slice(1);
   const file = path.resolve(dir,relative);
-  if (!file.startsWith(dir+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile())
-    return res.writeHead(404).end();
-  res.writeHead(200,{"Cache-Control":"no-store","Content-Type":types[path.extname(file)]||"application/octet-stream"});
+  if (!file.startsWith(dir+path.sep)) return res.writeHead(404).end();
+  const headers = {"Cache-Control":"no-store","Content-Type":types[path.extname(file)]||"application/octet-stream"};
+  if (!upgrade && require.main!==module) {
+    // En intégration continue, la référence provient de l’historique Git.
+    if (!/^(?:index\.html|app[\w.-]*|version\.json|manifest\.webmanifest|service-worker\.js|assets\/[\w./-]+)$/.test(relative))
+      return res.writeHead(404).end();
+    try {
+      const prior = execFileSync("git",["show","e5b935d09fd4820cbdf89eba62e58aa960cf3d64:"+relative],
+        {cwd:root,maxBuffer:8*1024*1024,stdio:["ignore","pipe","ignore"]});
+      return res.writeHead(200,headers).end(prior);
+    } catch {return res.writeHead(404).end();}
+  }
+  if (!fs.statSync(file,{throwIfNoEntry:false})?.isFile()) return res.writeHead(404).end();
+  res.writeHead(200,headers);
   if (upgrade && versioned.includes(relative))
     return res.end(fs.readFileSync(file,"utf8").replaceAll(legacy,version));
   fs.createReadStream(file).pipe(res);
@@ -136,7 +148,66 @@ async function scenario(browser,url,interrupt) {
   await context.close();
 }
 
-(async()=>{
+// Le script Dragon appelle ce parcours dans Chrome installé sur une deuxième
+// origine locale. En mode sans interface, rejouer les mêmes contrôles en onglet.
+async function checkInstalledUpdate(page,browser,install) {
+  upgrade = false;
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  const url = "http://127.0.0.1:"+server.address().port+"/";
+  const run = async expression=>{
+    const response = await page.send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+    if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
+    return response.result.value;
+  };
+  const ready = v=>until(()=>run(`window.FitnessRpgApp?.ready && FitnessRpgConfig.version==="${v}"
+    && !!navigator.serviceWorker.controller && !!FitnessRpgPwa.registration`),"Version absente "+v);
+  try {
+    await page.send("Page.navigate",{url});
+    await until(()=>run(`location.href === "${url}"`),"Origine de test absente");
+    await ready(legacy);
+    if (install) {
+      page = await install(page,browser,url,legacy);
+      await ready(legacy);
+    }
+    await run(`(async()=>{
+      const s=FitnessRpgState;
+      s.createProfile({name:"Alix",gender:"femme"});
+      FitnessRpgCamp.resolveOvernight();
+      s.startProgramSession("tour-mage",1,1);
+      const first=FitnessRpgPrograms.getActiveProgramWorkout().exercises[0];
+      s.completeProgramSessionExercise("0-"+first.exerciseId);
+      FitnessRpgNavigation.goTraining();
+    })()`);
+    upgrade = true;
+    await run("FitnessRpgPwa.checkForUpdate(true)");
+    await until(()=>run('FitnessRpgPwa.waitingWorker?.state==="installed"'),"Mise à jour non préparée");
+    assert.ok(await run('document.querySelector("#pwaUpdateButton").disabled'));
+    const snapshot = await run(`(()=>{
+      const s=FitnessRpgState, progs=FitnessRpgPrograms;
+      FitnessRpgPwa.applyUpdate();
+      if (s.getActiveProgramSession()?.completedExerciseKeys.length!==1) throw Error("Séance perdue");
+      progs.getActiveProgramWorkout().exercises.forEach((ex,i)=>s.completeProgramSessionExercise(i+"-"+ex.exerciseId));
+      progs.finishProgramSession();
+      FitnessRpgPwa.refreshPrompt();
+      const p=s.getProfile();
+      return [p.id,p.totalXp,p.camp.gold,p.completedByDate];
+    })()`);
+    assert.ok(snapshot[1]>0);
+    assert.ok(await run('!document.querySelector("#pwaUpdateButton").disabled'));
+    await run('document.querySelector("#pwaUpdateButton").click()');
+    await ready(version);
+    if (install) assert.ok(await run('matchMedia("(display-mode: standalone)").matches'));
+    assert.deepEqual(await run(`(()=>{
+      const p=FitnessRpgState.getProfile();
+      return [p.id,p.totalXp,p.camp.gold,p.completedByDate];
+    })()`),snapshot);
+    console.log("R15 • Mise à jour différée depuis la V7.2.0 et séance conservée",install?"en PWA installée.":"dans un onglet.");
+  } finally {server.closeAllConnections();server.close();}
+}
+module.exports = {checkInstalledUpdate};
+
+if (require.main===module) (async()=>{
+  const { chromium } = require("playwright");
   assert.equal(JSON.parse(fs.readFileSync(path.join(stable,"version.json"))).version,legacy);
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});

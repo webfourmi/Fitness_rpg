@@ -22,8 +22,10 @@ window.FitnessRpgCampViews = (() => {
     finish:"M625 114Q930 31 1232 115V620H625Z",
     crown:"M24 662H607V1018Q514 988 356 975L338 1180H287L275 975Q116 985 24 1018Z"
   };
+  let bagTrigger=null;
   let view="camp", pick="finish", preview=false, notice="", owner=null;
   function reset(next,petId) {
+    bagTrigger=null;
     shop.reset();
     owner=state().getProfile()?.id;
     view=Object.hasOwn(titles,next)?next:"camp";
@@ -99,12 +101,26 @@ window.FitnessRpgCampViews = (() => {
     if(owner!==p.id) reset();
     const box=rules.chest(p.camp);
     const [image,body]=({forge:()=>forge.scene(p,btn),shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:()=>wardrobe.scene(p,btn),trophy:()=>hall.scene(p,btn),pet:()=>refuge.scene(p,btn)})[view](p,box);
-    const status=`<div role="status">${esc(notice)}</div>`;
+    const status=`<div role="status" aria-live="off">${esc(notice)}</div>`;
     return `<section class="astral" data-place="${view}" data-collection="${view==="shop" && shop.showingSets()}" data-revision="${p.camp.legends.revision}" data-bag-owner="${esc(p.id)}">
-      <div class="astral-stage"><h2 tabindex="-1">${view==="shop" && shop.showingSets()?"Les collections":titles[view]}</h2>${image}</div>
+      <h2 tabindex="-1">${view==="shop" && shop.showingSets()?"Les collections":titles[view]}</h2>
+      <div class="astral-stage">${image}</div>
       <nav aria-label="Lieux du camp">${Object.entries(places).map(([id,label])=>
         btn("view",id,label+(id==="chest" && box?.status==="pending"?" •":""),id===view?'aria-current="page"':"")).join("")}</nav>
       <div class="astral-panel">${view==="bag"?status:""}${body}${view==="bag"?"":status}</div></section>`;
+  }
+  function reveal(root) {
+    // Certains navigateurs mobiles ignorent la marge de défilement du cadre.
+    const header = document.querySelector(".app-header");
+    const align=()=>{
+      const top = root.getBoundingClientRect().top + window.scrollY - (header?.getBoundingClientRect().bottom || 0) - 8;
+      window.scrollTo({top:Math.max(0,top),behavior:"instant"});
+    };
+    align();
+    // Après rotation, le navigateur peut encore rétablir son ancre de lecture.
+    requestAnimationFrame(()=>{
+      if (root.isConnected && root.getBoundingClientRect().top < (header?.getBoundingClientRect().bottom || 0)) align();
+    });
   }
   function handle(button) {
     const fieldName=button.dataset.hall;
@@ -149,6 +165,7 @@ window.FitnessRpgCampViews = (() => {
         }
         return;
       } else if(view==="bag" && action.startsWith("bag-")){
+        if (["bag-edit","bag-try","bag-preview"].includes(action)) bagTrigger={action,value};
         notice=wardrobe.handle(button,p,rev);
       }
       else if(action==="smith"){reset("forge");forge.reset(p,value);}
@@ -180,19 +197,24 @@ window.FitnessRpgCampViews = (() => {
       notice="Enregistrement impossible. Vérifie l’espace disponible et réessaie.";
     }
     camp().render();
+    // L’annonce persiste en dehors de la scène reconstruite à chaque action.
+    const announcement=document.querySelector("#campAnnouncement");
+    if (announcement) announcement.textContent=notice || "";
     const root=document.querySelector("#campContent .astral");
     const focus=[...root.querySelectorAll("button")].find(b=>b.dataset.astral===action && b.dataset.value===value);
     if (view==="trophy" && action!=="view"){
       const field=(fieldName && root.querySelector('[data-hall="'+fieldName+'"]')) || focus || root.querySelector(".hall-strip [aria-pressed=true]") || root.querySelector("h2");
       field.focus({preventScroll:true});
       if(notice) root.querySelector("[role=status]").scrollIntoView({block:"nearest"});
-      else if(["hall-open","hall-step","hall-select","hall-dragon","hall-clear"].includes(action)) root.scrollIntoView({block:"start"});
+      else if(["hall-open","hall-step","hall-select","hall-dragon","hall-clear"].includes(action)) reveal(root);
       else field.scrollIntoView({block:"nearest"});
     } else if (view==="bag" && action.startsWith("bag-")) {
-      const field=action==="bag-edit"?root.querySelector("[data-bag-name]"):
+      const trigger=action==="bag-cancel" && bagTrigger && [...root.querySelectorAll("button")].find(b=>
+        b.dataset.astral===bagTrigger.action && b.dataset.value===bagTrigger.value);
+      const field=action==="bag-edit"?root.querySelector("[data-bag-name]"):trigger ||
         root.querySelector(".bag-detail .bag-star") || focus || root.querySelector('[data-astral="bag-cancel"]');
       (field || root.querySelector("h2")).focus({preventScroll:true});
-      if(["bag-try","bag-preview","bag-equip","bag-remove","bag-wear"].includes(action)) root.scrollIntoView({block:"start"});
+      if(["bag-try","bag-preview","bag-equip","bag-remove","bag-wear"].includes(action)) reveal(root);
       else if(action==="bag-slot" || action==="bag-tab" || action==="bag-page") {
         (root.querySelector(".bag-tabs") || root).scrollIntoView({block:"nearest"});
       } else if(field) field.scrollIntoView({block:"nearest"});
@@ -203,9 +225,13 @@ window.FitnessRpgCampViews = (() => {
       const target=action==="pet-page"?[...root.querySelectorAll(".refuge-arrow")].find(el=>el.getAttribute("aria-label")===direction):
         action==="pet-pick"?root.querySelector('.refuge-card[aria-pressed="true"]'):field;
       (target || root.querySelector("h2")).focus({preventScroll:true});
-      if(action==="pet-pick" || action==="look") root.scrollIntoView({block:"start"});
+      if(action==="pet-pick" || action==="look") reveal(root);
       else if(action==="pet-page") target?.scrollIntoView({block:"nearest"});
       else if(notice) root.querySelector("[role=status]")?.scrollIntoView({block:"nearest"});
+    } else if (action==="shop-buy" || action==="shop-cancel") {
+      const field=root.querySelector('[data-astral="shop-cancel"],[data-astral="shop-buy"]') || root.querySelector("h2");
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:"nearest"});
     } else if (action.startsWith("forge-")) {
       const field = root.querySelector('[data-astral="forge-dismiss"]') || focus ||
         root.querySelector('[data-astral="forge-apply"]') ||
@@ -215,7 +241,7 @@ window.FitnessRpgCampViews = (() => {
       visible.scrollIntoView({block:"nearest"});
     } else (action!=="view" && focus || root.querySelector("h2")).focus({preventScroll:true});
     if (action==="shop-back") window.scrollTo({top:shop.listingScroll(),behavior:"instant"});
-    if (["view","smith","claim","shop-mode","shop-try","shop-step","shop-page"].includes(action)) root.scrollIntoView({block:"start"});
+    if (["view","smith","claim","shop-mode","shop-try","shop-step","shop-page"].includes(action)) reveal(root);
   }
   function itemIcon(item){
     if (item.id===rules.crown) return sprite("crown");

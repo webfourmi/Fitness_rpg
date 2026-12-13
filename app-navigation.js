@@ -185,6 +185,11 @@ window.FitnessRpgNavigation.browserHistory = (() => {
       return;
     }
     restore(target.view);
+    if (previous?.view.shop?.item && target.view.shop && !target.view.shop.item) {
+      const card = [...document.querySelectorAll('#campContent [data-astral="shop-try"]')]
+        .find(node=>node.dataset.value===previous.view.shop.item);
+      card?.focus({preventScroll:true});
+    }
     write({ ...target, view: getView() }, true);
     sync();
   }
@@ -2039,7 +2044,7 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
 
   if (event.key === "Escape") {
     if (event.defaultPrevented || document.querySelector("#imageOverlay:not(.hidden)")) return;
-    const cancel=document.querySelector('#pageCamp:not(.hidden) :is([data-astral="forge-dismiss"],[data-astral="bag-cancel"])');
+    const cancel=document.querySelector('#pageCamp:not(.hidden) :is([data-astral="forge-dismiss"],[data-astral="bag-cancel"],[data-astral="shop-cancel"],[data-astral="shop-back"])');
     if (cancel) { cancel.click(); return; }
     window.FitnessRpgNavigation.closeMobileMorePanel({
       restoreFocus: false

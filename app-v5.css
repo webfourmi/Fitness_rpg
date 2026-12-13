@@ -701,6 +701,7 @@ button:disabled,
 }
 
 .pwa-connection-status {
+  pointer-events: none;
   position: fixed;
   top: max(70px, calc(env(safe-area-inset-top, 0px) + 58px));
   left: 50%;
@@ -2053,6 +2054,11 @@ small {
   box-shadow:0 10px 24px #07091866;
   scroll-margin-top:calc(76px + env(safe-area-inset-top,0px));
 }
+#campAnnouncement, #pageCamp .camp-card>h1 {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden;
+  white-space:nowrap; clip-path:inset(50%);
+}
+.astral :is(button,input,summary,select) {scroll-margin-block:80px calc(92px + env(safe-area-inset-bottom,0px))}
 .astral .astral-stage {
   position:relative;
   isolation:isolate;
@@ -2062,12 +2068,11 @@ small {
   background:#132443 url("./assets/camp/camp.webp") center 60%/cover;
   overflow:hidden;
 }
-.astral .astral-stage h2 {
-  position:absolute; z-index:5; inset:0 0 auto; margin:0;
-  padding:.65rem .15rem 2rem;
-  color:var(--gold); background:linear-gradient(#050e24f2,#050e2499,transparent);
-  text-align:center; font:bold clamp(1.05rem,4.9vw,1.65rem)/1.15 Georgia,serif;
-  text-shadow:0 2px 3px #150b03; pointer-events:none;
+.astral > h2 {
+  grid-column:1/-1; margin:0; padding:.48rem .4rem;
+  color:var(--gold); background:#08152b; border-bottom:1px solid #ba914e;
+  text-align:center; font:bold clamp(1.05rem,4.9vw,1.45rem)/1.15 Georgia,serif;
+  overflow-wrap:anywhere; scroll-margin-top:82px;
 }
 .astral-stage .camp-avatar {
   height:83%; width:auto; aspect-ratio:660/1024; align-self:end;
@@ -2145,9 +2150,9 @@ small {
 .astral .bag-saved strong {font-size:1.02rem}
 @media (min-width:700px) and (max-height:550px) {
   .astral[data-place="bag"] {display:grid;grid-template-columns:44% minmax(0,1fr);max-width:720px}
-  .astral[data-place="bag"] .astral-stage {grid-area:1/1;height:290px}
-  .astral[data-place="bag"] nav {grid-area:2/1/3/3}
-  .astral[data-place="bag"] .astral-panel {grid-area:1/2;max-height:290px;overflow-y:auto}
+  .astral[data-place="bag"] .astral-stage {grid-area:2/1;height:290px}
+  .astral[data-place="bag"] nav {grid-area:3/1/4/3}
+  .astral[data-place="bag"] .astral-panel {grid-area:2/2;max-height:290px;overflow-y:auto}
   .astral .bag-slot {font-size:.69rem}
 }
 
@@ -2155,6 +2160,12 @@ small {
   background-image:url("./assets/camp/victoire.webp"); background-size:200% 100%; background-position:left;
 }
 .astral[data-place="chest"] .astral-stage { background-position:right }
+@media (min-width:700px) and (max-height:550px) {
+  .astral:is([data-place="camp"],[data-place="chest"]) {display:grid;grid-template-columns:45% minmax(0,1fr);max-width:720px}
+  .astral:is([data-place="camp"],[data-place="chest"]) .astral-stage {grid-area:2/1;height:clamp(188px,51dvh,265px)}
+  .astral:is([data-place="camp"],[data-place="chest"]) nav {grid-area:3/1/4/3}
+  .astral:is([data-place="camp"],[data-place="chest"]) .astral-panel {grid-area:2/2;max-height:clamp(188px,51dvh,265px);overflow-y:auto}
+}
 /* Le Refuge • un même point d'appui sur le coussin pour les quatre âges. */
 .astral[data-place="pet"] {max-width:470px;container-type:inline-size}
 .astral[data-place="pet"] .astral-stage {
@@ -2202,9 +2213,9 @@ small {
 }
 @media (min-width:700px) and (max-height:550px) {
   .astral[data-place="pet"] {display:grid;grid-template-columns:45% minmax(0,1fr);max-width:720px}
-  .astral[data-place="pet"] .astral-stage {grid-area:1/1;height:290px}
-  .astral[data-place="pet"] nav {grid-area:2/1/3/3}
-  .astral[data-place="pet"] .astral-panel {grid-area:1/2;max-height:290px;overflow-y:auto}
+  .astral[data-place="pet"] .astral-stage {grid-area:2/1;height:290px}
+  .astral[data-place="pet"] nav {grid-area:3/1/4/3}
+  .astral[data-place="pet"] .astral-panel {grid-area:2/2;max-height:290px;overflow-y:auto}
 }
 /* Salle des trophées • le socle et la figurine indiquent deux réussites distinctes. */
 .astral[data-place="trophy"] {max-width:470px;container-type:inline-size}
@@ -2226,7 +2237,11 @@ small {
 .hall-selectors,.hall-filters,.hall-strip,.hall-dragon {display:grid;gap:.3rem}
 .hall-selectors {grid-template-columns:2fr 3fr}
 .astral .hall-selectors select {height:44px;margin:0;padding:.3rem;font:600 .8rem/1.25 Arial,sans-serif;white-space:nowrap}
-.hall-filters {grid-template-columns:.75fr 1.1fr 1.32fr 1fr}
+.hall-filters {grid-template-columns:minmax(44px,.75fr) 1.1fr 1.32fr 1fr}
+@container (max-width:20rem) {
+  .hall-filters {grid-template-columns:repeat(2,minmax(44px,1fr))}
+  .hall-selectors {grid-template-columns:minmax(0,1fr)}
+}
 .hall-strip {grid-template-columns:repeat(4,minmax(0,1fr))}
 .hall-dragon {grid-template-columns:repeat(3,minmax(0,1fr))}
 .astral :is(.hall-filters,.hall-strip,.hall-dragon) button {min-height:44px;padding:.2rem .05rem;font-size:clamp(.69rem,3cqw,.84rem)}
@@ -2243,9 +2258,9 @@ small {
 .hall-dragon img {width:2rem;display:block;margin:0 auto .2rem;border-radius:50%}
 @media(min-width:730px) and (max-height:500px){
   .astral[data-place="trophy"] {display:grid;grid-template-columns:1fr 1.2fr;max-width:740px}
-  .astral[data-place="trophy"] .astral-stage {grid-area:1/1;height:290px}
-  .astral[data-place="trophy"] nav {grid-area:2/1/3/3}
-  .astral[data-place="trophy"] .astral-panel {grid-area:1/2;max-height:290px;overflow-y:auto}
+  .astral[data-place="trophy"] .astral-stage {grid-area:2/1;height:290px}
+  .astral[data-place="trophy"] nav {grid-area:3/1/4/3}
+  .astral[data-place="trophy"] .astral-panel {grid-area:2/2;max-height:290px;overflow-y:auto}
 }
 .astral-loot,.astral-egg { position:absolute;left:25%;width:50%;height:40%;bottom:46%;filter:drop-shadow(0 0 12px #ffe7ad) }
 .astral-egg { bottom:11%;height:50% }
@@ -2325,9 +2340,9 @@ small {
 }
 @media (min-width:700px) and (max-height:550px) {
   .astral[data-place="forge"] {display:grid;grid-template-columns:45% minmax(0,1fr);max-width:720px}
-  .astral[data-place="forge"] .astral-stage {grid-area:1/1;height:265px}
-  .astral[data-place="forge"] nav {grid-area:2/1/3/3}
-  .astral[data-place="forge"] .astral-panel {grid-area:1/2;max-height:265px;overflow-y:auto}
+  .astral[data-place="forge"] .astral-stage {grid-area:2/1;height:265px}
+  .astral[data-place="forge"] nav {grid-area:3/1/4/3}
+  .astral[data-place="forge"] .astral-panel {grid-area:2/2;max-height:265px;overflow-y:auto}
 }
 
 /* Le marchand et les séries */
@@ -2381,20 +2396,24 @@ small {
 .market-info .gear-art,.gear-unlock .gear-orb {flex:none;width:64px;height:60px}
 @media (min-width:700px) and (max-height:550px) {
   .astral[data-place="shop"] {display:grid;grid-template-columns:45% minmax(0,1fr);max-width:720px}
-  .astral[data-place="shop"] .astral-stage {grid-area:1/1;position:sticky;top:0;height:265px}
-  .astral[data-place="shop"] nav {grid-area:2/1/3/3}
-  .astral[data-place="shop"] .astral-panel {grid-area:1/2;max-height:265px;overflow-y:auto}
+  .astral[data-place="shop"] .astral-stage {grid-area:2/1;position:sticky;top:0;height:265px}
+  .astral[data-place="shop"] nav {grid-area:3/1/4/3}
+  .astral[data-place="shop"] .astral-panel {grid-area:2/2;max-height:265px;overflow-y:auto}
 }
 .astral .market-clear {background:none;border:0;text-decoration:underline;color:#91dfdb;padding:.15rem;font-size:.81rem}
 .astral .astral-panel button:disabled {opacity:.65;cursor:default}
 .astral nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-block:1px solid #d6aa59;background:#061229;padding:4px 2px}
-.astral nav button {font-size:clamp(.58rem,2.55vw,.84rem);background:transparent;padding:.05rem;border-color:transparent;border-radius:9px}
+.astral nav button {font-size:clamp(.66rem,2.75vw,.84rem);background:transparent;padding:.05rem;border-color:transparent;border-radius:9px}
+@media (max-width:379px) {
+  .astral nav {grid-template-columns:repeat(3,minmax(44px,1fr))}
+  .astral nav button {font-size:.8rem}
+}
 .astral-panel {display:grid;gap:.55rem;padding:.8rem}
 .astral-panel p,.astral-panel small {margin:0;color:#e5eafa;font-size:.86rem}
 .astral-panel strong {color:var(--gold);font:700 1.2rem/1.25 Georgia,serif;overflow-wrap:anywhere}
 .astral-panel [role="status"]:empty {display:none}
 .astral-panel [role="status"] {color:#b4fae3}
-.astral-panel details summary {cursor:pointer;padding:.7rem 0}
+.astral-panel details summary {cursor:pointer;padding:.7rem 0;min-height:44px}
 .astral-panel input {max-width:100%;margin-bottom:.4rem}
 .astral-panel progress {width:100%;accent-color:#5ceac8}
 .astral-row {display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
@@ -2410,10 +2429,10 @@ small {
 .astral-options button {font-size:clamp(.7rem,2.9vw,.9rem);padding:.35rem .15rem;display:grid;justify-items:center;gap:.35rem;align-content:start}
 .astral-options svg {height:clamp(40px,7dvh,68px);width:100%;display:block}
 .astral button:is([aria-pressed="true"],[aria-current="page"],.astral-primary) {background:linear-gradient(#116559,#053b41);border-color:#85f8d7}
-.astral button:focus-visible {outline:3px solid white;outline-offset:-4px}
+.astral :is(button,input,summary,select):focus-visible,.camp-offline button:focus-visible {outline:3px solid white;outline-offset:-4px}
+.astral > h2:focus-visible {outline:2px solid #9de5d1;outline-offset:-4px;border-radius:18px 18px 4px 4px}
 @media (max-width:480px) {
   #pageCamp .camp-card {padding:.6rem}
-  #pageCamp .camp-card>h1 {font-size:1.15rem;margin:.2rem 0 .6rem}
   .astral-panel {padding:.6rem}
 }
 
@@ -7862,9 +7881,10 @@ audio {
 }
 
 .image-overlay {
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0,1fr) auto;
   align-items: center;
   justify-items: center;
+  overflow: auto;
 }
 
 .image-overlay img {

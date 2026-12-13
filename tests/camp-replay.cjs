@@ -10,7 +10,7 @@ function load(dir){
   const ctx=vm.createContext({window,document,localStorage,console,structuredClone});
   const html=fs.readFileSync(path.join(dir,"index.html"),"utf8");
   for(const [,file] of html.matchAll(/<script src="(?:\.\/)?(app[-\w]*\.js)\?/g)){
-    if(!/^app(?:-(?:config|data|dragon-(?:exercises|program)|program-.*|rewards|state|camp(?!-storage).*|progress|programs))?\.js$/.test(file))continue;
+    if(!/^app(?:-(?:config|data|dragon-(?:exercises|program)|program-.*|rewards|state|camp(?!-(?:storage|manifest|pack|offline)).*|progress|programs))?\.js$/.test(file))continue;
     vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),ctx,{filename:file});
   }
   window.FitnessRpgApp.applyDataUpdates();
