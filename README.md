@@ -1,10 +1,21 @@
-# Fitness RPG — V7.2.0
+# Fitness RPG — V7.3.0
 
 Fitness RPG est une application web mobile-first qui transforme l'entraînement sportif en aventure RPG.
 
 La série V6.1 a principalement consolidé l'expérience mobile, les séances guidées, les écrans secondaires, les images d'exercices et la stabilité générale de l'application.
 
 ## Version actuelle
+
+**V7.3.0 — Le Camp des Légendes**
+
+- Explore la boutique, essaie les huit collections et personnalise tes pièces à la Forge de Brunhilde.
+- Retrouve tes compagnons au Refuge et expose tes victoires dans la Salle des trophées.
+- Après ta première victoire sur le Dragon Astral, choisis une récompense dans le coffre de la Tour du Mage.
+- Au campement, « Télécharger tout le camp » permet de conserver les 228 images hors connexion (29,8 Mo). Tu peux suspendre le téléchargement, le reprendre et réparer les fichiers manquants.
+
+[Résultats des tests et point de reprise](docs/v7.3.0-camp-legendes-reprise.md).
+
+## Versions précédentes
 
 **V7.2.0 — Le Coach du Héros**
 

@@ -1,6 +1,6 @@
 "use strict";
 // CHROME_PATH=/chemin/chromium node tests/camp-update-browser.cjs ../stable
-// ../stable = worktree V7.2.0 e5b935d. Les numéros d’essai sont servis en mémoire.
+// ../stable = worktree V7.2.0 e5b935d. La nouvelle version est servie directement depuis la branche.
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const fs = require("node:fs");
@@ -9,11 +9,10 @@ const {execFileSync} = require("node:child_process");
 const {until} = require("./chrome-pipe.cjs");
 const root = path.resolve(__dirname,"..");
 const stable = path.resolve(process.argv[2] || path.join(root,"../stable"));
-const version = "7.3.0";
+const version = JSON.parse(fs.readFileSync(path.join(root,"version.json"),"utf8")).version;
 const legacy = "7.2.0";
 const types = {".html":"text/html",".css":"text/css",".js":"text/javascript",".json":"application/json",
   ".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp"};
-const versioned = ["app-config.js","index.html","service-worker.js","version.json"];
 let upgrade = false;
 const server = http.createServer((req,res)=>{
   const dir = upgrade ? root : stable;
@@ -34,8 +33,6 @@ const server = http.createServer((req,res)=>{
   }
   if (!fs.statSync(file,{throwIfNoEntry:false})?.isFile()) return res.writeHead(404).end();
   res.writeHead(200,headers);
-  if (upgrade && versioned.includes(relative))
-    return res.end(fs.readFileSync(file,"utf8").replaceAll(legacy,version));
   fs.createReadStream(file).pipe(res);
 });
 
@@ -144,7 +141,7 @@ async function scenario(browser,url,interrupt) {
   assert.deepEqual((await profile()).camp,migrated.camp);
   assert.deepEqual(errors,[]);
   console.log("R15 •",interrupt?"Reprise de la séance et de sa première coche":"Activation après validation, gain unique",
-    "• version de recette",version,"• caches et profil vérifiés •",browser.version());
+    "• version",version,"• caches et profil vérifiés •",browser.version());
   await context.close();
 }
 
