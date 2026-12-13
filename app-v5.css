@@ -2417,6 +2417,17 @@ small {
   .astral-panel {padding:.6rem}
 }
 
+.camp-offline {
+  max-width:540px; margin:0 auto 1.4rem; padding:1rem;
+  background:#101f36; color:#f1f5ff; border:1px solid #ba914e; border-radius:16px;
+  overflow-wrap:anywhere; scroll-margin-block:80px 110px;
+}
+.camp-offline h2 {margin:0; color:#ffe2a0; font:700 1.22rem Georgia,serif}
+.camp-offline p {margin:.55rem 0; color:inherit}
+.camp-offline[data-state="complete"] [role="status"] {color:#9df4d7}
+.camp-offline progress {width:100%; accent-color:#64e4bd}
+.camp-offline small {display:block; margin:.1rem 0 .75rem}
+.camp-offline button {min-height:44px; width:100%; white-space:normal; scroll-margin-bottom:110px}
 .camp-summary { display: grid; grid-template-columns: minmax(90px, 160px) 1fr; gap: 1rem; align-items: center; }
 .camp-summary .camp-avatar { border-radius: 14px; }
 .camp-balance { font-size: clamp(1.4rem, 5vw, 2rem); color: var(--accent); }

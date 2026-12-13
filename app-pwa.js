@@ -325,6 +325,11 @@
   };
 
   pwa.handleAction = function handleAction(action) {
+    if (action === "camp-pack") {
+      window.FitnessRpgCampOffline?.action();
+      return;
+    }
+
     if (action === "install") {
       void pwa.promptInstall();
       return;

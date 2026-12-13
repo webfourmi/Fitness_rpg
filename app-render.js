@@ -3925,6 +3925,7 @@ window.FitnessRpgRender.renderCurrentPage = function renderCurrentPage() {
       
     case "camp":
       window.FitnessRpgCamp.render();
+      window.FitnessRpgCampOffline?.refresh();
       break;
 
     case "training":

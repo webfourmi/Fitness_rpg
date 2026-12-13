@@ -303,6 +303,14 @@
       <section class="card camp-card">
         <h1>Campement</h1>
         <div id="campContent"></div>
+        <section id="campOffline" class="camp-offline" hidden aria-labelledby="campOfflineTitle">
+          <h2 id="campOfflineTitle">Le camp hors connexion</h2>
+          <p role="status"></p>
+          <progress aria-label="Images du camp vérifiées"></progress>
+          <small></small>
+          <p data-network hidden>Reconnecte-toi pour récupérer les images manquantes.</p>
+          <button type="button" class="secondary-btn" data-pwa-action="camp-pack">Télécharger tout le camp</button>
+        </section>
       </section>
     </main>
 
@@ -807,6 +815,9 @@
   <script src="./app-dragon-tools.js?v=7.2.0"></script>
   <script src="./app-personalization.js?v=7.2.0"></script>
   <script src="./app.js?v=7.2.0"></script>
+  <script src="./app-camp-manifest.js?v=7.2.0"></script>
+  <script src="./app-camp-pack.js?v=7.2.0"></script>
+  <script src="./app-camp-offline.js?v=7.2.0"></script>
   <script src="./app-pwa.js?v=7.2.0"></script>
   <script src="./app-challenge-lessons.js?v=7.2.0"></script>
   <script src="./app-challenges.js?v=7.2.0"></script>

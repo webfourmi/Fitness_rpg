@@ -755,6 +755,7 @@ window.FitnessRpgCamp = (() => {
     </details>`;
     const canRest = profile.streak > 0 && profile.lastActiveDate < today
       && camp.protectedThrough !== today && !camp.restedSinceWorkout;
+    const offline = document.querySelector("#campOffline");
     root.innerHTML = `
       ${window.FitnessRpgCampViews?.html(profile) || ""}
       <div class="camp-summary">
@@ -795,6 +796,8 @@ window.FitnessRpgCamp = (() => {
         <summary>Boutique classique · par emplacement</summary>${store}
       </details>
     `;
+    // Le même panneau conserve sa progression lorsque le joueur change de lieu.
+    if (offline) root.querySelector?.(".astral")?.after(offline);
   }
 
   function shopCatalog(profile) {
