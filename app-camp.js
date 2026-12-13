@@ -200,6 +200,7 @@ window.FitnessRpgCamp = (() => {
       && (!collections || collections.valid(camp))
       && (!window.FitnessRpgCampForge || window.FitnessRpgCampForge.valid(camp))
       && (!window.FitnessRpgAstral || window.FitnessRpgAstral.valid(camp))
+      && (!window.FitnessRpgWardrobe || window.FitnessRpgWardrobe.valid(camp))
       && isRecord(camp.equipped) && Object.entries(camp.equipped).every(([slot, id]) =>
         camp.owned.includes(id) && (getItem(id)?.slot === slot ||
           (legacy && slot === "broche" && id === "weight-traveler")))

@@ -394,7 +394,8 @@ window.FitnessRpgMedia.handleDocumentClick = function handleDocumentClick(event)
 };
 
 window.FitnessRpgMedia.handleDocumentKeydown = function handleDocumentKeydown(event) {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && document.querySelector("#imageOverlay:not(.hidden)")) {
+    event.preventDefault();
     window.FitnessRpgMedia.closeImageOverlay();
   }
 };

@@ -30,6 +30,7 @@ window.FitnessRpgApp.requiredModules = [
   "FitnessRpgCampRefuge",
   "FitnessRpgCampForge",
   "FitnessRpgCampShop",
+  "FitnessRpgWardrobe",
   "FitnessRpgCampViews",
   "FitnessRpgCollections",
   "FitnessRpgCamp",

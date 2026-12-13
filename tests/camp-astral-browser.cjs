@@ -95,8 +95,14 @@ async function scenario(browser,url,choice,gender) {
   await click("pin");
   await shot("trophy");
   await click("view","bag");
-  await click("equip","trophy-astral-dragon");
-  if(choice==="crown") await click("equip","astral-crown");
+  await click("bag-slot","cape");
+  await click("bag-try","trophy-astral-dragon");
+  await click("bag-equip","trophy-astral-dragon");
+  if(choice==="crown"){
+    await click("bag-slot","head");
+    await click("bag-try","astral-crown");
+    await click("bag-equip","astral-crown");
+  }
   if(choice==="finish") {
     await click("finish");assert.equal((await profile()).camp.legends.constellation,false);
     await click("finish");assert.equal((await profile()).camp.legends.constellation,true);

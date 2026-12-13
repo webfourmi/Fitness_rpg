@@ -58,6 +58,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = { page, profileId: state.getProfile()?.id || null };
     if (page === "camp") {
       view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "bag") view.bag = window.FitnessRpgWardrobe.snapshot();
       if (view.campView === "pet") view.companion = window.FitnessRpgCampRefuge.current();
       if (view.campView === "forge") view.forgeItem = document.querySelector("[data-forge-select]")?.value;
       if (view.campView === "shop") view.shop = window.FitnessRpgCampShop.snapshot();
@@ -97,16 +98,28 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = getView();
     if (viewKey(view) !== viewKey(entry.view)) {
       const next = entry.overlay
-        ? { ...entry, view, overlay: false }
+        ? { ...entry, view, overlay: false, bagZoom:false }
         : { view, depth: entry.depth + 1, parent: viewKey(entry.view) };
       write(next, Boolean(entry.overlay));
+    } else if (entry.bagZoom && !getVisibleOverlay()) {
+      // Revenir à l'essayage quand on ferme la loupe avec son bouton ou Échap.
+      window.history.back();
+      return;
+    } else if (view.bag?.open && !entry.view.bag?.open) {
+      // Le bouton Retour ferme d’abord l’essayage. Aucun ordre d’écriture dans l’historique.
+      write({ view, depth:entry.depth+1, parent:viewKey(entry.view) });
+    } else if (entry.view.bag?.open && view.bag && !view.bag.open && !entry.overlay) {
+      window.history.back();
+      return;
     } else if (JSON.stringify(view) !== JSON.stringify(entry.view)) {
       write({ ...entry, view }, true);
     }
 
-    if (!entry.overlay && getVisibleOverlay()) {
+    const overlay = !entry.overlay && getVisibleOverlay();
+    if (overlay) {
       // Une entrée temporaire permet à Retour de fermer un panneau sans changer de page.
-      write({ ...entry, depth: entry.depth + 1, overlay: true });
+      write({ ...entry, depth: entry.depth + 1, overlay: true,
+        bagZoom: Boolean(view.bag && overlay.id==="imageOverlay") });
     }
   }
 
@@ -122,6 +135,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     }
     if (page === "camp") {
       window.FitnessRpgCampViews?.reset(view.campView,view.companion);
+      if (view.campView === "bag") window.FitnessRpgWardrobe.reset(view.bag);
       if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
       if (view.campView === "forge") window.FitnessRpgCampForge.reset(state.getProfile(),view.forgeItem);
     }
@@ -152,6 +166,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     if (previous?.overlay && target.depth < previous.depth && viewKey(previous.view) === viewKey(target.view)) {
       const node = getVisibleOverlay();
       if (!node) {
+        if (previous.bagZoom) return;
         // Le panneau avait déjà été fermé par son propre bouton.
         window.history.back();
         return;
@@ -161,6 +176,12 @@ window.FitnessRpgNavigation.browserHistory = (() => {
       return;
     }
 
+    if (previous?.view.bag?.open && !target.view.bag?.open && target.view.bag &&
+        viewKey(target.view)===viewKey(previous.view) && !window.FitnessRpgWardrobe.snapshot().open) {
+      // La confirmation ou l’annulation a déjà actualisé la grille et son annonce.
+      write({ ...target, view:getView() },true);
+      return;
+    }
     restore(target.view);
     write({ ...target, view: getView() }, true);
     sync();
@@ -2011,14 +2032,15 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
   if (window.FitnessRpgChallenges?.handleKey(event)) return;
 
   if (event.key === "Escape") {
-  const cancel=document.querySelector('#pageCamp:not(.hidden) [data-astral="forge-dismiss"]');
-  if (cancel) { cancel.click(); return; }
-  window.FitnessRpgNavigation.closeMobileMorePanel({
-    restoreFocus: false
-  });
-  window.FitnessRpgRender?.closeModal?.();
-  return;
-}
+    if (event.defaultPrevented || document.querySelector("#imageOverlay:not(.hidden)")) return;
+    const cancel=document.querySelector('#pageCamp:not(.hidden) :is([data-astral="forge-dismiss"],[data-astral="bag-cancel"])');
+    if (cancel) { cancel.click(); return; }
+    window.FitnessRpgNavigation.closeMobileMorePanel({
+      restoreFocus: false
+    });
+    window.FitnessRpgRender?.closeModal?.();
+    return;
+  }
 
   if (!target) return;
 

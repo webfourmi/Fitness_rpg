@@ -63,7 +63,8 @@ window.FitnessRpgCampForge = (() => {
     arm:[[.5,.35,.31]],feet:[[.42,.19,.26]],cape:[[.18,.75,.072],[.82,.75,.072]]
   };
   function decorate(item,art,w,h,preview){
-    const settings=preview?.id===item.id?preview:read(state().getProfile()?.camp,item.id);
+    const settings=preview?.id===item.id?preview:
+      preview?.finishes?.[item.id] || read(state().getProfile()?.camp,item.id);
     const {shownTier,tint}=settings;
     if(shownTier===1 || !compatible(item.id)) return art;
     const {edge,stone}=tones[tint];
