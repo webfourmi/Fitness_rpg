@@ -37,6 +37,7 @@ const CORE_ASSETS = [
   "./app-camp.js?v=7.2.0",
   "./app-camp-storage.js?v=7.2.0",
   "./app-camp-astral.js?v=7.2.0",
+  "./app-camp-refuge.js?v=7.2.0",
   "./app-camp-forge.js?v=7.2.0",
   "./app-camp-shop.js?v=7.2.0",
   "./app-camp-views.js?v=7.2.0",

@@ -62,7 +62,7 @@ window.FitnessRpgAstral = (() => {
   }
 
   function pet(profile,id) {
-    return profile.camp.legends.pets?.[id] || { sessions:0, rank:0, shown:0, nickname:"" };
+    return profile.camp?.legends?.pets?.[id] || { sessions:0, rank:0, shown:0, nickname:"" };
   }
 
   function companion(l,id) {
@@ -173,7 +173,7 @@ window.FitnessRpgAstral = (() => {
     }
   }
 
-  function customize(profile,action,value,revision) {
+  function customize(profile,action,value,revision,id=dragon) {
     if (profile.camp.legends.revision !== revision) return false;
     const next = structuredClone(profile.camp);
     const l = next.legends;
@@ -182,16 +182,16 @@ window.FitnessRpgAstral = (() => {
     } else if (action === "pin" && won(next)) {
       l.showcase = l.showcase?.length ? [] : [boss];
     } else if (action === "activate" && known(value) && rewards().hasFamiliar(value)) {
-      next.showFamiliar = true;
+      if (next.showFamiliar === undefined) next.showFamiliar = true;
       commit(profile,next,value);
       return true;
-    } else if (action === "form" && rewards().hasFamiliar(dragon)) {
-      const p = companion(l,dragon);
+    } else if (action === "form" && known(id) && rewards().hasFamiliar(id)) {
+      const p = companion(l,id);
       const index = forms.indexOf(value);
-      if (index < 0 || (index > p.rank && !(index === 4 && l.incubation === 5))) return false;
+      if (index < 0 || (index > p.rank && !(id === dragon && index === 4 && l.incubation === 5))) return false;
       p.shown = index;
-    } else if (action === "name" && rewards().hasFamiliar(dragon)) {
-      companion(l,dragon).nickname = [...value.replace(/[<>\u0000-\u001f]/g,"").trim()].slice(0,24).join("");
+    } else if (action === "name" && known(id) && rewards().hasFamiliar(id) && typeof value === "string") {
+      companion(l,id).nickname = [...value.replace(/[<>\u0000-\u001f]/g,"").trim()].slice(0,24).join("");
     } else return false;
     commit(profile,next);
     return true;

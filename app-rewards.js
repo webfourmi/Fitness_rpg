@@ -284,8 +284,10 @@ window.FitnessRpgRewards.setActiveFamiliar = function setActiveFamiliar(familiar
   const profile = window.FitnessRpgRewards.ensureFamiliarProfileData();
   if (!profile) return null;
 
+  const previous = profile.activeFamiliarId;
   profile.activeFamiliarId = familiarId;
-  window.FitnessRpgState?.saveProfile?.();
+  try { window.FitnessRpgState.saveProfile(); }
+  catch (error) { profile.activeFamiliarId = previous; throw error; }
   return window.FitnessRpgRewards.getFamiliarById(familiarId);
 };
 
@@ -294,7 +296,7 @@ window.FitnessRpgRewards.getFamiliarAffinity = function getFamiliarAffinity(fami
   if (!profile || !familiarId) return 0;
 
   const raw = profile.familiarAffinity?.[familiarId];
-  const value = typeof raw === "object" ? Number(raw.points) : Number(raw);
+  const value = raw && typeof raw === "object" ? Number(raw.points) : Number(raw);
   return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 };
 
@@ -348,8 +350,7 @@ window.FitnessRpgRewards.getGuidedSessionPassive = function getGuidedSessionPass
   return { familiar, date, dayKey, xp: window.FitnessRpgRewards.getFamiliarPassiveXp(level) };
 };
 
-window.FitnessRpgRewards.getFamiliarDescription = function getFamiliarDescription(familiar) {
-  if (!familiar) return "Compagnon de route du héros.";
+window.FitnessRpgRewards.getFamiliarSpecies = function getFamiliarSpecies(id) {
 
   const species = {
     "familier-01": "grenouille runique",
@@ -385,7 +386,12 @@ window.FitnessRpgRewards.getFamiliarDescription = function getFamiliarDescriptio
     "familier-31": "tortue azurée"
   };
 
-  const kind = species[familiar.id] || "compagnon fantastique";
+  return species[id] || "compagnon fantastique";
+};
+
+window.FitnessRpgRewards.getFamiliarDescription = function getFamiliarDescription(familiar) {
+  if (!familiar) return "Compagnon de route du héros.";
+  const kind = window.FitnessRpgRewards.getFamiliarSpecies(familiar.id);
   return `${familiar.name} est un ${kind}. Son Affinité grandit en t’accompagnant pendant les séances et les Boss.`;
 };
 

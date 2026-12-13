@@ -58,6 +58,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = { page, profileId: state.getProfile()?.id || null };
     if (page === "camp") {
       view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "pet") view.companion = window.FitnessRpgCampRefuge.current();
       if (view.campView === "forge") view.forgeItem = document.querySelector("[data-forge-select]")?.value;
       if (view.campView === "shop") view.shop = window.FitnessRpgCampShop.snapshot();
     }
@@ -120,7 +121,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
       navigation.heroSetupMode = safePage && view.setupMode ? view.setupMode : state.hasProfile() ? "edit-hero" : "create";
     }
     if (page === "camp") {
-      window.FitnessRpgCampViews?.reset(view.campView);
+      window.FitnessRpgCampViews?.reset(view.campView,view.companion);
       if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
       if (view.campView === "forge") window.FitnessRpgCampForge.reset(state.getProfile(),view.forgeItem);
     }
@@ -1496,6 +1497,14 @@ if (
   return true;
 }
 
+  const refugeLink = target.closest("[data-open-refuge]");
+  if (refugeLink) {
+    window.FitnessRpgNavigation.stopEvent(event);
+    window.FitnessRpgRender.closeFamiliarModal();
+    window.FitnessRpgCampViews.reset("pet",refugeLink.dataset.openRefuge);
+    window.FitnessRpgNavigation.setPage("camp");
+    return;
+  }
   const familiarCarouselButton = target.closest(".familiar-carousel-btn");
 
 if (familiarCarouselButton) {
@@ -1520,7 +1529,12 @@ if (setActiveFamiliarButton && !setActiveFamiliarButton.disabled) {
   window.FitnessRpgNavigation.stopEvent(event);
 
   const familiarId = setActiveFamiliarButton.dataset.familiarId;
-  const familiar = window.FitnessRpgRewards?.setActiveFamiliar?.(familiarId);
+  let familiar;
+  try { familiar = window.FitnessRpgRewards?.setActiveFamiliar?.(familiarId); }
+  catch {
+    setActiveFamiliarButton.textContent = "Échec de sauvegarde · Réessayer";
+    return;
+  }
 
   if (familiar) {
     window.FitnessRpgRender?.renderFamiliarsPage?.();

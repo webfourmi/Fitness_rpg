@@ -617,8 +617,8 @@ window.FitnessRpgCamp = (() => {
       <span class="camp-avatar-headband"${decoration("head")} aria-hidden="true"></span>
       <span class="camp-avatar-arm"${decoration("arm")} aria-hidden="true"></span>
       <span class="camp-avatar-belt"${decoration("belt")} aria-hidden="true"></span>
-      ${familiar?.id === "familier-08" && window.FitnessRpgCampViews
-        ? window.FitnessRpgCampViews.smallDragon(profile)
+      ${familiar && window.FitnessRpgCampRefuge?.supports(familiar.id)
+        ? window.FitnessRpgCampRefuge.badge(profile,familiar)
         : familiar?.image ? `<img class="camp-avatar-familiar" src="${escape(familiar.image)}" alt="${escape(familiar.name)}">` : ""}
     </div>`;
   }
