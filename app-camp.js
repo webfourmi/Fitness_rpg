@@ -198,6 +198,7 @@ window.FitnessRpgCamp = (() => {
       && (camp.showFamiliar === undefined || typeof camp.showFamiliar === "boolean")
       && Array.isArray(camp.owned) && camp.owned.length <= 10000 && camp.owned.every((id) => typeof id === "string" && getItem(id))
       && (!collections || collections.valid(camp))
+      && (!window.FitnessRpgCampForge || window.FitnessRpgCampForge.valid(camp))
       && (!window.FitnessRpgAstral || window.FitnessRpgAstral.valid(camp))
       && isRecord(camp.equipped) && Object.entries(camp.equipped).every(([slot, id]) =>
         camp.owned.includes(id) && (getItem(id)?.slot === slot ||
@@ -594,7 +595,7 @@ window.FitnessRpgCamp = (() => {
     const hues = equipped.filter((item) => item.hue)
       .map((item) => `--camp-${item.slot}-hue:${item.hue}deg`).join(";");
     const layers = window.FitnessRpgCampViews?.layers(profile,outfit,previewItem?.constellation);
-    const worn = window.FitnessRpgCampShop?.layers(outfit,heroine);
+    const worn = window.FitnessRpgCampShop?.layers(outfit,heroine,previewItem?.forgePreview);
     const pose = heroine ? " camp-avatar--heroine" : "";
     const config = window.FitnessRpgConfig;
     const shownLevel = level ?? getLevel(profile);

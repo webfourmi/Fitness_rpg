@@ -58,6 +58,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = { page, profileId: state.getProfile()?.id || null };
     if (page === "camp") {
       view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "forge") view.forgeItem = document.querySelector("[data-forge-select]")?.value;
       if (view.campView === "shop") view.shop = window.FitnessRpgCampShop.snapshot();
     }
     if (page === "programs") {
@@ -121,6 +122,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     if (page === "camp") {
       window.FitnessRpgCampViews?.reset(view.campView);
       if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
+      if (view.campView === "forge") window.FitnessRpgCampForge.reset(state.getProfile(),view.forgeItem);
     }
     state.setPage(page);
     navigation.render();
@@ -1955,6 +1957,13 @@ window.FitnessRpgNavigation.handleDocumentInput = function handleDocumentInput(e
   const target = event.target;
   if (!(target instanceof Element)) return;
 
+  if (target.matches("#campContent [data-forge-select]")) {
+    window.FitnessRpgCampViews.reset("forge");
+    window.FitnessRpgCampForge.reset(window.FitnessRpgState.getProfile(),target.value);
+    window.FitnessRpgCamp.render();
+    document.querySelector("[data-forge-select]")?.focus({preventScroll:true});
+    return;
+  }
   if (target.matches("#campContent [data-market-filter]")) {
     window.FitnessRpgCampShop.filter(target);
     return;
@@ -1988,6 +1997,8 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
   if (window.FitnessRpgChallenges?.handleKey(event)) return;
 
   if (event.key === "Escape") {
+  const cancel=document.querySelector('#pageCamp:not(.hidden) [data-astral="forge-dismiss"]');
+  if (cancel) { cancel.click(); return; }
   window.FitnessRpgNavigation.closeMobileMorePanel({
     restoreFocus: false
   });

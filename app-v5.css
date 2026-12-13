@@ -2101,6 +2101,72 @@ small {
 .astral .astral-pin {left:4%;top:20%;width:20%;aspect-ratio:1;height:auto;filter:drop-shadow(0 0 6px #ffd78d)}
 .astral .astral-pet-link .astral-dragon {inset:0;width:100%;height:100%}
 .astral :is(.astral-pin,.astral-pet-link) img {width:100%;height:100%;object-fit:contain}
+/* La Forge • atelier de Brunhilde */
+.astral[data-place="forge"] {container-type:inline-size;max-width:470px}
+.astral[data-place="forge"] .astral-stage {
+  background:url("./assets/camp/atelier.webp") left 22%/200% auto;
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding-left:25%;
+  height:clamp(218px,34dvh,360px);height:clamp(218px,82cqw,390px);
+}
+.astral[data-place="forge"] .astral-stage:after {
+  content:""; position:absolute; inset:auto 0 0; height:18%;
+  background:linear-gradient(transparent,#0b0c1cc7); z-index:-1;
+}
+.smith-model {
+  display:flex; flex-direction:column; align-items:center; justify-content:end;
+  width:100%;height:100%;min-height:0;position:relative;container-type:size;
+}
+.astral-stage .smith-model .camp-avatar {
+  height:72%;height:min(72cqh,151cqw);width:auto;margin:0 auto 2%;align-self:center;
+  aspect-ratio:660/1024;display:grid;place-items:center;
+}
+.smith-model .camp-avatar-familiar {display:none}
+.smith-model>span {
+  display:block; background:#0b1528f7; border:1px solid #e4ba767a;
+  border-radius:1rem;color:#ffe1a0; font:bold .76rem/1.3 system-ui;
+  padding:.2rem .52rem;margin-bottom:.6rem;white-space:nowrap;
+}
+.smith-model:last-child>span {color:#b4ffea;border-color:#76dfbe;background:#083e3f}
+.smith-comparison {
+  display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center;
+  padding:.35rem .5rem; border:1px solid #c492565e; border-radius:12px;
+  background:radial-gradient(ellipse at 50% 110%,#5a3327,#211b2c 72%);color:#ffc664;
+}
+.smith-comparison>div {height:clamp(62px,10dvh,100px);padding:.15rem}
+.smith-comparison .gear-art {overflow:visible}
+.smith-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}
+.astral .smith-choices button {
+  display:grid;justify-items:center;align-content:center;gap:.22rem;
+  padding:.45rem .05rem;font-size:clamp(.65rem,2.77vw,.86rem);min-height:68px;
+}
+.smith-choices b {font:bold 1rem Georgia,serif;color:#ffdd91}
+.smith-choices i {
+  display:inline-block;transform:rotate(45deg);width:18px;height:18px; margin:.25rem;
+  border:2px solid var(--edge);border-radius:3px;box-shadow:0 0 8px #0007;
+  background:linear-gradient(110deg,#ffffffad,var(--stone) 36%,#0007),var(--stone);
+}
+.smith-choices button[aria-pressed="true"] {position:relative}
+.smith-choices button[aria-pressed="true"]:before {content:"✓";position:absolute;top:3px;right:5px;color:#acffe1}
+.smith-choices button small {font-size:.72rem;color:#e3ddcf}
+.smith-confirm {display:grid;gap:.55rem;border:1px solid #d5aa62;padding:.8rem;border-radius:12px;background:#1a2137}
+.astral[data-place="forge"] .astral-panel {grid-template-columns:minmax(0,1fr)}
+.astral[data-place="forge"] .astral-panel .astral-primary {flex:2}
+.astral[data-place="forge"] [role="status"] {font-size:.88rem}
+.astral[data-place="forge"] :is(button,select,[role="status"],.smith-confirm) {
+  scroll-margin-block:76px calc(88px + env(safe-area-inset-bottom,0px));
+}
+.astral[data-place="forge"] :focus-visible {outline:2px solid #fff3b4;outline-offset:1px}
+@media (max-width:354px) {
+  .smith-colors {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .smith-model>span {font-size:.67rem}
+}
+@media (min-width:700px) and (max-height:550px) {
+  .astral[data-place="forge"] {display:grid;grid-template-columns:45% minmax(0,1fr);max-width:720px}
+  .astral[data-place="forge"] .astral-stage {grid-area:1/1;height:265px}
+  .astral[data-place="forge"] nav {grid-area:2/1/3/3}
+  .astral[data-place="forge"] .astral-panel {grid-area:1/2;max-height:265px;overflow-y:auto}
+}
+
 /* Le marchand et les séries */
 .camp-classic-store summary { cursor:pointer; padding:1rem 0; color:var(--gold); font-weight:bold }
 .camp-avatar .gear-arm ~ .camp-avatar-arm,

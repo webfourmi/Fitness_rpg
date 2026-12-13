@@ -4,9 +4,10 @@ window.FitnessRpgCampViews = (() => {
   const camp = () => window.FitnessRpgCamp;
   const state = () => window.FitnessRpgState;
   const esc = text => window.FitnessRpgRender.escapeHtml(String(text));
+  const forge = window.FitnessRpgCampForge;
   const shop = window.FitnessRpgCampShop;
   const places = {camp:"Camp",shop:"Boutique",chest:"Coffre",bag:"Tenue",trophy:"Trophées",pet:"Refuge"};
-  const titles = {shop:"La Boutique",camp:"Le Camp des Légendes",chest:"Le Coffre des récompenses",
+  const titles = {forge:"La Forge",shop:"La Boutique",camp:"Le Camp des Légendes",chest:"Le Coffre des récompenses",
     bag:"Le Vestiaire",trophy:"La Salle des trophées",pet:"Le Refuge des familiers"};
   const labels = {crown:"Diadème des constellations",finish:"Finition Constellation",egg:"Œuf astral"};
   const names = ["Bébé","Jeune","Adulte","Légende","Astral"];
@@ -23,7 +24,8 @@ window.FitnessRpgCampViews = (() => {
   function reset(next) {
     shop.reset();
     owner=state().getProfile()?.id;
-    view=Object.hasOwn(places,next)?next:"camp";
+    view=Object.hasOwn(titles,next)?next:"camp";
+    if(view==="forge") forge.reset(state().getProfile());
     pick="finish";preview=false;selectedForm=null;notice="";
   }
   function sprite(id,worn=false) {
@@ -70,7 +72,7 @@ window.FitnessRpgCampViews = (() => {
       ? btn("view","pet",active.id===rules.dragon?dragon(p):`<img alt="" src="${esc(active.image)}">`,'class="astral-pet-link" aria-label="Ouvrir le Refuge"'):"";
     return [portrait()+companion+(pin?btn("view","trophy",'<img src="assets/badges/badge_dragonastral.webp" alt="Dragon Astral">','class="astral-pin"'):""),
       `<div class="astral-row"><strong>${esc(p.name)}</strong><span>${p.camp.gold} PO</span></div>
-      ${btn("view","shop","Visiter la boutique",'class="astral-primary"')}
+      <div class="astral-row">${btn("view","shop","Boutique",'class="astral-primary"')}${go("forge","La Forge")}</div>
       ${box?.status==="pending"?go("chest","Ouvrir le coffre du Dragon Astral"):
         box?go("chest","Revoir mon butin"):go("trophy","Découvrir le Dragon Astral")}`];
   }
@@ -106,7 +108,7 @@ window.FitnessRpgCampViews = (() => {
     if (typeof l.constellation==="boolean") actions.push(btn("finish","",l.constellation?"Retirer la finition Constellation":"Appliquer la finition Constellation"));
     return [portrait(),`<strong>Ma tenue</strong>${actions.join("")}
       ${!list.length?"<p>Les équipements du Dragon apparaîtront ici.</p>":""}
-      ${btn("all","","Ouvrir tout le vestiaire")}`];
+      ${go("forge","Personnaliser à la Forge")}${btn("all","","Ouvrir tout le vestiaire")}`];
   }
   function trophyScene(p) {
     const won=rules.won(p.camp);
@@ -146,7 +148,7 @@ window.FitnessRpgCampViews = (() => {
   function html(p) {
     if(owner!==p.id) reset();
     const box=rules.chest(p.camp);
-    const [image,body]=({shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:bagScene,trophy:trophyScene,pet:refuge})[view](p,box);
+    const [image,body]=({forge:()=>forge.scene(p,btn),shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:bagScene,trophy:trophyScene,pet:refuge})[view](p,box);
     return `<section class="astral" data-place="${view}" data-collection="${view==="shop" && shop.showingSets()}" data-revision="${p.camp.legends.revision}">
       <div class="astral-stage"><h2 tabindex="-1">${view==="shop" && shop.showingSets()?"Les collections":titles[view]}</h2>${image}</div>
       <nav aria-label="Lieux du camp">${Object.entries(places).map(([id,label])=>
@@ -170,6 +172,8 @@ window.FitnessRpgCampViews = (() => {
     notice="";
     try {
       if (action==="view") reset(value);
+      else if(action==="smith"){reset("forge");forge.reset(p,value);}
+      else if(action.startsWith("forge-") && view==="forge") notice=forge.handle(action,value,p,rev);
       else if(action.startsWith("shop-") && view==="shop") notice=shop.handle(action,value,p,rev);
       else if(action==="all"){
         document.querySelector("#campContent .camp-equipment")?.scrollIntoView({block:"start"});
@@ -199,9 +203,16 @@ window.FitnessRpgCampViews = (() => {
     camp().render();
     const root=document.querySelector("#campContent .astral");
     const focus=[...root.querySelectorAll("button")].find(b=>b.dataset.astral===action && b.dataset.value===value);
-    (action!=="view" && focus || root.querySelector("h2")).focus({preventScroll:true});
+    if (action.startsWith("forge-")) {
+      const field = root.querySelector('[data-astral="forge-dismiss"]') || focus ||
+        root.querySelector('[data-astral="forge-apply"]') ||
+        root.querySelector('[data-astral="forge-tier"][aria-pressed=true]') || root.querySelector("h2");
+      field.focus({preventScroll:true});
+      const visible = root.querySelector(".smith-confirm") || (notice && root.querySelector('[role="status"]')) || field;
+      visible.scrollIntoView({block:"nearest"});
+    } else (action!=="view" && focus || root.querySelector("h2")).focus({preventScroll:true});
     if (action==="shop-back") window.scrollTo({top:shop.listingScroll(),behavior:"instant"});
-    if (["view","claim","shop-mode","shop-try","shop-step","shop-page"].includes(action)) root.scrollIntoView({block:"start"});
+    if (["view","smith","claim","shop-mode","shop-try","shop-step","shop-page"].includes(action)) root.scrollIntoView({block:"start"});
   }
   function itemIcon(item){
     if (item.id===rules.crown) return sprite("crown");

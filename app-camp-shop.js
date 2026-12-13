@@ -47,7 +47,7 @@ window.FitnessRpgCampShop = (() => {
     belt:"0,37 28,27 38,0 66,0 74,27 100,37 100,86 72,76 62,100 35,100 26,76 0,86",
     outfit:"0,0 24,0 34,13 50,18 66,13 74,0 100,0 100,100 0,100"
   };
-  function piece(item, placement) {
+  function piece(item, placement, preview) {
     const {set} = catalog.membership.get(item.id);
     const slot = item.slot;
     const [url,width,height] = sheets[set.index===0?0:set.index<=3?1:2];
@@ -60,18 +60,20 @@ window.FitnessRpgCampShop = (() => {
       const [a,b]=pair.split(",");
       return (sx+sw*a/100)+"px "+(sy+sh*b/100)+"px";
     }).join(",");
-    const g = `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${angle}) scale(${mirror?-1:1} 1)" style="filter:${tint}">
+    const art = `<g style="filter:${tint}">
       <svg x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" overflow="hidden"
         viewBox="${sx} ${sy} ${sw} ${sh}" preserveAspectRatio="none">
         <image href="${url}" width="${width}" height="${height}" style="clip-path:polygon(${clip})"/>
       </svg></g>`;
+    const styled=window.FitnessRpgCampForge?.decorate(item,art,w,h,preview) || art;
+    const g=`<g transform="translate(${x+w/2} ${y+h/2}) rotate(${angle}) scale(${mirror?-1:1} 1)">${styled}</g>`;
     return placement?g:`<svg class="gear-art" aria-hidden="true" viewBox="0 0 ${sw} ${sh}">${g}</svg>`;
   }
-  function icon(item) {
+  function icon(item,preview) {
     if(!catalog.membership.has(item.id)) return "";
-    return item.slot==="aura"?`<span aria-hidden="true" class="gear-orb" style="color:${item.color}">${item.sigil}</span>`:piece(item);
+    return item.slot==="aura"?`<span aria-hidden="true" class="gear-orb" style="color:${item.color}">${item.sigil}</span>`:piece(item,null,preview);
   }
-  function layers(outfit,female) {
+  function layers(outfit,female,preview) {
     const pose=poses[female?"femme":"homme"];
     const aura=catalog.membership.get(outfit.aura)?.set;
     let html=aura?`<span class="gear-halo" style="--shine:${aura.color}" aria-hidden="true">
@@ -81,7 +83,7 @@ window.FitnessRpgCampShop = (() => {
       if(!catalog.membership.has(id)) continue;
       const item=camp.getItem(id);
       html+=`<svg aria-hidden="true" class="astral-layer gear-${slot} ${slot==="cape"?"astral-back":"astral-front"}" viewBox="0 0 660 1024">
-        ${pose[slot].map(rect=>piece(item,rect)).join("")}</svg>`;
+        ${pose[slot].map(rect=>piece(item,rect,preview)).join("")}</svg>`;
     }
     return html;
   }
@@ -186,6 +188,7 @@ window.FitnessRpgCampShop = (() => {
       ${item.price!==undefined && status!=="owned"?`<p>Prix · ${item.price} PO${missing<=0 && status==="buy"?` · Solde après achat · ${gold-item.price} PO`:""}</p>`:""}
       ${quote?"<p>Confirmer cet achat avec tes pièces d’or ?</p>":acquired?"<p>Objet ajouté au vestiaire.</p>":equipped?"<p>Équipement porté</p>":"<small>Essayage · Ta tenue reste enregistrée.</small>"}
       <div class="astral-row">${btn(quote?"shop-cancel":"shop-back","",quote?"Annuler":acquired?"Garder":"Retour")}${actions}</div>
+      ${status==="owned" && window.FitnessRpgCampForge?.compatible(item.id)?btn("smith",item.id,"Personnaliser à la Forge"):""}
       ${set && !fromSets && !quote?btn("shop-mode",set.id,"Voir la collection"):""}`];
   }
   // L’historique ne transporte ni ordre d’achat, ni prix, ni tenue simulée.
