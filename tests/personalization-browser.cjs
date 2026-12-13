@@ -7,7 +7,8 @@ module.exports = async function verifyPersonalization({ run, click, width, page,
   await run(`(() => {
     const state = window.FitnessRpgState;
     state.clearActiveProgramSession();
-    state.setProfile(state.createDefaultProfile({ name: "Recette Coach", gender: "femme", goalId: "affinement-silhouette" }));
+    const {id,camp}=state.getProfile();
+    state.setProfile({ ...state.createDefaultProfile({ name: "Recette Coach", gender: "femme", goalId: "affinement-silhouette" }), id, camp });
     state.updateSportProfile({ preferredDuration: 20, trainingProfile: { activity: "regular" } });
     window.FitnessRpgHeroPlanning.saveSettings("affinement-silhouette", state.getSportProfile());
     window.FitnessRpgHeroPlanning.saveRecovery("ready");
