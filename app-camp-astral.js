@@ -39,7 +39,9 @@ window.FitnessRpgAstral = (() => {
     if (selected === "finish" ? typeof l.constellation !== "boolean" : l.constellation !== undefined) return false;
     if (selected === "egg" ? !count(l.incubation,5) : l.incubation !== undefined) return false;
     if (selected ? l.exchange?.seals !== 1 : l.exchange !== undefined) return false;
-    if (l.showcase !== undefined && (!Array.isArray(l.showcase) || l.showcase.length > 1
+    if (window.FitnessRpgTrophies) {
+      if (!window.FitnessRpgTrophies.validPins(camp)) return false;
+    } else if (l.showcase !== undefined && (!Array.isArray(l.showcase) || l.showcase.length > 1
       || l.showcase.some(k => k !== boss || !won(camp)))) return false;
     if (l.events !== undefined && (!record(l.events) || Object.keys(l.events).length > 50000
       || Object.entries(l.events).some(([k,id]) => k.length > 600 || !k.startsWith('["') || (id !== null && !known(id))))) return false;
@@ -179,6 +181,10 @@ window.FitnessRpgAstral = (() => {
     const l = next.legends;
     if (action === "finish" && typeof l.constellation === "boolean") {
       l.constellation = !l.constellation;
+    } else if (action === "pin" && window.FitnessRpgTrophies) {
+      const pins = window.FitnessRpgTrophies.toggle(profile,value || boss);
+      if (!pins) return false;
+      l.showcase = pins;
     } else if (action === "pin" && won(next)) {
       l.showcase = l.showcase?.length ? [] : [boss];
     } else if (action === "activate" && known(value) && rewards().hasFamiliar(value)) {

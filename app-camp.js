@@ -119,8 +119,10 @@ window.FitnessRpgCamp = (() => {
       style="color:${item.color || "#e4c08a"}">${item.art ? "" : item.mark || marks[item.slot]}</span></span>`;
   }
 
+  const campaignTrophy = programId => campaignTrophies.find(trophy => trophy.programId === programId);
+
   function programTrophyHtml(programId) {
-    const item = campaignTrophies.find(trophy => trophy.programId === programId);
+    const item = campaignTrophy(programId);
     if (!item) return "";
     const owned = state().getProfile()?.camp?.owned.includes(item.id);
     const dragon = dragonRewards[programId];
@@ -805,7 +807,7 @@ window.FitnessRpgCamp = (() => {
     for (let i=2;i<=limit;i++) ids.add("boss-gear-"+i);
     return [...ids].map(getItem).filter(Boolean);
   }
-  return { slots, itemOrigin, shopCatalog, getLevel, convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
+  return { slots, itemArtwork, campaignTrophy, itemOrigin, shopCatalog, getLevel, convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
     settle, nextDay, isDate, hasValidSave, resolveOvernight, mutate, getPurchaseDetails, getLevelItem, getTrophy, getTrophyForVictory,
     isEquipped, stepShop, stepTitle, avatar, fittingHtml, programTrophyHtml, getHeroTitle, getChallengeTitle, render };
 })();

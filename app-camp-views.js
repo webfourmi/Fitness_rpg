@@ -4,6 +4,7 @@ window.FitnessRpgCampViews = (() => {
   const camp = () => window.FitnessRpgCamp;
   const state = () => window.FitnessRpgState;
   const esc = text => window.FitnessRpgRender.escapeHtml(String(text));
+  const hall = window.FitnessRpgTrophies;
   const wardrobe = window.FitnessRpgWardrobe;
   const forge = window.FitnessRpgCampForge;
   const shop = window.FitnessRpgCampShop;
@@ -27,6 +28,7 @@ window.FitnessRpgCampViews = (() => {
     owner=state().getProfile()?.id;
     view=Object.hasOwn(titles,next)?next:"camp";
     if(view==="bag") wardrobe.reset();
+    if(view==="trophy") hall.reset();
     if(view==="forge") forge.reset(state().getProfile());
     if(view==="pet") refuge.reset(state().getProfile(),petId);
     pick="finish";preview=false;notice="";
@@ -63,10 +65,9 @@ window.FitnessRpgCampViews = (() => {
   }
   function campScene(p,box) {
     const active=window.FitnessRpgRewards.getFamiliarById(p.activeFamiliarId);
-    const pin=p.camp.legends.showcase?.length;
     const companion=active && p.camp.showFamiliar
       ? btn("view","pet",refuge.figure(p,active.id),'class="astral-pet-link" aria-label="Ouvrir le Refuge"'):"";
-    return [portrait()+companion+(pin?btn("view","trophy",'<img src="assets/badges/badge_dragonastral.webp" alt="Dragon Astral">','class="astral-pin"'):""),
+    return [portrait()+companion+hall.pins(p,btn),
       `<div class="astral-row"><strong>${esc(p.name)}</strong><span>${p.camp.gold} PO</span></div>
       <div class="astral-row">${btn("view","shop","Boutique",'class="astral-primary"')}${go("forge","La Forge")}</div>
       ${box?.status==="pending"?go("chest","Ouvrir le coffre du Dragon Astral"):
@@ -94,22 +95,10 @@ window.FitnessRpgCampViews = (() => {
       ${go("camp","Plus tard")}</div>
       ${btn("claim",id,"Confirmer · "+labels[id],'class="astral-primary"')}`];
   }
-  function trophyScene(p) {
-    const won=rules.won(p.camp);
-    const dates=state().getAllEntries().filter(e=>rules.sessionKey(e)===rules.boss)
-      .map(e=>e.date).filter(camp().isDate).sort();
-    const date=dates.length?dates[0].split("-").reverse().join("/"):"Date inconnue";
-    return [`<img class="astral-statue${won?"":" locked"}" src="assets/badges/badge_dragonastral.webp" alt="Dragon Astral">`,
-      `<div class="astral-row"><strong>Dragon Astral</strong><small>Tour du Mage · S4</small></div>
-       <p>${won?"Victoire · "+date:"Termine les trois séances essentielles de la semaine 4 et bats le Dragon Astral."}</p>
-       ${p.camp.owned.includes(rules.cape)?go("bag","Cape étoilée · Voir ma tenue"):""}
-       ${won?btn("pin","",p.camp.legends.showcase?.length?"Retirer du camp":"Exposer au camp"):btn("program","","Voir la Tour du Mage")}
-       ${btn("badges","","Tous mes badges")}`];
-  }
   function html(p) {
     if(owner!==p.id) reset();
     const box=rules.chest(p.camp);
-    const [image,body]=({forge:()=>forge.scene(p,btn),shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:()=>wardrobe.scene(p,btn),trophy:trophyScene,pet:()=>refuge.scene(p,btn)})[view](p,box);
+    const [image,body]=({forge:()=>forge.scene(p,btn),shop:()=>shop.scene(p,btn),camp:campScene,chest:chestScene,bag:()=>wardrobe.scene(p,btn),trophy:()=>hall.scene(p,btn),pet:()=>refuge.scene(p,btn)})[view](p,box);
     const status=`<div role="status">${esc(notice)}</div>`;
     return `<section class="astral" data-place="${view}" data-collection="${view==="shop" && shop.showingSets()}" data-revision="${p.camp.legends.revision}" data-bag-owner="${esc(p.id)}">
       <div class="astral-stage"><h2 tabindex="-1">${view==="shop" && shop.showingSets()?"Les collections":titles[view]}</h2>${image}</div>
@@ -118,7 +107,9 @@ window.FitnessRpgCampViews = (() => {
       <div class="astral-panel">${view==="bag"?status:""}${body}${view==="bag"?"":status}</div></section>`;
   }
   function handle(button) {
-    const {astral:action,value}=button.dataset;
+    const fieldName=button.dataset.hall;
+    const action=fieldName?"hall-"+fieldName:button.dataset.astral;
+    const value=fieldName?button.value:button.dataset.value;
     const p=state().getProfile();
     if (!p) return;
     if (action==="later" || action==="open") {
@@ -134,6 +125,11 @@ window.FitnessRpgCampViews = (() => {
     notice="";
     try {
       if (action==="view") reset(value,view==="chest" && value==="pet"?rules.dragon:undefined);
+      else if(action==="hall-open" && p.camp.legends.showcase?.includes(value)){
+        reset("trophy");hall.reset({key:value});
+      } else if(view==="trophy" && (action.startsWith("hall-") || action==="pin")){
+        notice=hall.handle(action,value,p,rev,button.closest(".astral")?.dataset.bagOwner);
+      }
       else if(view==="pet" && ["pet-pick","pet-page","look","form","name","activate"].includes(action)){
         const source=button.closest(".astral")?.querySelector("[data-refuge-id]")?.dataset.refugeId;
         const input=action==="name"?button.closest("details").querySelector("input").value:value;
@@ -162,7 +158,9 @@ window.FitnessRpgCampViews = (() => {
         document.querySelector("#campContent .camp-equipment")?.scrollIntoView({block:"start"});
         return;
       } else if (action==="program") {
-        window.FitnessRpgPrograms.openProgramDetail("tour-mage");return;
+        const fight=hall.catalog().get(value);
+        if(fight) window.FitnessRpgPrograms.openProgramDetail(fight.id,{weekNumber:fight.week});
+        return;
       } else if (["badges","familiars"].includes(action)) {
         window.FitnessRpgNavigation.openMobileDestination(action);return;
       } else if (action==="pick" && rules.chest(p.camp)?.options.includes(value)){
@@ -176,7 +174,7 @@ window.FitnessRpgCampViews = (() => {
         notice=action==="visibility"?camp().mutate(p.camp.showFamiliar?"familiar-hide":"familiar-show"):
           camp().mutate(action,value);
       } else {
-        notice=["finish","pin"].includes(action) && rules.customize(p,action,value,rev)?"Modification enregistrée.":"Choix indisponible.";
+        notice=action==="finish" && rules.customize(p,action,value,rev)?"Modification enregistrée.":"Choix indisponible.";
       }
     } catch {
       notice="Enregistrement impossible. Vérifie l’espace disponible et réessaie.";
@@ -184,7 +182,13 @@ window.FitnessRpgCampViews = (() => {
     camp().render();
     const root=document.querySelector("#campContent .astral");
     const focus=[...root.querySelectorAll("button")].find(b=>b.dataset.astral===action && b.dataset.value===value);
-    if (view==="bag" && action.startsWith("bag-")) {
+    if (view==="trophy" && action!=="view"){
+      const field=(fieldName && root.querySelector('[data-hall="'+fieldName+'"]')) || focus || root.querySelector(".hall-strip [aria-pressed=true]") || root.querySelector("h2");
+      field.focus({preventScroll:true});
+      if(notice) root.querySelector("[role=status]").scrollIntoView({block:"nearest"});
+      else if(["hall-open","hall-step","hall-select","hall-dragon","hall-clear"].includes(action)) root.scrollIntoView({block:"start"});
+      else field.scrollIntoView({block:"nearest"});
+    } else if (view==="bag" && action.startsWith("bag-")) {
       const field=action==="bag-edit"?root.querySelector("[data-bag-name]"):
         root.querySelector(".bag-detail .bag-star") || focus || root.querySelector('[data-astral="bag-cancel"]');
       (field || root.querySelector("h2")).focus({preventScroll:true});

@@ -351,6 +351,8 @@ window.FitnessRpgBackup.validateProfile = function validateProfile(profile, erro
 
   if (profile.camp !== undefined && window.FitnessRpgCamp && !window.FitnessRpgCamp.hasValidSave(profile.camp)) {
     errors.push("Les données du campement sont invalides.");
+  } else if (window.FitnessRpgTrophies && !window.FitnessRpgTrophies.verifiedPins(profile)) {
+    errors.push("Une statue exposée ne correspond à aucune victoire.");
   }
 
   if (profile.completedByDate !== undefined) {

@@ -2117,6 +2117,7 @@ window.FitnessRpgRender.getBadgeImagePath = function getBadgeImagePath(badge) {
   const rawName = String(badge?.imageId || badge?.title || badge?.id || "badge");
 
   const safeName = rawName
+    .replace(/œ/gi, "oe")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()

@@ -92,7 +92,9 @@ test("La reprise exige une victoire marquée, les anciens badges et la cape ne c
 });
 
 test("R07 à R09 • complément, planning et compagnon actif, reprise sur la cinquième séance",()=>{
-  const {p,r,state,win,choose,train,records}=setup();
+  const {p,r,state,win,choose,train,records,window:w}=setup();
+  // Le passage au niveau 2 pourrait aussi tirer Pyrolins avant l’éclosion.
+  w.FitnessRpgData.pickRandomFamiliar=()=>({familiar:w.FitnessRpgRewards.getFamiliarById("familier-03")});
   p.familiars=["familier-01","familier-02"];
   p.activeFamiliarId="familier-01";
   win();choose("egg");
@@ -119,6 +121,18 @@ test("R07 à R09 • complément, planning et compagnon actif, reprise sur la ci
   assert.equal(again.p.familiars.filter(id=>id===r.dragon).length,1);
   assert.equal(r.pet(again.p,"familier-02").sessions,4);
   assert.equal(r.pet(again.p,"familier-01").sessions,2);
+});
+
+test("R09 • Pyrolins déjà gagné au niveau 2 reste unique après éclosion et relecture",()=>{
+  const {p,r,win,choose,train,records,window:w}=setup();
+  w.FitnessRpgData.pickRandomFamiliar=()=>({familiar:w.FitnessRpgRewards.getFamiliarById(r.dragon)});
+  win();
+  assert.equal(p.levelFamiliarRewards["2"].familiarId,r.dragon);
+  choose("egg");
+  for(let i=0;i<5;i++)train("oeuf-"+i);
+  const again=setup(records);
+  assert.equal(again.p.camp.legends.incubation,5);
+  assert.equal(again.p.familiars.filter(item=>(item?.id || item)===r.dragon).length,1);
 });
 
 test("Le rang historique est conservé sans créer de séances fictives",()=>{

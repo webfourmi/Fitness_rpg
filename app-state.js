@@ -768,6 +768,12 @@ window.FitnessRpgState.resetProgramProgress = function resetProgramProgress(prog
     }
   });
 
+  // Une ancienne séance peut être la seule trace de cette victoire, sans badge ni droit.
+  if (profile.camp?.legends?.showcase?.length && window.FitnessRpgTrophies) {
+    const won = new Set(window.FitnessRpgTrophies.victories(profile).filter(row => row.won).map(row => row.key));
+    profile.camp.legends.showcase = profile.camp.legends.showcase.filter(key => won.has(key));
+  }
+
   if (profile.programComplements?.[programId]) {
     removedEntries += Object.keys(profile.programComplements[programId]).length;
     delete profile.programComplements[programId];

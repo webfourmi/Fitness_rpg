@@ -58,6 +58,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     const view = { page, profileId: state.getProfile()?.id || null };
     if (page === "camp") {
       view.campView = window.FitnessRpgCampViews?.current();
+      if (view.campView === "trophy") view.hall = window.FitnessRpgTrophies.snapshot();
       if (view.campView === "bag") view.bag = window.FitnessRpgWardrobe.snapshot();
       if (view.campView === "pet") view.companion = window.FitnessRpgCampRefuge.current();
       if (view.campView === "forge") view.forgeItem = document.querySelector("[data-forge-select]")?.value;
@@ -135,6 +136,7 @@ window.FitnessRpgNavigation.browserHistory = (() => {
     }
     if (page === "camp") {
       window.FitnessRpgCampViews?.reset(view.campView,view.companion);
+      if (view.campView === "trophy") window.FitnessRpgTrophies.reset(view.hall);
       if (view.campView === "bag") window.FitnessRpgWardrobe.reset(view.bag);
       if (view.campView === "shop") window.FitnessRpgCampShop.restore(view.shop);
       if (view.campView === "forge") window.FitnessRpgCampForge.reset(state.getProfile(),view.forgeItem);
@@ -1992,6 +1994,10 @@ window.FitnessRpgNavigation.handleDocumentInput = function handleDocumentInput(e
   const target = event.target;
   if (!(target instanceof Element)) return;
 
+  if (target.matches("#campContent select[data-hall]")) {
+    window.FitnessRpgCampViews.handle(target);
+    return;
+  }
   if (target.matches("#campContent [data-forge-select]")) {
     window.FitnessRpgCampViews.reset("forge");
     window.FitnessRpgCampForge.reset(window.FitnessRpgState.getProfile(),target.value);
@@ -2065,6 +2071,21 @@ window.FitnessRpgNavigation.init = function initNavigation() {
   document.addEventListener("input", window.FitnessRpgNavigation.handleDocumentInput);
   document.addEventListener("submit", (event) => window.FitnessRpgDragon?.handleMeasures?.(event));
   document.addEventListener("keydown", window.FitnessRpgNavigation.handleDocumentKeydown);
+  let swipe;
+  document.addEventListener("pointerdown", event => {
+    const stage = event.target.closest('.astral[data-place="trophy"] .astral-stage');
+    swipe = stage && !event.target.closest("button") && event.isPrimary && event.button===0
+      ? {stage,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
+  });
+  document.addEventListener("pointercancel", () => { swipe=null; });
+  document.addEventListener("pointerup", event => {
+    const start=swipe;
+    swipe=null;
+    if(!start?.stage.isConnected || event.pointerId!==start.id) return;
+    const dx=event.clientX-start.x, dy=event.clientY-start.y;
+    if(Math.abs(dx)>48 && Math.abs(dx)>Math.abs(dy)*1.5)
+      start.stage.querySelector('.hall-arrow[data-value="'+(dx<0?1:-1)+'"]')?.click();
+  });
   window.FitnessRpgNavigation.browserHistory.start();
 
   window.FitnessRpgNavigation.isInitialized = true;

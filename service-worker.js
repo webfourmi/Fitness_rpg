@@ -41,6 +41,7 @@ const CORE_ASSETS = [
   "./app-camp-forge.js?v=7.2.0",
   "./app-camp-shop.js?v=7.2.0",
   "./app-camp-wardrobe.js?v=7.2.0",
+  "./app-camp-trophies.js?v=7.2.0",
   "./app-camp-views.js?v=7.2.0",
   "./assets/equipements/tenue-dragon.webp",
   "./app-progress.js?v=7.2.0",

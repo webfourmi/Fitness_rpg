@@ -31,6 +31,7 @@ window.FitnessRpgApp.requiredModules = [
   "FitnessRpgCampForge",
   "FitnessRpgCampShop",
   "FitnessRpgWardrobe",
+  "FitnessRpgTrophies",
   "FitnessRpgCampViews",
   "FitnessRpgCollections",
   "FitnessRpgCamp",
@@ -677,7 +678,8 @@ window.FitnessRpgApp.applyDataUpdates = function applyDataUpdates() {
       programId: "maitre-flux",
       weekNumber: 2,
       target: 1,
-      imageId: "ventsinvisibles"
+      imageId: "ventsinvisibles",
+      image: "assets/badges/badge_sylphedesruines.webp"
     },
     {
       id: "flux-arcanes-mouvement",
@@ -688,7 +690,8 @@ window.FitnessRpgApp.applyDataUpdates = function applyDataUpdates() {
       programId: "maitre-flux",
       weekNumber: 3,
       target: 1,
-      imageId: "arcanesdumouvement"
+      imageId: "arcanesdumouvement",
+      image: "assets/badges/badge_gardiendesnuages.webp"
     },
     {
       id: "flux-dragon-astral",
