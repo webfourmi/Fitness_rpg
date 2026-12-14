@@ -1079,17 +1079,19 @@
     };
   };
 
-  Sport.trainingRecommendationHtml = function trainingRecommendationHtml(sport) {
+  Sport.trainingRecommendationHtml = function trainingRecommendationHtml(sport, { showDuration = true } = {}) {
     const advice = Sport.getTrainingRecommendation(sport);
     if (!advice) return "";
     if (advice.mode === "professional-review") {
       return '<p role="status">Demande un avis professionnel avant de commencer un nouveau programme ou d’augmenter l’effort. Suis les consignes qui te concernent.</p>';
     }
 
+    const time = advice.mode === "gradual-start"
+      ? `Commence progressivement, par des blocs faciles de ${advice.initialMinutes} min maximum selon ta tolérance.`
+      : showDuration ? `Temps disponible retenu pour la planification · ${advice.initialMinutes} min par séance.` : "";
+    if (!time && !advice.avoidImpact && !advice.includeBalance && !advice.limitations.length) return "";
     return `<ul aria-label="Repères pour ton entraînement">
-      <li>${advice.mode === "gradual-start"
-        ? `Commence progressivement, par des blocs faciles de ${advice.initialMinutes} min maximum selon ta tolérance.`
-        : `Temps disponible retenu pour la planification · ${advice.initialMinutes} min par séance.`}</li>
+      ${time ? `<li>${time}</li>` : ""}
       ${advice.avoidImpact ? "<li>Privilégie les activités sans sauts.</li>" : ""}
       ${advice.includeBalance ? "<li>Prévois du travail d’équilibre adapté, avec un appui stable si nécessaire.</li>" : ""}
       ${advice.limitations.length ? "<li>Adapte les mouvements concernés et passe ceux qui déclenchent une douleur.</li>" : ""}
@@ -1188,13 +1190,19 @@
     if (!profile) return null;
 
     Sport.ensureProfileData(profile);
+    const previous = profile.sportProfile;
     profile.sportProfile = Sport.normalizeSportProfile({
       ...profile.sportProfile,
       ...patch,
       lastUpdatedAt: State.nowIso?.() || new Date().toISOString()
     });
 
-    State.saveProfile?.();
+    try {
+      State.saveProfile?.();
+    } catch (error) {
+      profile.sportProfile = previous;
+      throw error;
+    }
     return profile.sportProfile;
   };
 
@@ -2753,7 +2761,6 @@
 
     Sport.pendingPerformanceDraft = null;
     Sport.renderPerformanceStatsCard();
-    Sport.renderSportProfilePanel();
 
     return record;
   };
@@ -2930,16 +2937,9 @@
       return;
     }
 
-    const preferenceInput = target.closest("#sportKneeFriendlyInput, #sportSmallSpaceInput");
-    if (preferenceInput) {
-      const card = preferenceInput.closest(".sport-preference-card");
-      card?.classList.toggle("selected", preferenceInput.checked);
-      return;
-    }
-
     if (target.closest("#clearTrainingProfileButton")) {
-      if (window.confirm("Effacer les renseignements complémentaires de ce formulaire sur cet appareil, y compris les disponibilités et la récupération ?")) {
-        State.updateSportProfile({ trainingProfile: null });
+      if (window.confirm("Effacer les jours disponibles, l’âge, les habitudes, les limitations et les mesures de ce formulaire ? Le journal et le matériel seront conservés.")) {
+        State.updateSportProfile({ trainingProfile: null, kneeFriendly: false });
         Sport.renderSportProfilePanel("Données complémentaires effacées.");
         document.querySelector("#sportTrainingFields summary")?.focus();
       }
@@ -2948,58 +2948,42 @@
 
     if (target.closest("#saveSportProfileButton")) {
       const panel = document.querySelector("#sportProfilePanel");
-      if (!panel) return;
-
-      const equipment = Array.from(
-        panel.querySelectorAll('input[name="sportEquipment"]:checked')
-      ).map((input) => input.value);
-
-      const trainingFields = panel.querySelector("#sportTrainingFields");
-      const invalid = [...panel.querySelectorAll("input[type=number]")].find((input) => !input.checkValidity());
+      const invalid = panel.querySelector('input[type="number"]:invalid');
       if (invalid) {
-        if (trainingFields.contains(invalid)) trainingFields.open = true;
+        const group = invalid.closest("details");
+        if (group) group.open = true;
         invalid.reportValidity();
         return;
       }
-      const trainingProfile = {
-        ageGroup: trainingFields.querySelector("#sportAgeGroup").value,
-        activity: trainingFields.querySelector("#sportHabitualActivity").value,
-        recovery: trainingFields.querySelector("#sportUsualRecovery").value,
-        availableDays: [...trainingFields.querySelectorAll('[name="sportAvailableDay"]:checked')].map((input) => input.value),
-        noImpact: trainingFields.querySelector("#sportNoImpact").checked,
-        medicalRestriction: trainingFields.querySelector("#sportMedicalRestriction").checked,
-        limitations: [...trainingFields.querySelectorAll('[name="sportLimitation"]:checked')].map((input) => input.value),
-        ...Object.fromEntries(measurements.map(([id]) => [id, trainingFields.querySelector(`#sportMeasure-${id}`).value]))
-      };
-      const hasTrainingData = Object.values(trainingProfile).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value));
-
       const focus = panel.querySelector("#heroPlanningFocus");
-      if (focus && !focus.value) {
-        panel.querySelector("#heroPlanningStatus").textContent = "Choisis un objectif sportif.";
+      const status = panel.querySelector("#heroPlanningStatus");
+      const activate = panel.querySelector("#sportUsePlan")?.checked ?? true;
+      if (activate && !focus.value) {
+        status.textContent = "Choisis une priorité sportive pour ton planning.";
         focus.focus();
         return;
       }
-      const savedSport = State.updateSportProfile?.({
-        trainingProfile: hasTrainingData ? trainingProfile : null,
-        level: panel.querySelector("#sportLevelSelect")?.value,
-        personalization: window.FitnessRpgPersonalization?.readProfile(panel),
-        sessionsPerWeek: Number(panel.querySelector("#sportSessionsInput")?.value || 3),
-        preferredDuration: Number(panel.querySelector("#sportDurationInput")?.value || 20),
-        equipment,
-        kneeFriendly: Boolean(panel.querySelector("#sportKneeFriendlyInput")?.checked),
-        smallSpace: Boolean(panel.querySelector("#sportSmallSpaceInput")?.checked)
-      });
-
-      if (focus) {
-        if (window.FitnessRpgHeroPlanning.saveSettings(focus.value, savedSport)) {
-          window.FitnessRpgNavigation.openPlanning();
+      const sport = readSportSettings(panel);
+      try {
+        if (focus.value) {
+          if (!window.FitnessRpgHeroPlanning.saveSettings(focus.value, sport, { saveSport: true, activate })) {
+            status.textContent = "Enregistrement impossible. Tes réglages précédents sont conservés.";
+            status.focus();
+            return;
+          }
         } else {
-          panel.querySelector("#heroPlanningStatus").textContent = "La priorité sportive n’a pas pu être enregistrée. Réessaie.";
+          State.updateSportProfile(sport);
         }
+      } catch (error) {
+        status.textContent = "Enregistrement impossible. Vérifie le stockage de cet appareil.";
+        status.focus();
         return;
       }
-      Sport.renderSportProfilePanel("Profil sportif enregistré.");
-      document.querySelector("#saveSportProfileButton")?.focus();
+      if (activate) window.FitnessRpgNavigation.openPlanning();
+      else {
+        Sport.renderSportProfilePanel("Profil sportif enregistré.");
+        panel.querySelector("#heroPlanningStatus").focus();
+      }
     }
   });
 
@@ -3070,7 +3054,7 @@
   }
 
   // ------------------------------------------------------------
-  // Profil sportif dans le menu Héros
+  // Paramètres communs au héros, au planning et à la première ouverture
   // ------------------------------------------------------------
 
   Sport.promptForSportProfile = function promptForSportProfile() {
@@ -3083,170 +3067,208 @@
     dialog.addEventListener("close", () => {
       if (dialog.returnValue !== "edit") return;
 
-      window.FitnessRpgNavigation.openHeroMenu();
-      const trainingFields = document.querySelector("#sportTrainingFields");
-      if (trainingFields) trainingFields.open = true;
-      document.querySelector("#sportLevelSelect")?.focus();
+      window.FitnessRpgNavigation.openMobileDestination("sport-settings");
+      document.querySelector("#heroPlanningFocus")?.focus();
     }, { once: true });
     dialog.showModal();
   };
 
-  Sport.renderSportProfilePanel = function renderSportProfilePanel(feedback = "") {
-    const settings = State.getPage?.() === "sport-settings";
-    const page = document.querySelector(settings ? "#pageSportSettings" : "#pageHeroMenu");
-    const profile = State.getProfile?.();
+  function readSportSettings(panel) {
+    const field = id => panel.querySelector("#" + id);
+    const checked = name => [...panel.querySelectorAll(`[name="${name}"]:checked`)].map(input => input.value);
+    const sport = State.getSportProfile();
+    const kneeFriendly = field("sportKneeFriendlyInput").checked;
+    const trainingProfile = {
+      ageGroup: field("sportAgeGroup").value,
+      activity: field("sportHabitualActivity").value,
+      recovery: field("sportUsualRecovery").value,
+      availableDays: checked("sportAvailableDay"),
+      noImpact: field("sportNoImpact").checked,
+      medicalRestriction: field("sportMedicalRestriction").checked,
+      limitations: checked("sportLimitation"),
+      ...Object.fromEntries(measurements.map(([id]) => [id, field("sportMeasure-" + id).value]))
+    };
+    // Les anciennes versions ont enregistré les genoux à deux endroits.
+    // Un seul choix pilote les deux lecteurs, sans modifier un profil à l'ouverture.
+    if (kneeFriendly && sport.trainingProfile?.limitations.includes("knees")) trainingProfile.limitations.push("knees");
+    const hasTrainingData = Object.values(trainingProfile).some(value => Array.isArray(value) ? value.length : Boolean(value));
+    const sessions = Number(field("sportSessionsInput").value);
+    return Sport.normalizeSportProfile({
+      ...sport, trainingProfile: hasTrainingData ? trainingProfile : null,
+      level: field("sportLevelSelect").value,
+      personalization: window.FitnessRpgPersonalization.readProfile(panel),
+      sessionsPerWeek: sessions === 3 && sport.sessionsPerWeek > 3 ? sport.sessionsPerWeek : sessions,
+      preferredDuration: Number(field("sportDurationInput").value),
+      equipment: checked("sportEquipment"), kneeFriendly,
+      smallSpace: field("sportSmallSpaceInput").checked
+    });
+  }
 
-    if (!page || !profile) return;
-
-    Sport.ensureProfileData(profile);
-    const sport = profile.sportProfile;
-    const history = profile.performanceHistory.slice(0, 3);
-
-    let panel = document.querySelector("#sportProfilePanel");
-    if (!panel) {
-      panel = document.createElement("section");
-      panel.id = "sportProfilePanel";
-      panel.className = "sport-profile-card card";
-    }
-    page.appendChild(panel);
-
-    const equipment = new Set(sport.equipment || []);
+  function refreshSportSettings(panel) {
+    const field = id => panel.querySelector("#" + id);
+    const focus = field("heroPlanningFocus").value;
+    const secondary = field("personalSecondary");
+    if (focus && secondary.value === focus) secondary.value = "";
+    for (const option of secondary.options) option.hidden = option.disabled = Boolean(focus && option.value === focus);
+    const sport = readSportSettings(panel);
+    const pref = sport.personalization;
     const training = sport.trainingProfile;
-    const options = (choices, selected) => `<option value="">Non renseigné</option>
-      ${Object.entries(choices).map(([id, label]) => `<option value="${id}" ${id === selected ? "selected" : ""}>${label}</option>`).join("")}`;
+    const hero = window.FitnessRpgHeroPlanning;
+    const duration = field("sportDurationInput");
+    const slots = hero.sessionSlots(sport);
+    const dayNames = Object.values(availabilityDays);
+    const dates = slots => slots.map(i => dayNames[i].slice(0,3).toLowerCase()).join(" · ");
+    const active = field("sportUsePlan")?.checked ?? true;
+    const count = (n, one, many) => n ? n + " " + (n === 1 ? one : many) : "Aucun";
+    const note = (id, value) => { field(id).textContent = value; };
+    note("sportEquipmentSummary", count(sport.equipment.length, "objet", "objets"));
+    note("sportExclusionSummary", count(pref.excludedExerciseIds.length, "exercice", "exercices"));
+    note("sportAffinitySummary", [secondary.value && secondary.selectedOptions[0].textContent,
+      pref.styles.length && count(pref.styles.length, "activité", "activités")].filter(Boolean).join(" · ") || "À choisir");
+    note("sportFormSummary", field("personalPhysical").selectedOptions[0].textContent);
+    const limits = Object.entries(limitations).filter(([id]) => id === "knees" ? sport.kneeFriendly : training?.limitations.includes(id)).map(([,label]) => label);
+    if (training?.noImpact) limits.push("Sans saut");
+    if (sport.smallSpace) limits.push("Espace réduit");
+    note("sportLimitsSummary", training?.medicalRestriction ? "Avis requis" : limits.join(" · ") || field("personalPosition").selectedOptions[0].textContent);
+    note("saveSportProfileButton", active ? "Enregistrer et voir mon planning" : "Enregistrer mon profil");
+    field("sportAdvice").innerHTML = Sport.trainingRecommendationHtml(sport, { showDuration: false });
+    const preview = field("sportWeekPreview");
+    if (training?.medicalRestriction || !duration.validity.valid || !focus) {
+      preview.textContent = training?.medicalRestriction ? "Planning en attente d’un avis professionnel."
+        : !duration.validity.valid ? "Indique une durée de 5 à 180 minutes." : "Choisis une priorité pour voir ta semaine type.";
+      return;
+    }
+    const program = hero.previewSettings(focus, sport);
+    const next = program?.workout;
+    const missing = Math.min(3, sport.sessionsPerWeek) - slots.essentials.length;
+    const remaining = pref.optionalCount - slots.extras.length;
+    const estimate = Math.max(1, Math.round(next?.actualMinutes || 0));
+    const lines = [
+      `<strong>${Render.escapeHtml(program?.title || "Semaine type")}</strong>`,
+      `${slots.essentials.length === 1 ? "Essentielle" : "Essentielles"} · ${dates(slots.essentials)}`,
+      slots.extras.length ? `${slots.extras.length === 1 ? "Facultative" : "Facultatives"} · ${dates(slots.extras)}` : "",
+      missing ? "Pas assez de jours pour toutes les essentielles. Les autres restent accessibles sans date." : "",
+      remaining ? "Créneaux insuffisants pour toutes les facultatives." : "",
+      !next ? "Essentielles terminées pour cette semaine." : next.restricted ? "Adaptation suspendue par le coach."
+        : !next.exercises.length ? Render.escapeHtml(next.coachNote)
+        : `Prochaine séance · environ ${estimate} min`,
+      next?.exercises.length && next.actualMinutes < sport.preferredDuration * .7
+        ? "La durée choisie est un maximum. Le programme peut prévoir une séance plus courte." : "",
+      next?.exercises.length ? [next.substitutions && count(next.substitutions, "variante retenue", "variantes retenues"),
+        next.omitted && count(next.omitted, "mouvement écarté", "mouvements écartés")].filter(Boolean).join(" · ") : ""
+    ];
+    preview.innerHTML = lines.filter(Boolean).map(line => `<span>${line}</span>`).join("");
+  }
 
+  function filterExercises(panel, text) {
+    const fold = value => value.toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const query = fold(text.trim());
+    let found = false;
+    for (const label of panel.querySelectorAll("#personalExcluded label")) {
+      label.hidden = !fold(label.textContent).includes(query);
+      if (!label.hidden) found = true;
+    }
+    panel.querySelector("#personalNoResults").hidden = found;
+  }
+
+  Sport.renderSportProfilePanel = function renderSportProfilePanel(feedback = "") {
+    const panel = document.querySelector("#sportProfilePanel");
+    if (State.getPage() !== "sport-settings" || !panel || !State.hasProfile()) return;
+    const sport = State.getSportProfile();
+    const equipment = new Set(sport.equipment);
+    const training = sport.trainingProfile;
+    const hero = window.FitnessRpgHeroPlanning;
+    const active = hero.isPersonalized();
+    const personal = window.FitnessRpgPersonalization.profileHtml(sport);
+    const options = (choices, selected) => Object.entries(choices).map(([id, label]) =>
+      `<option value="${id}" ${id === selected ? "selected" : ""}>${label}</option>`).join("");
+    const optional = (choices, selected) => `<option value="">Non renseigné</option>${options(choices, selected)}`;
+    const checks = training?.limitations || [];
+    const detail = (title, hint, body, id = "") => `<details class="sport-equipment-details" ${id ? `id="${id}"` : ""}>
+      <summary>${title}${hint ? `<span id="${hint}"></span>` : ""}</summary><div class="sport-detail-body">${body}</div></details>`;
     panel.innerHTML = `
       <div class="sport-profile-heading">
-        <div>
-          <p class="eyebrow">Profil sportif</p>
-          <h2>Ton entraînement</h2>
-        </div>
-        <span class="status-chip">${Sport.levels[sport.level]}</span>
+        <h1 id="sportSettingsTitle">Mon entraînement</h1>
+        <button type="button" class="ghost-btn" data-mobile-destination="${active ? "planning" : "hero-menu"}">${active ? "Retour au planning" : "Retour au héros"}</button>
       </div>
-
-      ${settings ? window.FitnessRpgHeroPlanning.controlsHtml() : ""}
-      <div class="sport-profile-grid">
-        <label>
-          Niveau technique
-          <select id="sportLevelSelect">
-            ${Object.entries(Sport.levels).map(([id, label]) => `
-              <option value="${id}" ${sport.level === id ? "selected" : ""}>${label}</option>
-            `).join("")}
-          </select>
-        </label>
-
-        <div>
-          <span>Objectif du héros</span>
-          <p>${Render.escapeHtml(window.FitnessRpgConfig?.getGoalById?.(State.getGoalId?.())?.title || "À choisir")}</p>
-          <button class="secondary-btn" type="button" data-mobile-destination="goal">Modifier l’objectif</button>
+      ${active ? "" : `<label class="sport-check"><input type="checkbox" id="sportUsePlan">Activer le planning personnalisé</label>`}
+      <div class="sport-profile-grid sport-basics">
+        ${hero.controlsHtml()}
+        <label>Niveau technique<select id="sportLevelSelect">${options(Sport.levels, sport.level)}</select></label>
+        <label>Durée max. (min)<input id="sportDurationInput" type="number" inputmode="numeric" min="5" max="180" required step="1" value="${sport.preferredDuration}"></label>
+        ${personal.intensity}
+      </div>
+      <p id="heroPlanningStatus" role="status" tabindex="-1">${feedback}</p>
+      <div class="sport-week">
+        <h2>Ma semaine</h2>
+        <div class="sport-profile-grid sport-frequency">
+          <label>Essentielles<select id="sportSessionsInput">${options({1:"1 séance",2:"2 séances",3:"3 séances"}, String(Math.min(3, sport.sessionsPerWeek)))}</select></label>
+          ${personal.optional}
         </div>
-
-        <label>
-          Séances / semaine
-          <input id="sportSessionsInput" type="number" min="1" max="7" step="1" value="${sport.sessionsPerWeek}">
-        </label>
-
-        <label>
-          Durée préférée
-          <div class="sport-duration-input">
-            <input id="sportDurationInput" type="number" min="5" max="180" step="1" value="${sport.preferredDuration}">
-            <span>min</span>
+        <fieldset><legend>Jours disponibles</legend>
+          <div class="sport-days">${Object.entries(availabilityDays).map(([id,label]) =>
+            `<label><input type="checkbox" name="sportAvailableDay" aria-label="${label}" value="${id}" ${training?.availableDays.includes(id) ? "checked" : ""}><span>${label.slice(0,2)}</span></label>`).join("")}</div>
+          <p>Sans sélection, tous les jours sont possibles.</p>
+        </fieldset>
+        <div class="sport-preview">
+          <span class="eyebrow">Semaine type</span>
+          <div id="sportWeekPreview" aria-live="polite" aria-atomic="true"></div>
+        </div>
+      </div>
+      <div class="sport-groups">
+        ${detail("Forme et récupération", "sportFormSummary", `
+          <p>Le niveau technique détermine les mouvements proposés. La condition physique ajuste la quantité de travail.</p>
+          <div class="sport-profile-grid">
+            ${personal.physical}
+            <label>Activité habituelle<select id="sportHabitualActivity">${optional(activityLevels, training?.activity)}</select></label>
+            <label>Récupération habituelle<select id="sportUsualRecovery">${optional(recoveryLevels, training?.recovery)}</select></label>
+            <label>Tranche d’âge adulte<select id="sportAgeGroup">${optional(ageGroups, training?.ageGroup)}</select></label>
+          </div>`, "sportTrainingFields")}
+        ${detail("Mouvements et limites", "sportLimitsSummary", `
+          <div class="sport-profile-grid">${personal.position}</div>
+          <div class="sport-choices">
+            <label><input id="sportNoImpact" type="checkbox" ${training?.noImpact ? "checked" : ""}>Sans saut</label>
+            <label><input id="sportSmallSpaceInput" type="checkbox" ${sport.smallSpace ? "checked" : ""}>Espace réduit</label>
           </div>
-        </label>
-      </div>
-
-      <div class="sport-training-preferences" aria-label="Préférences d’entraînement">
-        <label class="sport-preference-card ${sport.kneeFriendly ? "selected" : ""}">
-          <input id="sportKneeFriendlyInput" type="checkbox" ${sport.kneeFriendly ? "checked" : ""}>
-          <span aria-hidden="true">🦵</span>
-          <strong>Genoux sensibles</strong>
-          <small>Privilégier les variantes assistées déjà validées.</small>
-        </label>
-
-        <label class="sport-preference-card ${sport.smallSpace ? "selected" : ""}">
-          <input id="sportSmallSpaceInput" type="checkbox" ${sport.smallSpace ? "checked" : ""}>
-          <span aria-hidden="true">↔️</span>
-          <strong>Espace réduit</strong>
-          <small>Éviter les déplacements quand une variante existe.</small>
-        </label>
-      </div>
-
-      <details class="sport-equipment-details">
-        <summary>Matériel disponible <span>${equipment.size || "Aucun"}</span></summary>
-        <div class="sport-equipment-grid">
+          <fieldset><legend>Zones ou capacités à ménager</legend><div class="sport-choices">
+            ${Object.entries(limitations).map(([id, label]) => `<label><input type="checkbox" ${id === "knees" ? 'id="sportKneeFriendlyInput"' : 'name="sportLimitation"'} value="${id}"
+              ${(checks.includes(id) || (id === "knees" && sport.kneeFriendly)) ? "checked" : ""}>${label}</label>`).join("")}
+          </div></fieldset>
+          <label class="sport-check"><input id="sportMedicalRestriction" type="checkbox" ${training?.medicalRestriction ? "checked" : ""}>Restriction médicale ou fragilité nécessitant un avis</label>`)}
+        ${detail("Matériel disponible", "sportEquipmentSummary", `<div class="sport-equipment-grid">
           ${Sport.equipmentOptions.map(([id, label, image]) => `
             <label class="sport-equipment-card ${equipment.has(id) ? "selected" : ""} ${image ? "" : "sport-equipment-card-text"}">
-              <input
-                type="checkbox"
-                name="sportEquipment"
-                value="${id}"
-                ${equipment.has(id) ? "checked" : ""}
-              >
+              <input type="checkbox" name="sportEquipment" value="${id}" ${equipment.has(id) ? "checked" : ""}>
               ${image ? `<span class="sport-equipment-visual">
-                <img src="${image}" alt="" loading="lazy">
-                <span class="sport-equipment-check" aria-hidden="true">✓</span>
+                <img src="${image}" alt="" loading="lazy"><span class="sport-equipment-check" aria-hidden="true">✓</span>
               </span>` : ""}
               <span class="sport-equipment-name">${label}</span>
-            </label>
-          `).join("")}
-        </div>
-      </details>
-
-      <details id="sportTrainingFields" class="sport-equipment-details" ${training ? "open" : ""}>
-        <summary>Habitudes, disponibilités et limitations <span>Facultatif</span></summary>
-        <p class="muted">Ces données sont conservées sur cet appareil et incluses dans tes sauvegardes.</p>
-        <div class="sport-profile-grid">
-          <label>Tranche d’âge adulte <select id="sportAgeGroup">${options(ageGroups, training?.ageGroup)}</select></label>
-          <label>Activité habituelle <select id="sportHabitualActivity">${options(activityLevels, training?.activity)}</select></label>
-          <label>Récupération habituelle <select id="sportUsualRecovery">${options(recoveryLevels, training?.recovery)}</select></label>
-        </div>
-        <fieldset>
-          <legend>Jours habituellement disponibles</legend>
-          ${Object.entries(availabilityDays).map(([id, label]) =>
-            `<label><input name="sportAvailableDay" value="${id}" type="checkbox" ${training?.availableDays.includes(id) ? "checked" : ""}> ${label}</label>`
-          ).join(" ")}
-        </fieldset>
-        <fieldset>
-          <legend>Préférences et limitations</legend>
-          <label><input id="sportNoImpact" type="checkbox" ${training?.noImpact ? "checked" : ""}> Activités sans sauts</label><br>
-          <label><input id="sportMedicalRestriction" type="checkbox" ${training?.medicalRestriction ? "checked" : ""}> Restriction médicale ou fragilité nécessitant un avis</label><br>
-          ${Object.entries(limitations).map(([id, label]) =>
-            `<label><input name="sportLimitation" value="${id}" type="checkbox" ${training?.limitations.includes(id) ? "checked" : ""}> ${label}</label>`
-          ).join(" ")}
-        </fieldset>
-        <div class="sport-profile-grid">
+            </label>`).join("")}
+        </div>`)}
+        ${detail("Activités et objectif secondaire", "sportAffinitySummary", personal.affinities, "personalizationFields")}
+        ${detail("Exercices à exclure", "sportExclusionSummary", personal.exclusions)}
+        ${detail("Mesures facultatives", "", `<div class="sport-profile-grid">
           ${measurements.map(([id, label]) =>
             `<label>${label}<input id="sportMeasure-${id}" type="number" inputmode="decimal" min="1" max="500" step="any" value="${training?.[id] ?? ""}"></label>`
-          ).join("")}
-        </div>
-        ${training ? '<button id="clearTrainingProfileButton" class="secondary-btn" type="button">Effacer ces données</button>' : ""}
-      </details>
-
-      ${window.FitnessRpgPersonalization?.profileHtml(sport) || ""}
-      ${Sport.trainingRecommendationHtml(sport)}
-      <p class="muted">Arrête immédiatement l’effort en cas de douleur thoracique, de malaise ou d’essoufflement inhabituel. Si les signes sont intenses, associés ou persistent, appelle le 15 ou le 112 en France.</p>
-      <p role="status">${feedback}</p>
-      <button id="saveSportProfileButton" class="primary-btn" type="button">
-        ${settings ? "Enregistrer et revenir au planning" : "Enregistrer le profil sportif"}
-      </button>
-
-      <div class="sport-recent-performance">
-        <div class="sport-recent-heading">
-          <strong>Dernières séances</strong>
-          <small>${profile.performanceHistory.length} enregistrée${profile.performanceHistory.length > 1 ? "s" : ""}</small>
-        </div>
-
-        ${history.length
-          ? history.map((item) => Sport.performanceRowHtml(item)).join("")
-          : `<p class="muted">Tes performances apparaîtront ici après tes prochaines séances.</p>`
-        }
+          ).join("")}</div><p>Ces données sont conservées sur cet appareil et incluses dans tes sauvegardes.</p>`)}
       </div>
+      <div id="sportAdvice"></div>
+      <button id="saveSportProfileButton" class="primary-btn" type="button">Enregistrer</button>
+      <p class="muted">Arrête immédiatement l’effort en cas de douleur thoracique, de malaise ou d’essoufflement inhabituel. Si les signes sont intenses, associés ou persistent, appelle le 15 ou le 112 en France.</p>
+      ${training || sport.kneeFriendly ? '<details class="sport-data"><summary>Gérer mes données complémentaires</summary><p>Disponibilités, habitudes, âge, limitations et mesures du profil.</p><button id="clearTrainingProfileButton" class="secondary-btn" type="button">Effacer ces données</button></details>' : ""}
     `;
-
-    const priority = panel.querySelector("#heroPlanningFocus");
-    priority?.addEventListener("change", () => {
-      panel.querySelector("#heroPlanningStatus").textContent = window.FitnessRpgHeroPlanning.updatePriority(priority.value);
-    });
+    panel.oninput = ({ target }) => {
+      if (target.id === "personalSearch") filterExercises(panel, target.value);
+      else if (target.type === "number") refreshSportSettings(panel);
+    };
+    panel.onchange = ({ target }) => {
+      if (target.id === "personalSearch") return;
+      const status = panel.querySelector("#heroPlanningStatus");
+      status.textContent = target.id === "heroPlanningFocus" && active
+        ? hero.updatePriority(target.value) : "";
+      refreshSportSettings(panel);
+    };
+    refreshSportSettings(panel);
   };
 
   Sport.performanceRowHtml = function performanceRowHtml(item) {
@@ -3269,15 +3291,6 @@
       </article>
     `;
   };
-
-  const originalRenderHeroMenu = Render.renderHeroMenu;
-  if (typeof originalRenderHeroMenu === "function") {
-    Render.renderHeroMenu = function renderHeroMenuWithSportProfile() {
-      const result = originalRenderHeroMenu.apply(Render, arguments);
-      Sport.renderSportProfilePanel();
-      return result;
-    };
-  }
 
   // ------------------------------------------------------------
   // Carte performance dans Statistiques
@@ -3328,7 +3341,6 @@
   if (typeof originalRenderAll === "function") {
     Render.renderAll = function renderAllWithSport() {
       const result = originalRenderAll.apply(Render, arguments);
-      Sport.renderSportProfilePanel();
       Sport.renderPerformanceStatsCard();
       Sport.installGuidedPerformanceButton();
       Sport.renderLivingCoachCard?.();
@@ -3348,7 +3360,6 @@
     }
 
     Sport.installSummaryObserver();
-    Sport.renderSportProfilePanel();
     Sport.renderPerformanceStatsCard();
     Sport.installGuidedPerformanceButton();
     Sport.renderLivingCoachCard?.();

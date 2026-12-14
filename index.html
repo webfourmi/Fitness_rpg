@@ -352,6 +352,8 @@
         <p id="heroMenuSummary" class="muted">Consulte ou modifie ton héros.</p>
 
         <div class="hero-menu-actions">
+          <button data-mobile-destination="sport-settings" class="secondary-btn" type="button">Mes paramètres sportifs</button>
+          <button id="heroMenuGoal" data-mobile-destination="goal" class="secondary-btn" type="button">Objectif du héros</button>
           <button data-camp-action="open" class="secondary-btn" type="button">Campement et apparence</button>
           <button id="editHeroProfileButton" class="primary-btn" type="button">Modifier le héros</button>
           <button id="openBackupFromHeroMenuButton" class="secondary-btn" type="button">Sauvegarde</button>
@@ -362,6 +364,7 @@
           Créer un nouveau héros supprimera le profil actuel de cet appareil après confirmation.
         </p>
       </section>
+      <section id="heroRecentSessions" class="sport-recent-performance card"></section>
     </main>
 
     <main id="pageCamp" class="app-page hidden" data-page="camp">
@@ -410,10 +413,7 @@
     </main>
 
     <main id="pageSportSettings" class="app-page hidden" data-page="sport-settings">
-      <section class="page-header card">
-        <h1>Mes paramètres sportifs</h1>
-        <button type="button" class="secondary-btn" data-mobile-destination="planning">Retour au planning</button>
-      </section>
+      <section id="sportProfilePanel" class="sport-profile-card card" aria-labelledby="sportSettingsTitle"></section>
     </main>
 
     <main id="pageProgression" class="app-page page-progression hidden" data-page="progression">

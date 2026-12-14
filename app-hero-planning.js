@@ -71,34 +71,52 @@
     const priorProgram = previous?.focus === focus && config.getProgramById(previous.programId);
     // Un premier choix de priorité peut précéder le réglage du niveau. Ne pas
     // figer ce premier calcul tant que la campagne n'a pas commencé.
-    const continuing = window.FitnessRpgPersonalization && priorProgram
+    const personal = window.FitnessRpgPersonalization;
+    const continuing = personal && priorProgram
       && (!dragonSelected || dragonLevels.includes(previous.programId))
-      && (dragonSelected || config.getProgramTier(priorProgram) === sport.level
+      && (dragonSelected || Programs.getRepeatWeek(previous.programId)
         || State.getActiveProgramSession()?.programId === previous.programId
         || State.getAllEntries().some(entry => entry.programId === previous.programId))
       && !State.isGoalProgramComplete(previous.programId) && previous.programId;
-    const legacyStage = window.FitnessRpgPersonalization && !previous && planning().enabled() && focus === "perte-poids"
+    const legacyStage = personal && !previous && planning().enabled() && focus === "perte-poids"
       ? planning().currentStage().id : null;
-    return continuing || legacyStage || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
-      || available.at(-1)?.id || goal?.recommendedProgramId;
+    const retained = continuing || legacyStage || dragonNext;
+    if (retained) return retained;
+    const pending = available.filter(program => !Programs.getProgramProgressDetails(program.id).campaignComplete);
+    if (personal && pending.length > 1) {
+      // À priorité et niveau équivalents, préférer une première séance réalisable
+      // avec les contraintes réelles, sans toucher aux exercices du catalogue.
+      const styles = personal.preferences(sport).styles;
+      const score = program => (program.id === "cavalier-route" && !sport.equipment.includes("bicycle") ? -2 : 0)
+        + Number(styles.includes(personal.programStyle(program.id)));
+      pending.sort((a,b) => score(b) - score(a));
+      const compatible = pending.find(({id}) => {
+        const { weekNumber, pending: days } = programWeek(id);
+        return days.length && personal.adapt(id, days[0], { focus, sport, weekNumber })?.exercises.length;
+      });
+      if (compatible) return compatible.id;
+    }
+    return pending[0]?.id || available.at(-1)?.id || goal?.recommendedProgramId;
   }
 
-  function saveSettings(focus, sport) {
+  function saveSettings(focus, sport, { saveSport = false, activate = true } = {}) {
     const profile = State.getProfile();
     const programId = programFor(focus, sport);
     if (!programId) return false;
     const previous = profile.heroPlanning;
     const previousSettings = {
       heroPlanning: previous, planningMode: profile.planningMode,
-      weightPlanningEnabled: profile.weightPlanningEnabled, updatedAt: profile.updatedAt
+      weightPlanningEnabled: profile.weightPlanningEnabled, updatedAt: profile.updatedAt, sportProfile: profile.sportProfile
     };
+    // Un seul enregistrement pour le formulaire et le calcul du programme.
+    if (saveSport) profile.sportProfile = { ...sport, lastUpdatedAt: State.nowIso() };
     profile.heroPlanning = {
       goalId: State.getGoalId(), focus, programId,
       ...(previous?.focus === focus && previous.complements && { complements: previous.complements }),
       ...(previous?.focus === focus && previous.dragonComplements && { dragonComplements: previous.dragonComplements })
     };
-    profile.planningMode = "personalized";
-    profile.weightPlanningEnabled = false;
+    profile.planningMode = activate ? "personalized" : "standard";
+    if (activate) profile.weightPlanningEnabled = false;
     try {
       State.saveProfile();
       return true;
@@ -434,8 +452,28 @@
       <label>Priorité sportive <select id="heroPlanningFocus" aria-describedby="heroPlanningStatus">
       <option value="" disabled ${preferred ? "" : "selected"}>Choisir une priorité</option>
       ${Rules.goalIds.map((id) => `<option value="${id}" ${id === preferred ? "selected" : ""}>${escape(Rules.getRule(id, "beginner").title)}</option>`).join("")}
-      </select></label>
-      <p id="heroPlanningStatus" role="status"></p>`;
+      </select></label>`;
+  }
+
+  function programWeek(id) {
+    const repeat = id && Programs.getRepeatWeek(id);
+    const weekNumber = id ? (repeat?.weekNumber || Programs.getPlanningBossWeekNumber(id)) : 1;
+    const done = id ? Programs.getCompletedProgramWeekDays(id, weekNumber) : new Set();
+    const essential = id ? Programs.getProgramDaysForWeek(id, weekNumber).filter((day) => !day.optional)
+      .map((day) => Programs.getProgramDay(id, day.day, weekNumber)) : [];
+    const pending = essential.filter((day) => repeat ? Number(day.day) >= Number(repeat.nextDay) : !done.has(Number(day.day)));
+    return { repeat, weekNumber, done, essential, pending };
+  }
+
+  function previewSettings(focus, sport) {
+    const id = programFor(focus, sport);
+    if (!id) return null;
+    const { weekNumber, pending } = programWeek(id);
+    const next = pending[0];
+    return {
+      title: Programs.getProgram(id)?.title,
+      workout: next && window.FitnessRpgPersonalization.adapt(id, next, { focus, sport, weekNumber })
+    };
   }
 
   function render(summary, grid, optionalSection) {
@@ -445,12 +483,7 @@
     const checked = assess(sport);
     const id = primaryProgramId();
     const program = Programs.getProgram(id);
-    const repeat = id && Programs.getRepeatWeek(id);
-    const weekNumber = id ? (repeat?.weekNumber || Programs.getPlanningBossWeekNumber(id)) : 1;
-    const done = id ? Programs.getCompletedProgramWeekDays(id, weekNumber) : new Set();
-    const essential = id ? Programs.getProgramDaysForWeek(id, weekNumber).filter((day) => !day.optional)
-      .map((day) => Programs.getProgramDay(id, day.day, weekNumber)) : [];
-    const pending = essential.filter((day) => repeat ? Number(day.day) >= Number(repeat.nextDay) : !done.has(Number(day.day)));
+    const { repeat, weekNumber, done, essential, pending } = programWeek(id);
     const boss = id && Programs.getProgramBoss(id, weekNumber);
     const bossUnlocked = boss && !repeat && Programs.isProgramBossUnlocked(id, weekNumber);
     const bossDefeated = boss && State.getAllEntries().some((entry) => entry.type === "program-boss"
@@ -521,10 +554,13 @@
       + pendingOptional.slice(slots.extras.length).map((session) => `<div>${optionalCard(session)}</div>`).join("") : "";
     if (optionalSection && optionalHtml) optionalSection.innerHTML = optionalHtml;
     const priority = Rules.getRule(saved.focus, "beginner").title;
+    const goal = window.FitnessRpgConfig.getGoalById(State.getGoalId())?.title;
+    const secondary = window.FitnessRpgPersonalization?.preferences(sport).secondaryGoal;
+    const secondaryTitle = secondary && Rules.getRule(secondary, sport.level).title;
     summary.innerHTML = `<div class="planning-compact-header"><strong>${escape(program?.title || "Aucun programme actif")}</strong>
       <span>Priorité sportive · ${escape(priority)}</span>
-      ${window.FitnessRpgPersonalization ? `<span>Objectif du héros · ${escape(window.FitnessRpgConfig.getGoalById(State.getGoalId())?.title || "")}</span>
-      ${window.FitnessRpgPersonalization.preferences(sport).secondaryGoal ? `<span>Objectif secondaire · ${escape(Rules.getRule(window.FitnessRpgPersonalization.preferences(sport).secondaryGoal, sport.level).title)}</span>` : ""}` : ""}
+      ${goal && goal !== priority && window.FitnessRpgPersonalization ? `<span>Objectif du héros · ${escape(goal)}</span>` : ""}
+      ${secondaryTitle && secondaryTitle !== goal ? `<span>Objectif secondaire · ${escape(secondaryTitle)}</span>` : ""}
       <span>Semaine ${weekNumber} · ${essential.filter((day) => done.has(Number(day.day))).length}/${essential.length} séances essentielles validées</span></div>
       ${optionalSection ? "" : `<p id="heroEnduranceTotals">Endurance aujourd’hui · ${minutes(endurance.get(today) || 0)} min<br>
         Endurance cette semaine · ${minutes([...endurance.values()].reduce((total, value) => total + value, 0))} min</p>`}
@@ -535,11 +571,10 @@
       <details><summary>Repères d’entraînement</summary>${window.FitnessRpgSport.trainingRecommendationHtml(sport)}</details>
       <p>${checked.rule ? `Temps disponible · ${sport.preferredDuration} min par séance. Les compléments sont facultatifs.`
         : "Le planning personnalisé attend un profil compatible ou un avis professionnel."}</p>
-      ${checked.rule && pending.length ? `${sport.sessionsPerWeek < 3
-          ? `<p>Ton rythme préféré est de ${sport.sessionsPerWeek} séance(s) par semaine. Tu peux répartir les séances essentielles sur plusieurs semaines.</p>` : ""}
-        <button type="button" class="secondary-btn" data-hero-plan="edit-profile">Modifier ma fréquence et mes disponibilités</button>` : ""}
-      ${withoutSlot ? `<section aria-label="Séances sans créneau"><h2>Séances sans créneau</h2>
-        <p>Choisis un autre jour selon tes disponibilités.</p>${withoutSlot}</section>` : ""}
+      ${checked.rule && pending.length && (!optionalSection || !window.FitnessRpgPersonalization)
+        ? '<button type="button" class="secondary-btn" data-hero-plan="edit-profile">Mes paramètres sportifs</button>' : ""}
+      ${withoutSlot ? `<details><summary>Séances sans créneau</summary>
+        <p>Ton rythme et tes disponibilités laissent ces séances sans date. Tu peux les faire plus tard.</p>${withoutSlot}</details>` : ""}
       ${boss && (!optionalSection || bossIndex == null) ? `<p>${escape(boss.title)} · ${bossDefeated ? "Vaincu" : bossUnlocked ? "Débloqué" : "Après les séances essentielles"}</p>` : ""}
       ${bossUnlocked && !bossDefeated && checked.rule && (!optionalSection || bossIndex == null) ? '<button type="button" class="secondary-btn" data-hero-plan="boss">Voir la mission du boss</button>' : ""}
       ${essential.length && pending.length === 0 && checked.rule ? '<button type="button" class="secondary-btn" data-hero-plan="repeat">Recommencer cette semaine</button>' : ""}
@@ -701,5 +736,5 @@
     Render.renderPlanningPage();
   }
 
-  window.FitnessRpgHeroPlanning = { optionalSessions, controlsHtml, isPersonalized, programFor, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
+  window.FitnessRpgHeroPlanning = { optionalSessions, controlsHtml, isPersonalized, programFor, previewSettings, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
 })();

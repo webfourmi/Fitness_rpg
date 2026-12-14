@@ -287,6 +287,15 @@ window.FitnessRpgRender.renderHeroMenu = function renderHeroMenu() {
     || window.FitnessRpgConfig.levelInfo(profile.totalXp || 0);
 
   summary.textContent = `${profile.name || "Héros"} · Niv. ${info.level} · ${info.rank}`;
+  const goal = document.querySelector("#heroMenuGoal");
+  if (goal) goal.textContent = "Objectif du héros · " + (window.FitnessRpgConfig.getGoalById(profile.goalId)?.title || "À choisir");
+  const recent = document.querySelector("#heroRecentSessions");
+  if (recent) {
+    const history = window.FitnessRpgState.getPerformanceHistory();
+    recent.innerHTML = `<h2>Dernières séances</h2>${history.length
+      ? history.slice(0, 3).map(item => window.FitnessRpgSport.performanceRowHtml(item)).join("")
+      : '<p class="muted">Tes performances apparaîtront ici après tes prochaines séances.</p>'}`;
+  }
 };
 // ============================================================
 // Création / modification du héros

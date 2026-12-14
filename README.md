@@ -1,4 +1,4 @@
-# Fitness RPG — V7.3.1
+# Fitness RPG — V7.3.2
 
 Fitness RPG est une application web mobile-first qui transforme l'entraînement sportif en aventure RPG.
 
@@ -6,11 +6,17 @@ La série V6.1 a principalement consolidé l'expérience mobile, les séances gu
 
 ## Version actuelle
 
+**V7.3.2 — Mon entraînement**
+
+Depuis Héros ou Planning → Personnalisé, ouvre **Mes paramètres sportifs**. Choisis tes jours et ton rythme, puis vérifie la semaine type et la durée estimée de la prochaine séance. Les préférences, les limites, le matériel et la recherche d’exercices à exclure sont regroupés sous cet aperçu.
+
+[Aperçu, tests et point de reprise](docs/v7.3.2-personnalisation-reprise.md).
+
+## Versions précédentes
+
 **V7.3.1 — Le Vestiaire**
 
 Les coiffes et les tuniques classiques sont centrées dans leurs cases. Le portrait agrandi conserve la position des accessoires sur les deux personnages. [Vérifications et point de reprise](docs/v7.3.1-vestiaire-reprise.md).
-
-## Versions précédentes
 
 **V7.3.0 — Le Camp des Légendes**
 

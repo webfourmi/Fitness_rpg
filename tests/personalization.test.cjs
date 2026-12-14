@@ -58,7 +58,7 @@ test("une ancienne sauvegarde conserve ses séances déjà adaptées malgré de 
 
 test("le formulaire expose les deux objectifs, les positions et les exclusions du vrai catalogue", () => {
   const { p, state } = boot();
-  const html = p.profileHtml(state.getSportProfile());
+  const html = Object.values(p.profileHtml(state.getSportProfile())).join("");
   assert.match(html, /Condition physique/);
   assert.match(html, /Objectif secondaire/);
   assert.match(html, /value="dragon_knee_clap"/);
@@ -225,7 +225,11 @@ test("le planning garde trois essentielles espacées et rend visibles les séanc
   const summary = {}, grid = {};
   assert.equal(hero.render(summary, grid), true);
   assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
-  assert.match(summary.innerHTML, /Objectif du héros/);
+  assert.match(summary.innerHTML, /Priorité sportive · Affinement de la silhouette/);
+  assert.doesNotMatch(summary.innerHTML, /Objectif du héros · Affinement de la silhouette/);
+  state.getProfile().goalId = "cardio";
+  hero.render(summary, grid);
+  assert.match(summary.innerHTML, /Objectif du héros · Cardio/);
   state.updateSportProfile({ trainingProfile: { activity: "regular", availableDays: ["mon"] } });
   hero.render(summary, grid);
   assert.match(summary.innerHTML, /Séances sans créneau/);
@@ -390,4 +394,41 @@ test("une priorité ne compte jamais aussi comme objectif secondaire", () => {
   state.updateSportProfile({ personalization: { secondaryGoal: "affinement-silhouette" } });
   assert.equal(p.preferences().secondaryGoal, "");
   assert.equal(state.getSportProfile().personalization.secondaryGoal, "affinement-silhouette");
+});
+
+test("la semaine type annonce la prochaine séance réellement calculée sans l’enregistrer", () => {
+  const { hero, state, programs, records } = boot();
+  const sport = { ...state.getSportProfile(), preferredDuration: 12, personalization: { position: "standing" } };
+  const initial = plain(state.getProfile()), storage = [...records];
+  const preview = hero.previewSettings("posture-stabilite", sport);
+  assert.deepEqual(plain(state.getProfile()), initial);
+  assert.deepEqual([...records], storage);
+  assert.ok(preview.workout.exercises.length);
+  assert.ok(preview.workout.actualMinutes <= 12);
+  assert.ok(hero.saveSettings("posture-stabilite", sport, { saveSport: true }));
+  const id = state.getProfile().heroPlanning.programId;
+  assert.equal(programs.getProgram(id).title, preview.title);
+  const started = hero.adaptWorkout(id, programs.getProgramDay(id, 1, 1), { weekNumber: 1 });
+  assert.deepEqual(plain(started.exercises), plain(preview.workout.exercises));
+  assert.equal(started.actualMinutes, preview.workout.actualMinutes);
+});
+
+test("l’endurance privilégie une séance sans vélo quand le vélo manque, une campagne commencée reste prioritaire", () => {
+  const { hero, state } = boot();
+  const sport = { ...state.getSportProfile(), level: "intermediate", equipment: [] };
+  assert.equal(hero.programFor("endurance", sport), "coeur-dragon");
+  assert.equal(hero.programFor("endurance", { ...sport, equipment: ["bicycle"] }), "cavalier-route");
+  hero.saveSettings("endurance", { ...sport, equipment: ["bicycle"] });
+  state.startProgramSession("cavalier-route", 1, 1);
+  assert.equal(hero.programFor("endurance", sport), "cavalier-route");
+});
+
+test("un échec de sauvegarde restaure le planning et le profil sportif ensemble", () => {
+  const { state, hero, records } = boot();
+  const before = plain(state.getProfile()), saved = [...records];
+  state.saveProfile = () => { throw Error("Stockage indisponible"); };
+  const sport = { ...state.getSportProfile(), level: "advanced", preferredDuration: 60 };
+  assert.equal(hero.saveSettings("force", sport, { saveSport: true }), false);
+  assert.deepEqual(plain(state.getProfile()), before);
+  assert.deepEqual([...records], saved);
 });
