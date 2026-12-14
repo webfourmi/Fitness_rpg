@@ -338,6 +338,7 @@ window.FitnessRpgNavigation.openMobileDestination = function openMobileDestinati
       window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "camp" : "hero-setup");
     },
     "hero-menu": () => window.FitnessRpgNavigation.openHeroMenu(),
+    "sport-settings": () => window.FitnessRpgNavigation.setPage(window.FitnessRpgState.hasProfile() ? "sport-settings" : "hero-setup"),
     coach: () => window.FitnessRpgNavigation.openCoach(),
     weight: () => window.FitnessRpgNavigation.openWeight(),
     music: () => window.FitnessRpgNavigation.openMusic(),

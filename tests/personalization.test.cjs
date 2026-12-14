@@ -58,7 +58,7 @@ test("une ancienne sauvegarde conserve ses séances déjà adaptées malgré de 
 
 test("le formulaire expose les deux objectifs, les positions et les exclusions du vrai catalogue", () => {
   const { p, state } = boot();
-  const html = p.profileHtml(state.getSportProfile());
+  const html = Object.values(p.profileHtml(state.getSportProfile())).join("");
   assert.match(html, /Condition physique/);
   assert.match(html, /Objectif secondaire/);
   assert.match(html, /value="dragon_knee_clap"/);
@@ -225,7 +225,11 @@ test("le planning garde trois essentielles espacées et rend visibles les séanc
   const summary = {}, grid = {};
   assert.equal(hero.render(summary, grid), true);
   assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
-  assert.match(summary.innerHTML, /Objectif du héros/);
+  assert.match(summary.innerHTML, /Priorité sportive · Affinement de la silhouette/);
+  assert.doesNotMatch(summary.innerHTML, /Objectif du héros · Affinement de la silhouette/);
+  state.getProfile().goalId = "cardio";
+  hero.render(summary, grid);
+  assert.match(summary.innerHTML, /Objectif du héros · Cardio/);
   state.updateSportProfile({ trainingProfile: { activity: "regular", availableDays: ["mon"] } });
   hero.render(summary, grid);
   assert.match(summary.innerHTML, /Séances sans créneau/);
@@ -348,4 +352,83 @@ test("l’ancien planning Perte de poids reste accessible et conserve sa campagn
   assert.equal(state.getProfile().totalXp, before.totalXp);
   assert.equal(JSON.stringify(state.getProfile().camp), JSON.stringify(before.camp));
   assert.deepEqual(plain(state.getAllEntries()), before.entries || []);
+});
+
+test("le rythme répartit les essentielles sur plusieurs semaines, sans masquer les trois séances", () => {
+  const { state, hero } = boot();
+  const sport = state.updateSportProfile({ sessionsPerWeek: 1, personalization: { optionalCount: 0 } });
+  assert.deepEqual(plain(hero.sessionSlots(sport)), { essentials: [0], extras: [] });
+  const summary = {}, grid = {};
+  hero.render(summary, grid, {});
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 2);
+  assert.doesNotMatch(grid.innerHTML, /Complément facultatif/);
+  const two = state.updateSportProfile({ sessionsPerWeek: 2, personalization: { optionalCount: 1 },
+    trainingProfile: { availableDays: ["mon","wed","fri"] } });
+  assert.deepEqual(plain(hero.sessionSlots(two)), { essentials: [0,4], extras: [2] });
+  assert.deepEqual(plain(hero.sessionSlots(two, { essentialUsed: [0], used: [0], essentialCount: 2 })),
+    { essentials: [4], extras: [2] });
+  assert.deepEqual(plain(hero.sessionSlots(two, { essentialUsed: [0,4], used: [0,4], essentialCount: 1 })),
+    { essentials: [], extras: [2] });
+  assert.equal(hero.sessionSlots({ ...two, sessionsPerWeek: 7 }).essentials.length, 3);
+});
+
+test("l’aperçu du programme est sans effet et un changement de niveau corrige une orientation non commencée", () => {
+  const { hero, state, window } = boot();
+  const sport = state.getSportProfile();
+  const before = plain(state.getProfile());
+  const first = hero.programFor("endurance", sport);
+  assert.deepEqual(plain(state.getProfile()), before);
+  assert.ok(hero.saveSettings("endurance", sport));
+  assert.equal(state.getProfile().heroPlanning.programId, first);
+  const next = { ...sport, level: "intermediate" };
+  const id = hero.programFor("endurance", next);
+  assert.equal(window.FitnessRpgConfig.getProgramTier(window.FitnessRpgConfig.getProgramById(id)), next.level);
+  assert.notEqual(id, first);
+  state.addTrainingEntry({ id: "déjà-fait", type: "program", date: state.todayKey(), programId: first, weekNumber: 1, dayNumber: 1 });
+  assert.equal(hero.programFor("endurance", next), first);
+});
+
+test("une priorité ne compte jamais aussi comme objectif secondaire", () => {
+  const { state, p } = boot();
+  state.updateSportProfile({ personalization: { secondaryGoal: "affinement-silhouette" } });
+  assert.equal(p.preferences().secondaryGoal, "");
+  assert.equal(state.getSportProfile().personalization.secondaryGoal, "affinement-silhouette");
+});
+
+test("la semaine type annonce la prochaine séance réellement calculée sans l’enregistrer", () => {
+  const { hero, state, programs, records } = boot();
+  const sport = { ...state.getSportProfile(), preferredDuration: 12, personalization: { position: "standing" } };
+  const initial = plain(state.getProfile()), storage = [...records];
+  const preview = hero.previewSettings("posture-stabilite", sport);
+  assert.deepEqual(plain(state.getProfile()), initial);
+  assert.deepEqual([...records], storage);
+  assert.ok(preview.workout.exercises.length);
+  assert.ok(preview.workout.actualMinutes <= 12);
+  assert.ok(hero.saveSettings("posture-stabilite", sport, { saveSport: true }));
+  const id = state.getProfile().heroPlanning.programId;
+  assert.equal(programs.getProgram(id).title, preview.title);
+  const started = hero.adaptWorkout(id, programs.getProgramDay(id, 1, 1), { weekNumber: 1 });
+  assert.deepEqual(plain(started.exercises), plain(preview.workout.exercises));
+  assert.equal(started.actualMinutes, preview.workout.actualMinutes);
+});
+
+test("l’endurance privilégie une séance sans vélo quand le vélo manque, une campagne commencée reste prioritaire", () => {
+  const { hero, state } = boot();
+  const sport = { ...state.getSportProfile(), level: "intermediate", equipment: [] };
+  assert.equal(hero.programFor("endurance", sport), "coeur-dragon");
+  assert.equal(hero.programFor("endurance", { ...sport, equipment: ["bicycle"] }), "cavalier-route");
+  hero.saveSettings("endurance", { ...sport, equipment: ["bicycle"] });
+  state.startProgramSession("cavalier-route", 1, 1);
+  assert.equal(hero.programFor("endurance", sport), "cavalier-route");
+});
+
+test("un échec de sauvegarde restaure le planning et le profil sportif ensemble", () => {
+  const { state, hero, records } = boot();
+  const before = plain(state.getProfile()), saved = [...records];
+  state.saveProfile = () => { throw Error("Stockage indisponible"); };
+  const sport = { ...state.getSportProfile(), level: "advanced", preferredDuration: 60 };
+  assert.equal(hero.saveSettings("force", sport, { saveSport: true }), false);
+  assert.deepEqual(plain(state.getProfile()), before);
+  assert.deepEqual([...records], saved);
 });

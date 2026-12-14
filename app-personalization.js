@@ -30,45 +30,53 @@
   }
 
   function preferences(sport = State.getSportProfile()) {
-    return normalize(sport.personalization, sport.level);
+    const result = normalize(sport.personalization, sport.level);
+    if (result.secondaryGoal === State.getProfile()?.heroPlanning?.focus) result.secondaryGoal = "";
+    return result;
   }
 
   function profileHtml(sport) {
     const saved = preferences(sport);
     const options = (choices, value) => Object.entries(choices).map(([id, label]) =>
       `<option value="${id}" ${value === id ? "selected" : ""}>${escape(label)}</option>`).join("");
-    const exercises = Data.exercises || [];
-    return `<details class="sport-equipment-details" id="personalizationFields" open>
-      <summary>Personnalisation du programme</summary>
-      <p>Le niveau technique choisit les mouvements accessibles. La condition physique et l’intensité ajustent le travail proposé.</p>
-      <div class="sport-profile-grid">
-        <label>Condition physique <select id="personalPhysical">${options(levels, saved.physicalLevel)}</select></label>
-        <label>Intensité souhaitée <select id="personalIntensity">${options(intensities, saved.intensity)}</select></label>
-        <label>Positions <select id="personalPosition">${options(positions, saved.position)}</select></label>
+    const excluded = new Set(saved.excludedExerciseIds);
+    const exercises = [...Data.exercises].sort((a,b) => Number(excluded.has(b.id)) - Number(excluded.has(a.id))
+      || a.title.localeCompare(b.title, "fr"));
+    return {
+      physical: `<label>Condition physique <select id="personalPhysical">
+        ${options({ beginner: "En reprise", intermediate: "À l’aise", advanced: "Très à l’aise" }, saved.physicalLevel)}
+      </select></label>`,
+      intensity: `<label>Intensité <select id="personalIntensity">${options(intensities, saved.intensity)}</select></label>`,
+      optional: `<label>Facultatives <select id="personalOptional">${options({ 0: "Aucune", 1: "1 séance", 2: "2 séances" }, String(saved.optionalCount))}</select></label>`,
+      position: `<label>Position <select id="personalPosition">${options(positions, saved.position)}</select></label>`,
+      affinities: `<div class="sport-profile-grid">
         <label>Objectif secondaire <select id="personalSecondary"><option value="">Aucun</option>
           ${options(Object.fromEntries(Rules.goalIds.map(id => [id, Rules.getRule(id, "beginner").title])), saved.secondaryGoal)}</select></label>
-        <label>Séances facultatives par semaine <select id="personalOptional">${options({ 0: "Aucune", 1: "Une", 2: "Deux" }, String(saved.optionalCount))}</select></label>
-      </div>
-      <fieldset><legend>Activités préférées</legend>${Object.entries(styles).map(([id, label]) =>
-        `<label><input type="checkbox" name="personalStyle" value="${id}" ${saved.styles.includes(id) ? "checked" : ""}> ${label}</label>`).join(" ")}</fieldset>
-      <p><label><input id="personalFavorites" type="checkbox" ${saved.useFavorites ? "checked" : ""}> Favoriser mes exercices favoris parmi les variantes compatibles</label></p>
-      <label>Exercices à exclure <select id="personalExcluded" multiple size="5" aria-describedby="personalExcludedHint">
-        ${exercises.map(exercise => `<option value="${escape(exercise.id)}" ${saved.excludedExerciseIds.includes(exercise.id) ? "selected" : ""}>${escape(exercise.title)}</option>`).join("")}</select></label>
-      <p id="personalExcludedHint" class="muted">Plusieurs choix possibles. Une exclusion est prise en compte dans les nouvelles séances personnalisées.</p>
-    </details>`;
+        </div>
+        <p>L’objectif secondaire oriente les compléments. Tes activités préférées départagent les programmes compatibles avec ta priorité et ton niveau.</p>
+        <fieldset><legend>Activités préférées</legend><div class="sport-choices">${Object.entries(styles).map(([id, label]) =>
+          `<label><input type="checkbox" name="personalStyle" value="${id}" ${saved.styles.includes(id) ? "checked" : ""}> ${label}</label>`).join("")}</div></fieldset>
+        <label class="sport-check"><input id="personalFavorites" type="checkbox" ${saved.useFavorites ? "checked" : ""}>Privilégier mes favoris parmi les mouvements compatibles</label>`,
+      exclusions: `<label>Rechercher un exercice<input type="search" id="personalSearch" placeholder="Nom du mouvement" autocomplete="off"></label>
+        <p>Les exercices cochés seront écartés des nouvelles séances personnalisées.</p>
+        <div id="personalExcluded" class="sport-exclusions">${exercises.map(exercise =>
+          `<label class="sport-check"><input type="checkbox" name="personalExcluded" value="${escape(exercise.id)}" ${excluded.has(exercise.id) ? "checked" : ""}>${escape(exercise.title)}</label>`).join("")}</div>
+        <p id="personalNoResults" hidden>Aucun exercice trouvé.</p>`
+    };
   }
 
   function readProfile(panel) {
     if (!panel.querySelector("#personalizationFields")) return preferences();
+    const secondary = panel.querySelector("#personalSecondary").value;
     return normalize({
       physicalLevel: panel.querySelector("#personalPhysical").value,
       intensity: panel.querySelector("#personalIntensity").value,
       position: panel.querySelector("#personalPosition").value,
-      secondaryGoal: panel.querySelector("#personalSecondary").value,
+      secondaryGoal: secondary === panel.querySelector("#heroPlanningFocus").value ? "" : secondary,
       optionalCount: Number(panel.querySelector("#personalOptional").value),
       useFavorites: panel.querySelector("#personalFavorites").checked,
       styles: [...panel.querySelectorAll('[name="personalStyle"]:checked')].map(field => field.value),
-      excludedExerciseIds: [...panel.querySelector("#personalExcluded").selectedOptions].map(field => field.value)
+      excludedExerciseIds: [...panel.querySelectorAll('[name="personalExcluded"]:checked')].map(field => field.value)
     }, panel.querySelector("#sportLevelSelect").value);
   }
 
@@ -195,11 +203,10 @@
   }
 
   function adapt(id, workout, { boss = false, sport = State.getSportProfile(), planningSource, allowIncrease = true,
-    override = null, weekNumber = workout.dragonWeek || Programs.getPlanningBossWeekNumber(id) } = {}) {
-    const saved = State.getProfile()?.heroPlanning;
-    if (!saved) return null;
-    const checked = Rules.assess(saved.focus, sport);
-    const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", saved.focus);
+    focus = State.getProfile()?.heroPlanning?.focus, override = null, weekNumber = workout.dragonWeek || Programs.getPlanningBossWeekNumber(id) } = {}) {
+    if (!focus) return null;
+    const checked = Rules.assess(focus, sport);
+    const coach = window.FitnessRpgAdaptiveCoach?.adjustment(id, boss ? "program-boss" : "program", focus);
     if (!checked.rule || coach?.blocked) return { exercises: [], restricted: true };
     override = override || getOverride(id, weekNumber, workout.day);
     const pref = { ...preferences(sport), ...override };
@@ -296,7 +303,7 @@
       : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
       : light ? "Séance allégée selon la récupération et le profil."
       : "Travail ajusté à ta condition physique et au temps disponible.";
-    return { exercises, minutes, actualMinutes, focus: saved.focus, progressionAllowed, increased: Boolean(progress),
+    return { exercises, minutes, actualMinutes, focus, progressionAllowed, increased: Boolean(progress),
       substitutions, omitted: omittedIds.length, omittedIds, coachNote: reason,
       explanation: [intensities[pref.intensity], positions[pref.position], reason], personalizationVersion: 1 };
   }
@@ -409,7 +416,8 @@
     if (/mage|arcanes|flux|archimage/.test(id)) return "pilates";
     if (/danse|ballet/.test(id)) return "dance";
     if (/marche/.test(id)) return "walk";
-    if (/coeur|souffle/.test(id)) return "cardio";
+    if (/coeur|souffle|cavalier/.test(id)) return "cardio";
+    if (/sanctuaire/.test(id)) return "mobility";
     if (/forge|bras|arenes|rempart/.test(id)) return "strength";
     return null;
   }
@@ -460,7 +468,10 @@
     const availability = sport.trainingProfile?.availableDays || [];
     const available = days.map((_, index) => index).filter(index => !used.includes(index) &&
       (!availability.length || availability.includes(days[index])));
-    const count = Math.min(essentialCount, available.length);
+    // Les séances déjà réalisées utilisent une place du rythme hebdomadaire.
+    // Les autres restent accessibles, même si elles n'ont pas de date cette semaine.
+    const target = Math.min(3, sport.sessionsPerWeek || 3);
+    const count = Math.min(essentialCount, available.length, Math.max(0, target - essentialUsed.length));
     const essentials = [];
     // Chercher parmi les combinaisons le meilleur espacement des essentielles.
     let best = -Infinity;
@@ -476,7 +487,8 @@
       for (let index = start; index < available.length; index++) choose(index + 1, [...selected, available[index]]);
     };
     choose(0, []);
-    const extras = available.filter(index => !essentials.includes(index)).slice(0, optionalCount);
+    const limit = Math.min(optionalCount, preferences(sport).optionalCount);
+    const extras = available.filter(index => !essentials.includes(index)).slice(0, limit);
     return { essentials, extras };
   }
 
@@ -559,7 +571,7 @@
     return true;
   }
 
-  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, adapt, alternatives, estimate, fit,
+  window.FitnessRpgPersonalization = { normalize, preferences, profileHtml, readProfile, programStyle, adapt, alternatives, estimate, fit,
     performanceSignal, getOverride, saveOverride, openEditor, handleEditor, rankOptionals, accessible, slots,
     progressRows, progressHtml, handleProgress };
 })();

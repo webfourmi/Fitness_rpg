@@ -27,8 +27,8 @@ async function exerciseWardrobe() {
     const openProfile = new Promise(resolve => profilePrompt.addEventListener("close", resolve, { once: true }));
     profilePrompt.querySelector('[value="edit"]').click();
     await openProfile;
-    check(state.getPage() === "hero-menu" && document.querySelector("#sportTrainingFields").open,
-      "Accès direct au formulaire et aux disponibilités");
+    check(state.getPage() === "sport-settings" && document.querySelector('[name="sportAvailableDay"]').getClientRects().length,
+      "Accès direct au formulaire unique et aux disponibilités");
     const nav = document.querySelector("#mobilePrimaryNav");
     const mobile = matchMedia("(max-width: 699px)").matches;
     const checkNavigation = (label) => {
@@ -110,6 +110,9 @@ async function exerciseWardrobe() {
     check(!card.querySelector(".camp-fitting") && card.querySelector('[data-fitting-action="preview"]').disabled, "Bilan confirmé");
     state.setGoal("perte-poids");
     window.FitnessRpgNavigation.openMobileDestination("hero-menu");
+    check(document.querySelector('#pageHeroMenu [data-mobile-destination="goal"]'), "Objectif du héros accessible depuis sa fiche");
+    check(!document.querySelector("#pageHeroMenu #sportProfilePanel"), "Aucun formulaire en double dans la fiche");
+    document.querySelector('#pageHeroMenu [data-mobile-destination="sport-settings"]').click();
     const panel = document.querySelector("#sportProfilePanel");
     panel.querySelector("#sportTrainingFields summary").click();
     const fields = panel.querySelector("#sportTrainingFields");
@@ -121,7 +124,7 @@ async function exerciseWardrobe() {
     panel.querySelector("#sportHabitualActivity").value = "inactive";
     panel.querySelector("#sportUsualRecovery").value = "variable";
     panel.querySelector('[name="sportAvailableDay"][value="fri"]').checked = true;
-    check(panel.querySelector('[data-mobile-destination="goal"]'), "Lien vers l’objectif commun du héros");
+    check(!panel.querySelector('[data-mobile-destination="goal"]'), "Objectif du héros distinct de la priorité sportive");
     panel.querySelector("#sportDurationInput").value = "7";
     panel.querySelector("#sportMeasure-weightKg").value = "82.5";
     panel.querySelector("#saveSportProfileButton").click();
@@ -153,6 +156,10 @@ async function exerciseWardrobe() {
     panel.querySelector("#clearTrainingProfileButton").click();
     state.loadProfile();
     check(state.getSportProfile().trainingProfile === null && state.profile.camp.gold === 100, "Effacement ciblé et acquis conservés");
+    check(state.profile.planningMode === "standard", "L’édition du profil seule ne déclenche pas le planning personnalisé");
+    // Restaurer la configuration antérieure au Coach pour le parcours historique.
+    delete state.profile.heroPlanning;
+    delete state.profile.planningMode;
     state.getProfile().weightPlanningEnabled = true;
     state.saveProfile();
     window.FitnessRpgNavigation.openMobileDestination("planning");

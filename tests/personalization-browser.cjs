@@ -9,15 +9,53 @@ module.exports = async function verifyPersonalization({ run, click, width, page,
     state.clearActiveProgramSession();
     const {id,camp}=state.getProfile();
     state.setProfile({ ...state.createDefaultProfile({ name: "Recette Coach", gender: "femme", goalId: "affinement-silhouette" }), id, camp });
-    state.updateSportProfile({ preferredDuration: 20, trainingProfile: { activity: "regular" } });
+    state.updateSportProfile({ preferredDuration: 20, trainingProfile: { activity: "regular", limitations: ["knees"] } });
     window.FitnessRpgHeroPlanning.saveSettings("affinement-silhouette", state.getSportProfile());
     window.FitnessRpgHeroPlanning.saveRecovery("ready");
     window.FitnessRpgNavigation.openPlanning();
   })()`);
   await click('[data-hero-plan="edit-profile"]');
   assert.equal(await run('Boolean(document.querySelector("#personalizationFields"))'), true);
+  assert.equal(await run('document.querySelector("#sportKneeFriendlyInput").checked'), true);
+  await click('#sportKneeFriendlyInput');
+  assert.equal(await run(`(() => {
+    const form = document.querySelector("#sportProfilePanel");
+    const field = id => form.querySelector("#" + id);
+    field("sportSessionsInput").value = "2";
+    field("personalOptional").value = "0";
+    form.querySelector('[name="sportAvailableDay"][value="tue"]').click();
+    if (!field("sportWeekPreview").textContent.includes("Pas assez de jours")) return false;
+    form.querySelector('[name="sportAvailableDay"][value="fri"]').click();
+    const preview = field("sportWeekPreview").textContent;
+    field("sportMedicalRestriction").click();
+    if (!field("sportWeekPreview").textContent.includes("avis professionnel")) return false;
+    field("sportMedicalRestriction").click();
+    return preview.includes("mar · ven") && !preview.includes("Facultatives")
+      && preview.includes("Prochaine séance") && window.FitnessRpgState.getSportProfile().sessionsPerWeek === 3;
+  })()`), true);
+  await click("#saveSportProfileButton");
+  assert.deepEqual(await run(`(() => {
+    window.FitnessRpgState.loadProfile();
+    const s = window.FitnessRpgState.getSportProfile();
+    const cards = [...document.querySelectorAll('#planningWeekGrid .planning-day-card')];
+    return [s.kneeFriendly, s.trainingProfile.limitations.includes("knees"), s.sessionsPerWeek,
+      cards.flatMap((card, i) => card.querySelector('[data-hero-plan="day"]') ? [i] : [])];
+  })()`), [false, false, 2, [1,4]]);
+  await click('[data-hero-plan="edit-profile"]');
+  assert.equal(await run(`(() => {
+    const form = document.querySelector("#sportProfilePanel");
+    const search = form.querySelector("#personalSearch");
+    search.value = "genou";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    const results = [...form.querySelectorAll("#personalExcluded label:not([hidden])")];
+    return results.length > 0 && results.every(row => /genou/i.test(row.textContent))
+      && form.querySelectorAll('input[value="knees"]').length === 1
+      && form.querySelector('#personalSecondary option[value="affinement-silhouette"]').disabled
+      && document.querySelectorAll('#pagePlanning [data-hero-plan="edit-profile"]').length === 1;
+  })()`), true);
   await run(`(() => {
     const set = (id, value) => document.querySelector(id).value = value;
+    set("#sportSessionsInput", "3");
     set("#sportLevelSelect", "beginner");
     set("#personalPhysical", "intermediate");
     set("#personalIntensity", "dynamic");
@@ -25,7 +63,7 @@ module.exports = async function verifyPersonalization({ run, click, width, page,
     set("#personalSecondary", "souplesse");
     set("#personalOptional", "2");
     document.querySelector('[name="personalStyle"][value="mobility"]').checked = true;
-    document.querySelector('#personalExcluded option[value="dragon_knee_clap"]').selected = true;
+    document.querySelector('#personalExcluded input[value="dragon_knee_clap"]').checked = true;
     document.querySelectorAll('[name="sportAvailableDay"]').forEach(input => input.checked = true);
   })()`);
   await click("#saveSportProfileButton");

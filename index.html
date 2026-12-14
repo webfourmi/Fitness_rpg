@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <!--
-    Fitness RPG - V7.3.1
+    Fitness RPG - V7.3.2
     ------------------------------------------------------------
     Charte graphique commune et harmonisation responsive.
     La version officielle reste centralisée dans app-config.js.
@@ -18,12 +18,12 @@
   <meta name="apple-mobile-web-app-title" content="Fitness RPG" />
   <title>Fitness RPG</title>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=7.3.1" />
+  <link rel="manifest" href="./manifest.webmanifest?v=7.3.2" />
   <link rel="icon" href="./assets/pwa/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png" />
-  <link rel="stylesheet" href="app-v5.css?v=7.3.1">
-  <link rel="stylesheet" href="app-sport.css?v=7.3.1">
-  <link rel="stylesheet" href="./app-challenges.css?v=7.3.1">
+  <link rel="stylesheet" href="app-v5.css?v=7.3.2">
+  <link rel="stylesheet" href="app-sport.css?v=7.3.2">
+  <link rel="stylesheet" href="./app-challenges.css?v=7.3.2">
 </head>
 
 <body>
@@ -352,6 +352,8 @@
         <p id="heroMenuSummary" class="muted">Consulte ou modifie ton héros.</p>
 
         <div class="hero-menu-actions">
+          <button data-mobile-destination="sport-settings" class="secondary-btn" type="button">Mes paramètres sportifs</button>
+          <button id="heroMenuGoal" data-mobile-destination="goal" class="secondary-btn" type="button">Objectif du héros</button>
           <button data-camp-action="open" class="secondary-btn" type="button">Campement et apparence</button>
           <button id="editHeroProfileButton" class="primary-btn" type="button">Modifier le héros</button>
           <button id="openBackupFromHeroMenuButton" class="secondary-btn" type="button">Sauvegarde</button>
@@ -362,6 +364,7 @@
           Créer un nouveau héros supprimera le profil actuel de cet appareil après confirmation.
         </p>
       </section>
+      <section id="heroRecentSessions" class="sport-recent-performance card"></section>
     </main>
 
     <main id="pageCamp" class="app-page hidden" data-page="camp">
@@ -410,10 +413,7 @@
     </main>
 
     <main id="pageSportSettings" class="app-page hidden" data-page="sport-settings">
-      <section class="page-header card">
-        <h1>Mes paramètres sportifs</h1>
-        <button type="button" class="secondary-btn" data-mobile-destination="planning">Retour au planning</button>
-      </section>
+      <section id="sportProfilePanel" class="sport-profile-card card" aria-labelledby="sportSettingsTitle"></section>
     </main>
 
     <main id="pageProgression" class="app-page page-progression hidden" data-page="progression">
@@ -843,49 +843,49 @@
     </section>
   </div>
 
-  <script src="./app-config.js?v=7.3.1"></script>
-  <script src="./app-data.js?v=7.3.1"></script>
-  <script src="./app-dragon-exercises.js?v=7.3.1"></script>
-  <script src="./app-dragon-program.js?v=7.3.1"></script>
-  <script src="./app-program-forge-exercises.js?v=7.3.1"></script>
-  <script src="./app-program-forge.js?v=7.3.1"></script>
-  <script src="./app-program-champion-arenes.js?v=7.3.1"></script>
-  <script src="./app-rewards.js?v=7.3.1"></script>
-  <script src="./app-state.js?v=7.3.1"></script>
-  <script src="./app-camp-catalog.js?v=7.3.1"></script>
-  <script src="./app-camp.js?v=7.3.1"></script>
-  <script src="./app-camp-storage.js?v=7.3.1"></script>
-  <script src="./app-camp-astral.js?v=7.3.1"></script>
-  <script src="./app-camp-refuge.js?v=7.3.1"></script>
-  <script src="./app-camp-forge.js?v=7.3.1"></script>
-  <script src="./app-camp-shop.js?v=7.3.1"></script>
-  <script src="./app-camp-wardrobe.js?v=7.3.1"></script>
-  <script src="./app-camp-trophies.js?v=7.3.1"></script>
-  <script src="./app-camp-views.js?v=7.3.1"></script>
-  <script src="./app-progress.js?v=7.3.1"></script>
-  <script src="app-render.js?v=7.3.1"></script>
-  <script src="./app-navigation.js?v=7.3.1"></script>
-  <script src="./app-exercises.js?v=7.3.1"></script>
-  <script src="app-programs.js?v=7.3.1"></script>
-  <script src="./app-media.js?v=7.3.1"></script>
-  <script src="./app-backup.js?v=7.3.1"></script>
-  <script src="./app-stats.js?v=7.3.1"></script>
-  <script src="./app-exercise-adaptation.js?v=7.3.1"></script>
-  <script src="./app-goal-rules.js?v=7.3.1"></script>
-  <script src="./app-sport.js?v=7.3.1"></script>
-  <script src="./app-weight-planning.js?v=7.3.1"></script>
-  <script src="./app-hero-planning.js?v=7.3.1"></script>
-  <script src="./app-hero-dashboard.js?v=7.3.1"></script>
-  <script src="./app-adaptive-coach.js?v=7.3.1"></script>
-  <script src="./app-weight-dashboard.js?v=7.3.1"></script>
-  <script src="./app-dragon-tools.js?v=7.3.1"></script>
-  <script src="./app-personalization.js?v=7.3.1"></script>
-  <script src="./app.js?v=7.3.1"></script>
-  <script src="./app-camp-manifest.js?v=7.3.1"></script>
-  <script src="./app-camp-pack.js?v=7.3.1"></script>
-  <script src="./app-camp-offline.js?v=7.3.1"></script>
-  <script src="./app-pwa.js?v=7.3.1"></script>
-  <script src="./app-challenge-lessons.js?v=7.3.1"></script>
-  <script src="./app-challenges.js?v=7.3.1"></script>
+  <script src="./app-config.js?v=7.3.2"></script>
+  <script src="./app-data.js?v=7.3.2"></script>
+  <script src="./app-dragon-exercises.js?v=7.3.2"></script>
+  <script src="./app-dragon-program.js?v=7.3.2"></script>
+  <script src="./app-program-forge-exercises.js?v=7.3.2"></script>
+  <script src="./app-program-forge.js?v=7.3.2"></script>
+  <script src="./app-program-champion-arenes.js?v=7.3.2"></script>
+  <script src="./app-rewards.js?v=7.3.2"></script>
+  <script src="./app-state.js?v=7.3.2"></script>
+  <script src="./app-camp-catalog.js?v=7.3.2"></script>
+  <script src="./app-camp.js?v=7.3.2"></script>
+  <script src="./app-camp-storage.js?v=7.3.2"></script>
+  <script src="./app-camp-astral.js?v=7.3.2"></script>
+  <script src="./app-camp-refuge.js?v=7.3.2"></script>
+  <script src="./app-camp-forge.js?v=7.3.2"></script>
+  <script src="./app-camp-shop.js?v=7.3.2"></script>
+  <script src="./app-camp-wardrobe.js?v=7.3.2"></script>
+  <script src="./app-camp-trophies.js?v=7.3.2"></script>
+  <script src="./app-camp-views.js?v=7.3.2"></script>
+  <script src="./app-progress.js?v=7.3.2"></script>
+  <script src="app-render.js?v=7.3.2"></script>
+  <script src="./app-navigation.js?v=7.3.2"></script>
+  <script src="./app-exercises.js?v=7.3.2"></script>
+  <script src="app-programs.js?v=7.3.2"></script>
+  <script src="./app-media.js?v=7.3.2"></script>
+  <script src="./app-backup.js?v=7.3.2"></script>
+  <script src="./app-stats.js?v=7.3.2"></script>
+  <script src="./app-exercise-adaptation.js?v=7.3.2"></script>
+  <script src="./app-goal-rules.js?v=7.3.2"></script>
+  <script src="./app-sport.js?v=7.3.2"></script>
+  <script src="./app-weight-planning.js?v=7.3.2"></script>
+  <script src="./app-hero-planning.js?v=7.3.2"></script>
+  <script src="./app-hero-dashboard.js?v=7.3.2"></script>
+  <script src="./app-adaptive-coach.js?v=7.3.2"></script>
+  <script src="./app-weight-dashboard.js?v=7.3.2"></script>
+  <script src="./app-dragon-tools.js?v=7.3.2"></script>
+  <script src="./app-personalization.js?v=7.3.2"></script>
+  <script src="./app.js?v=7.3.2"></script>
+  <script src="./app-camp-manifest.js?v=7.3.2"></script>
+  <script src="./app-camp-pack.js?v=7.3.2"></script>
+  <script src="./app-camp-offline.js?v=7.3.2"></script>
+  <script src="./app-pwa.js?v=7.3.2"></script>
+  <script src="./app-challenge-lessons.js?v=7.3.2"></script>
+  <script src="./app-challenges.js?v=7.3.2"></script>
 </body>
 </html>

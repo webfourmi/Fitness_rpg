@@ -1,6 +1,6 @@
 "use strict";
 // CHROME_PATH=/chemin/chromium node tests/camp-update-browser.cjs ../stable
-// ../stable = worktree V7.2.0 e5b935d ou V7.3.0 734deaa. La cible est la branche courante.
+// ../stable = worktree V7.2.0, V7.3.0 ou V7.3.1. La cible est la branche courante.
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const fs = require("node:fs");
@@ -67,6 +67,11 @@ async function scenario(browser,url,interrupt) {
     }
     p.camp.gold = 81;
     s.saveProfile();
+    if (previous === "7.3.1") s.updateSportProfile({
+      sessionsPerWeek: 2, preferredDuration: 15, equipment: ["chair", "wall"],
+      trainingProfile: { availableDays: ["mon", "fri"], limitations: ["knees"] },
+      personalization: { optionalCount: 0, excludedExerciseIds: ["pushups"] }
+    });
     s.startProgramSession("tour-mage",1,1);
     const ex = FitnessRpgPrograms.getActiveProgramWorkout().exercises[0];
     s.completeProgramSessionExercise("0-"+ex.exerciseId);
@@ -124,11 +129,12 @@ async function scenario(browser,url,interrupt) {
   for (const key of ["gold","claims","owned"]) assert.deepEqual(migrated.camp[key],old.camp[key],key);
   assert.equal(migrated.camp.equipped.feet,"weight-traveler");
   assert.equal(migrated.camp.equipped.broche,undefined);
-  if (legacy === "7.3.0") {
+  if (legacy !== "7.2.0") {
     assert.equal(migrated.camp.equipped.head,"boss-gear-7");
     assert.equal(migrated.camp.equipped.outfit,"indigo-tunic");
     assert.deepEqual(migrated.camp.equipped,old.camp.equipped);
   }
+  if (legacy === "7.3.1") assert.deepEqual(migrated.sportProfile, old.sportProfile);
   assert.equal(await page.evaluate(()=>FitnessRpgCampStorage.archives().length),archiveCount);
   assert.deepEqual(await session(),interrupt ? started : null);
   const bar = await page.locator("#mobilePrimaryNav").boundingBox();
@@ -215,7 +221,7 @@ module.exports = {checkInstalledUpdate};
 
 if (require.main===module) (async()=>{
   const { chromium } = require("playwright");
-  assert.ok(["7.2.0","7.3.0"].includes(legacy),"Référence V7.2.0 ou V7.3.0 attendue");
+  assert.ok(["7.2.0","7.3.0","7.3.1"].includes(legacy),"Référence V7.2.0, V7.3.0 ou V7.3.1 attendue");
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
