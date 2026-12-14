@@ -349,3 +349,45 @@ test("l’ancien planning Perte de poids reste accessible et conserve sa campagn
   assert.equal(JSON.stringify(state.getProfile().camp), JSON.stringify(before.camp));
   assert.deepEqual(plain(state.getAllEntries()), before.entries || []);
 });
+
+test("le rythme répartit les essentielles sur plusieurs semaines, sans masquer les trois séances", () => {
+  const { state, hero } = boot();
+  const sport = state.updateSportProfile({ sessionsPerWeek: 1, personalization: { optionalCount: 0 } });
+  assert.deepEqual(plain(hero.sessionSlots(sport)), { essentials: [0], extras: [] });
+  const summary = {}, grid = {};
+  hero.render(summary, grid, {});
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 2);
+  assert.doesNotMatch(grid.innerHTML, /Complément facultatif/);
+  const two = state.updateSportProfile({ sessionsPerWeek: 2, personalization: { optionalCount: 1 },
+    trainingProfile: { availableDays: ["mon","wed","fri"] } });
+  assert.deepEqual(plain(hero.sessionSlots(two)), { essentials: [0,4], extras: [2] });
+  assert.deepEqual(plain(hero.sessionSlots(two, { essentialUsed: [0], used: [0], essentialCount: 2 })),
+    { essentials: [4], extras: [2] });
+  assert.deepEqual(plain(hero.sessionSlots(two, { essentialUsed: [0,4], used: [0,4], essentialCount: 1 })),
+    { essentials: [], extras: [2] });
+  assert.equal(hero.sessionSlots({ ...two, sessionsPerWeek: 7 }).essentials.length, 3);
+});
+
+test("l’aperçu du programme est sans effet et un changement de niveau corrige une orientation non commencée", () => {
+  const { hero, state, window } = boot();
+  const sport = state.getSportProfile();
+  const before = plain(state.getProfile());
+  const first = hero.programFor("endurance", sport);
+  assert.deepEqual(plain(state.getProfile()), before);
+  assert.ok(hero.saveSettings("endurance", sport));
+  assert.equal(state.getProfile().heroPlanning.programId, first);
+  const next = { ...sport, level: "intermediate" };
+  const id = hero.programFor("endurance", next);
+  assert.equal(window.FitnessRpgConfig.getProgramTier(window.FitnessRpgConfig.getProgramById(id)), next.level);
+  assert.notEqual(id, first);
+  state.addTrainingEntry({ id: "déjà-fait", type: "program", date: state.todayKey(), programId: first, weekNumber: 1, dayNumber: 1 });
+  assert.equal(hero.programFor("endurance", next), first);
+});
+
+test("une priorité ne compte jamais aussi comme objectif secondaire", () => {
+  const { state, p } = boot();
+  state.updateSportProfile({ personalization: { secondaryGoal: "affinement-silhouette" } });
+  assert.equal(p.preferences().secondaryGoal, "");
+  assert.equal(state.getSportProfile().personalization.secondaryGoal, "affinement-silhouette");
+});

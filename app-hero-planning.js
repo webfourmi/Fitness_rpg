@@ -37,9 +37,9 @@
     return Boolean(profile && (profile.planningMode === "personalized" || selection() || planning().enabled()));
   }
 
-  function saveSettings(focus, sport) {
+  function programFor(focus, sport) {
     const profile = State.getProfile();
-    if (!profile || !Rules.goalIds.includes(focus)) return false;
+    if (!profile || !Rules.goalIds.includes(focus)) return null;
     const groups = {
       "perte-poids": "perte-poids", "remise-en-forme": "reprise-douce", endurance: "cardio",
       force: "renforcement", "prise-muscle": "renforcement", entretien: "regularite",
@@ -68,13 +68,26 @@
     const dragonSelected = focus === "affinement-silhouette"
       || (["perte-poids", "posture-stabilite"].includes(focus) && dragonLevels.includes(active));
     const dragonNext = dragonSelected && (dragonLevels.find((id) => !State.isGoalProgramComplete(id)) || dragonLevels.at(-1));
-    const continuing = window.FitnessRpgPersonalization && previous?.focus === focus && config.getProgramById(previous.programId)
+    const priorProgram = previous?.focus === focus && config.getProgramById(previous.programId);
+    // Un premier choix de priorité peut précéder le réglage du niveau. Ne pas
+    // figer ce premier calcul tant que la campagne n'a pas commencé.
+    const continuing = window.FitnessRpgPersonalization && priorProgram
       && (!dragonSelected || dragonLevels.includes(previous.programId))
+      && (dragonSelected || config.getProgramTier(priorProgram) === sport.level
+        || State.getActiveProgramSession()?.programId === previous.programId
+        || State.getAllEntries().some(entry => entry.programId === previous.programId))
       && !State.isGoalProgramComplete(previous.programId) && previous.programId;
     const legacyStage = window.FitnessRpgPersonalization && !previous && planning().enabled() && focus === "perte-poids"
       ? planning().currentStage().id : null;
-    const programId = continuing || legacyStage || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
+    return continuing || legacyStage || dragonNext || available.find((program) => !Programs.getProgramProgressDetails(program.id).campaignComplete)?.id
       || available.at(-1)?.id || goal?.recommendedProgramId;
+  }
+
+  function saveSettings(focus, sport) {
+    const profile = State.getProfile();
+    const programId = programFor(focus, sport);
+    if (!programId) return false;
+    const previous = profile.heroPlanning;
     const previousSettings = {
       heroPlanning: previous, planningMode: profile.planningMode,
       weightPlanningEnabled: profile.weightPlanningEnabled, updatedAt: profile.updatedAt
@@ -688,5 +701,5 @@
     Render.renderPlanningPage();
   }
 
-  window.FitnessRpgHeroPlanning = { optionalSessions, controlsHtml, isPersonalized, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
+  window.FitnessRpgHeroPlanning = { optionalSessions, controlsHtml, isPersonalized, programFor, saveSettings, updatePriority, render, handle, adaptWorkout, allowWorkout, saveRecovery, rewardEligibility, sessionSlots, compatibleComplements };
 })();

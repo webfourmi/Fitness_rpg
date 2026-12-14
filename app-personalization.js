@@ -30,7 +30,9 @@
   }
 
   function preferences(sport = State.getSportProfile()) {
-    return normalize(sport.personalization, sport.level);
+    const result = normalize(sport.personalization, sport.level);
+    if (result.secondaryGoal === State.getProfile()?.heroPlanning?.focus) result.secondaryGoal = "";
+    return result;
   }
 
   function profileHtml(sport) {
@@ -460,7 +462,10 @@
     const availability = sport.trainingProfile?.availableDays || [];
     const available = days.map((_, index) => index).filter(index => !used.includes(index) &&
       (!availability.length || availability.includes(days[index])));
-    const count = Math.min(essentialCount, available.length);
+    // Les séances déjà réalisées utilisent une place du rythme hebdomadaire.
+    // Les autres restent accessibles, même si elles n'ont pas de date cette semaine.
+    const target = Math.min(3, sport.sessionsPerWeek || 3);
+    const count = Math.min(essentialCount, available.length, Math.max(0, target - essentialUsed.length));
     const essentials = [];
     // Chercher parmi les combinaisons le meilleur espacement des essentielles.
     let best = -Infinity;
@@ -476,7 +481,8 @@
       for (let index = start; index < available.length; index++) choose(index + 1, [...selected, available[index]]);
     };
     choose(0, []);
-    const extras = available.filter(index => !essentials.includes(index)).slice(0, optionalCount);
+    const limit = Math.min(optionalCount, preferences(sport).optionalCount);
+    const extras = available.filter(index => !essentials.includes(index)).slice(0, limit);
     return { essentials, extras };
   }
 
