@@ -70,7 +70,7 @@ window.FitnessRpgCampShop = (() => {
     return placement?g:`<svg class="gear-art" aria-hidden="true" viewBox="0 0 ${sw} ${sh}">${g}</svg>`;
   }
   function icon(item,preview) {
-    if(!catalog.membership.has(item.id)) return "";
+    if(!catalog.membership.has(item.id)) return camp.classicArt(item,false,window.FitnessRpgState.getProfile()?.gender==="femme");
     return item.slot==="aura"?`<span aria-hidden="true" class="gear-orb" style="color:${item.color}">${item.sigil}</span>`:piece(item,null,preview);
   }
   function layers(outfit,female,preview) {

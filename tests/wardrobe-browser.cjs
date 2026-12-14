@@ -346,6 +346,41 @@ async function exerciseWardrobe() {
   }
 }
 
+// Rejouer le vestiaire sur le profil temporaire, une fois le scénario sportif terminé.
+async function checkClassicEquipment(gender) {
+  const profile = window.FitnessRpgState.getProfile();
+  profile.gender = gender;
+  profile.camp.owned = ["garnet-headband", "boss-gear-2", "boss-gear-7", "indigo-tunic", "boss-gear-3", "boss-gear-8"];
+  profile.camp.equipped = { head: "boss-gear-7", outfit: "indigo-tunic" };
+  window.FitnessRpgNavigation.openMobileDestination("camp");
+  const button = (action, value) => document.querySelector('.astral [data-astral="' + action + '"][data-value="' + value + '"]');
+  button("view", "bag").click();
+  for (const slot of ["head", "outfit"]) {
+    button("bag-slot", slot).click();
+    const cards = [...document.querySelectorAll('.astral [data-astral="bag-try"]')];
+    if (cards.length !== 3) throw Error("Trois objets attendus pour " + slot);
+    for (const card of [button("bag-slot", slot), ...cards]) {
+      const svg = card.querySelector(".bag-icon svg.classic-" + slot);
+      if (!svg?.querySelector("use")) throw Error("Dessin absent pour " + card.dataset.value);
+      const item = svg.getBoundingClientRect(), box = card.getBoundingClientRect();
+      const offset = (item.left + item.right - box.left - box.right) / 2;
+      if (item.width <= 0 || item.height <= 0 || item.left < box.left || item.right > box.right ||
+          item.top < box.top || item.bottom > box.bottom || Math.abs(offset) > 1)
+        throw Error("Objet décentré ou hors cadre " + card.dataset.value + " (" + offset + " px)");
+    }
+  }
+  document.querySelector('.astral [data-astral="bag-zoom"]').click();
+  const image = document.querySelector("#imageOverlayImg");
+  await image.decode();
+  const portrait = image.getBoundingClientRect();
+  const tunic = document.querySelector("#imageOverlayAvatar .classic-outfit").getBoundingClientRect();
+  if (!portrait.width || ["left","right","top","bottom"].some(side => Math.abs(tunic[side] - portrait[side]) > 1))
+    throw Error("Tunique décalée dans la loupe pour " + gender);
+  const head = document.querySelector("#imageOverlayAvatar .classic-head").getBoundingClientRect();
+  if (!head.width || head.bottom > portrait.top + portrait.height * (gender === "femme" ? .119 : .087))
+    throw Error("Diadème absent ou trop bas pour " + gender);
+}
+
 // Une capture --dump-dom pouvait se terminer avant les événements de
 // fermeture des dialogues. Attendre la promesse du scénario dans Chrome.
 async function runWardrobe(url,width,profile) {
@@ -373,6 +408,7 @@ async function runWardrobe(url,width,profile) {
     assert.equal(await evaluate("innerWidth"),width);
     const result = await evaluate(`(${exerciseWardrobe.toString()})().then(()=>document.body.dataset.wardrobeTest)`);
     assert.equal(result,"passed");
+    await evaluate(`(${checkClassicEquipment.toString()})("${width < 700 ? "femme" : "homme"}")`);
   } catch (error) {
     if (launchError) throw launchError;
     if (chrome.exitCode !== null && stderr) throw new Error(stderr,{cause:error});
