@@ -110,6 +110,38 @@ window.FitnessRpgCamp = (() => {
       || weightTrophies.find(item => item.id === id) || dragonBelts.find(item => item.id === id);
   }
 
+  // Un même dessin pour l'objet posé sur une carte et pour la pièce portée.
+  // Les vignettes ont leur propre cadrage, sans coordonnées de visage ni de torse.
+  function classicArt(item, worn=false, heroine=false) {
+    if (!item) return "";
+    const svg = (box, art) => `<svg class="gear-art classic-${item.slot}" aria-hidden="true"
+      viewBox="${box}" preserveAspectRatio="xMidYMid meet">${art}</svg>`;
+    if (item.style==="grenat" && item.variant!=="trophee-rempart" && item.variant!=="trophee-sylphes") {
+      const band=item.id==="garnet-headband";
+      const royal=item.id==="trophy-campaign-champion-arenes";
+      const arcane=item.id==="trophy-campaign-grand-maitre-arcanes";
+      const hue=band || royal ? 188 : arcane ? 123 : item.hue || 0;
+      const frame=band?"vest-bandeau":"vest-diademe";
+      const crown=royal?'<path d="M37 33 32 9 67 30 75 4 100 35H140L165 4 173 30 208 9 203 33Z" fill="url(#vest-or)" stroke="#623113" stroke-width="3"/>':"";
+      const jewels=band?"":`<use href="#vest-gemme" transform="translate(83 48) scale(.38)"/>
+        <use href="#vest-gemme" transform="translate(157 48) scale(.38)"/>`;
+      return svg("0 0 240 88",`${crown}<use href="#${frame}"/>
+        <g style="filter:hue-rotate(${hue}deg)">${jewels}<use href="#vest-gemme" transform="translate(120 46)"/></g>`);
+    }
+    if (item.style!=="indigo") return "";
+    const pose=heroine?"f":"h", fabric=item.variant==="marbre"?"marbre":"indigo";
+    const crop=heroine?"192 196 266 342":"151 160 334 374";
+    const thread=fabric==="indigo"?"#ffd987":"#fbffff";
+    const source=heroine?"heroine":"heros";
+    return svg(worn?"0 0 660 1024":crop,`<g clip-path="url(#vest-coupe-${pose})" style="isolation:isolate">
+      <image href="assets/heros-campement/${source}.webp" width="660" height="1024"/>
+      <use href="#vest-tissu-${pose}" fill="url(#vest-${fabric})" style="mix-blend-mode:multiply;filter:hue-rotate(${item.hue||0}deg)"/>
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <use href="#vest-galon-${pose}" stroke="#3b2540" stroke-width="6"/>
+        <use href="#vest-galon-${pose}" stroke="${thread}" stroke-width="3.5"/>
+      </g></g>`);
+  }
+
   function itemArtwork(item) {
     const icon = !item.art && window.FitnessRpgCampShop?.icon(item);
     if (icon) return `<span class="trophy-display" aria-hidden="true">${icon}</span>`;
@@ -614,10 +646,10 @@ window.FitnessRpgCamp = (() => {
       <span class="camp-avatar-rank-marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
       <span class="camp-avatar-aura"${decoration("aura")} aria-hidden="true"></span>
       <span class="camp-avatar-cloak"${decoration("cape")} aria-hidden="true"></span>
-      <span class="camp-avatar-tunic" aria-hidden="true"></span>
+      <span class="camp-avatar-tunic" aria-hidden="true">${classicArt(getItem(outfit.outfit),true,heroine)}</span>
       <span class="camp-avatar-mantle" aria-hidden="true"></span>
       <span class="camp-avatar-clasp"${decoration("broche")} aria-hidden="true"></span>
-      <span class="camp-avatar-headband"${decoration("head")} aria-hidden="true"></span>
+      <span class="camp-avatar-headband" aria-hidden="true">${classicArt(getItem(outfit.head),true,heroine)}</span>
       <span class="camp-avatar-arm"${decoration("arm")} aria-hidden="true"></span>
       <span class="camp-avatar-belt"${decoration("belt")} aria-hidden="true"></span>
       ${familiar && window.FitnessRpgCampRefuge?.supports(familiar.id)
@@ -810,7 +842,7 @@ window.FitnessRpgCamp = (() => {
     for (let i=2;i<=limit;i++) ids.add("boss-gear-"+i);
     return [...ids].map(getItem).filter(Boolean);
   }
-  return { slots, itemArtwork, campaignTrophy, itemOrigin, shopCatalog, getLevel, convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
+  return { slots, classicArt, itemArtwork, campaignTrophy, itemOrigin, shopCatalog, getLevel, convert, migrate, reward, getItem, rewardFreeSession, rewardComplement, hasComplementReward, rewardLevels, rewardTrophy, rewardCampaignTrophy,
     settle, nextDay, isDate, hasValidSave, resolveOvernight, mutate, getPurchaseDetails, getLevelItem, getTrophy, getTrophyForVictory,
     isEquipped, stepShop, stepTitle, avatar, fittingHtml, programTrophyHtml, getHeroTitle, getChallengeTitle, render };
 })();

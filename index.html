@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <!--
-    Fitness RPG - V7.3.0
+    Fitness RPG - V7.3.1
     ------------------------------------------------------------
     Charte graphique commune et harmonisation responsive.
     La version officielle reste centralisée dans app-config.js.
@@ -18,12 +18,12 @@
   <meta name="apple-mobile-web-app-title" content="Fitness RPG" />
   <title>Fitness RPG</title>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=7.3.0" />
+  <link rel="manifest" href="./manifest.webmanifest?v=7.3.1" />
   <link rel="icon" href="./assets/pwa/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png" />
-  <link rel="stylesheet" href="app-v5.css?v=7.3.0">
-  <link rel="stylesheet" href="app-sport.css?v=7.3.0">
-  <link rel="stylesheet" href="./app-challenges.css?v=7.3.0">
+  <link rel="stylesheet" href="app-v5.css?v=7.3.1">
+  <link rel="stylesheet" href="app-sport.css?v=7.3.1">
+  <link rel="stylesheet" href="./app-challenges.css?v=7.3.1">
 </head>
 
 <body>
@@ -61,6 +61,71 @@
         <feFuncB type="table" tableValues="0.18 0.404 0.776 0.98 0.212 0.541 0.937"/>
       </feComponentTransfer>
     </filter>
+    <!-- Les objets du premier vestiaire partagent leurs motifs entre les cartes et les portraits. -->
+    <linearGradient id="vest-or" x2="0" y2="1">
+      <stop stop-color="#fffaca"/><stop offset=".18" stop-color="#eda943"/>
+      <stop offset=".36" stop-color="#9c510d"/><stop offset=".52" stop-color="#fff6ac"/>
+      <stop offset=".7" stop-color="#f8be50"/><stop offset=".88" stop-color="#ae5d1a"/><stop offset="1" stop-color="#ffe390"/>
+    </linearGradient>
+    <linearGradient id="vest-grenat" x2=".12" y2="1">
+      <stop stop-color="#3e112a"/><stop offset=".32" stop-color="#ce3851"/>
+      <stop offset=".48" stop-color="#8f112c"/><stop offset=".8" stop-color="#5a0e29"/><stop offset="1" stop-color="#bb423e"/>
+    </linearGradient>
+    <linearGradient id="vest-indigo" x2=".9" y2=".23">
+      <stop stop-color="#293975"/><stop offset=".2" stop-color="#7789f5"/><stop offset=".41" stop-color="#414f9e"/>
+      <stop offset=".63" stop-color="#8c9dff"/><stop offset=".89" stop-color="#3d519e"/><stop offset="1" stop-color="#8da7ff"/>
+    </linearGradient>
+    <linearGradient id="vest-marbre" x2="1" y2=".4">
+      <stop stop-color="#608399"/><stop offset=".24" stop-color="#e4ffff"/><stop offset=".48" stop-color="#95b5ce"/>
+      <stop offset=".7" stop-color="#e4fcff"/><stop offset=".87" stop-color="#7392ae"/><stop offset="1" stop-color="#c5e0eb"/>
+    </linearGradient>
+    <g id="vest-gemme">
+      <path d="M0-24 17-5 12 11 0 23-12 11-17-5Z" fill="#033a42" stroke="#582910" stroke-width="3"/>
+      <path d="M0-23 16-5 11 10 0 22-11 10-16-5Z" fill="#09ae96" stroke="#99ffe6" stroke-width="1.5"/>
+      <path d="M0-22-15-5-6 0 5-9Z" fill="#a5ffdf"/>
+      <path d="M0-22 15-5 6 1 4-9Z" fill="#42ebba"/>
+      <path d="M0 21-11 10-15-5-6 0Z" fill="#007c82"/>
+      <path d="M0 21 11 10 15-5 5 1Z" fill="#03435e"/>
+      <path d="M-6 0 4-9 5 1 0 14Z" fill="#0ad7b1"/>
+      <path d="M-6-16-4-10 2-8-4-6-6 0-8-6-14-8-8-10Z" fill="#fff"/>
+    </g>
+    <g id="vest-aile" stroke-linejoin="round">
+      <path d="M119 47C87 20 57 41 6 24Q7 53 24 59Q60 52 100 69L120 79Z" fill="#163048" stroke="#481f15" stroke-width="4"/>
+      <path d="M111 46C75 26 48 43 7 24Q14 44 31 45Q20 46 12 42Q22 52 41 52Q64 48 110 67L90 47Q63 43 55 27Q81 38 93 35L107 27Z" fill="url(#vest-or)" stroke="#77370d" stroke-width="2"/>
+      <path d="M11 28Q38 41 63 38M60 32Q74 37 88 38M34 46Q64 42 95 56" stroke="#fff6c1" fill="none" stroke-width="2.8"/>
+      <path d="M27 58Q64 52 100 70L118 80" stroke="#ffce6c" stroke-width="3.5" fill="none"/>
+      <path d="M71 53Q59 58 55 67Q72 64 84 54L81 42Z" fill="url(#vest-or)" stroke="#623113" stroke-width="2"/>
+      <path d="M82 34 94 49 83 63 71 48Z" fill="#ffdb7d" stroke="#573115" stroke-width="3"/>
+    </g>
+    <g id="vest-diademe">
+      <use href="#vest-aile"/><use href="#vest-aile" transform="translate(240 0) scale(-1 1)"/>
+      <path d="M120 4 136 32 155 17 148 47 120 84 92 47 85 17 104 32Z" fill="url(#vest-or)" stroke="#532815" stroke-width="3"/>
+      <path d="M120 10 133 36 151 23M89 23 107 36 120 10" fill="none" stroke="#fff9c9" stroke-width="2.6"/>
+      <path d="M120 13 145 43 120 78 95 43Z" fill="#7d3b12" stroke="#ffda71" stroke-width="3"/>
+      <path d="M120 16 141 43 120 75 99 43Z" fill="#ffcd55" stroke="#fff0a1" stroke-width="1.8"/>
+    </g>
+    <g id="vest-bandeau" stroke-linejoin="round">
+      <path d="M9 22 Q99 42 231 22Q237 44 230 64Q130 82 10 64Q3 45 9 22Z" fill="url(#vest-grenat)" stroke="#310e22" stroke-width="4"/>
+      <path d="M9 24Q106 43 231 24M9 61Q107 79 231 61" fill="none" stroke="#ffe199" stroke-width="3"/>
+      <path d="M12 30Q100 46 228 30M10 55Q108 73 230 55" stroke="#de7841" stroke-width="2.5" fill="none"/>
+      <path d="M15 37 53 46 37 47 87 58 66 44 103 47 99 55 40 51ZM225 37 187 46 203 47 153 58 174 44 137 47 141 55 200 51Z" fill="#52081f"/>
+      <path d="M120 14 140 32 168 25 153 46 157 59 138 61 120 80 102 61 83 59 87 46 72 25 100 32Z" fill="url(#vest-or)" stroke="#511c15" stroke-width="3"/>
+      <path d="M120 19 146 46 120 75 94 46Z" stroke="#fff8b6" fill="#b06920" stroke-width="2.6"/>
+      <path d="M48 38 54 46 47 52 40 44ZM192 38 186 46 193 52 200 44Z" fill="#ffe18b"/>
+    </g>
+    <!-- Le haut et les pans suivent le dessin source en 660 × 1024. La ceinture reste en cuir. -->
+    <path id="vest-tissu-f" d="M282 208 Q303 226 339 235L354 246 370 234Q378 227 369 211Q398 214 409 225Q420 234 428 274L432 281Q435 284 433 290L440 311Q428 319 405 326L398 347Q397 353 406 371L401 386L397 389 384 391 379 391 375 387 349 386 345 390 Q310 387 284 385L280 375 288 361 277 330Q268 317 259 313Q223 295 211 312L209 302 219 281 226 275Q239 221 261 219Z M285 405Q310 406 345 411L348 414 373 415 378 411 401 410Q427 452 440 510L426 512 416 467 423 515Q362 533 270 512L279 444Q252 488 248 510L227 506Q250 444 285 405Z"/>
+    <path id="vest-tissu-h" d="M272 175Q298 197 340 207L357 220 371 211Q376 204 368 180Q389 185 405 196Q439 206 444 266L455 298 461 301 470 332Q443 346 410 354L416 372 409 382 384 381 379 377 354 377 346 381 Q311 381 265 384L257 374Q264 359 259 351L254 320Q251 345 239 352Q234 334 205 323Q184 316 166 330Q163 322 176 299L177 291 181 287 196 252Q201 211 225 198Z M268 406H347L352 410 378 410 384 406H411Q438 456 446 505L402 514 390 462 384 516Q344 522 274 516L282 434 247 516 227 511Q243 452 268 407Z"/>
+    <clipPath id="vest-coupe-f"><use href="#vest-tissu-f"/><path d="M285 381H397L402 414H282Z"/></clipPath>
+    <clipPath id="vest-coupe-h"><use href="#vest-tissu-h"/><path d="M269 379H409L410 412H267Z"/></clipPath>
+    <g id="vest-galon-f">
+      <path d="M281 213Q302 231 337 239M375 216Q379 228 374 235M218 299Q238 293 278 319M406 319 434 307M287 445 279 502Q355 521 417 505L411 469"/>
+      <path d="M222 291Q245 287 281 310M282 491Q346 511 415 494M346 493 359 504 373 493 359 482Z" stroke-width="2.5"/>
+    </g>
+    <g id="vest-galon-h">
+      <path d="M270 181Q292 201 334 211M373 188Q381 201 374 210M174 316Q206 305 244 338M414 346 462 327M290 434 283 507Q327 513 376 508L382 461M398 467 407 504 436 498"/>
+      <path d="M180 306Q211 296 248 328M285 496Q333 502 377 497M318 489 331 500 345 489 331 478Z" stroke-width="2.5"/>
+    </g>
   </defs></svg>
   <div id="app" class="app-shell">
     <header id="appHeader" class="app-header">
@@ -778,49 +843,49 @@
     </section>
   </div>
 
-  <script src="./app-config.js?v=7.3.0"></script>
-  <script src="./app-data.js?v=7.3.0"></script>
-  <script src="./app-dragon-exercises.js?v=7.3.0"></script>
-  <script src="./app-dragon-program.js?v=7.3.0"></script>
-  <script src="./app-program-forge-exercises.js?v=7.3.0"></script>
-  <script src="./app-program-forge.js?v=7.3.0"></script>
-  <script src="./app-program-champion-arenes.js?v=7.3.0"></script>
-  <script src="./app-rewards.js?v=7.3.0"></script>
-  <script src="./app-state.js?v=7.3.0"></script>
-  <script src="./app-camp-catalog.js?v=7.3.0"></script>
-  <script src="./app-camp.js?v=7.3.0"></script>
-  <script src="./app-camp-storage.js?v=7.3.0"></script>
-  <script src="./app-camp-astral.js?v=7.3.0"></script>
-  <script src="./app-camp-refuge.js?v=7.3.0"></script>
-  <script src="./app-camp-forge.js?v=7.3.0"></script>
-  <script src="./app-camp-shop.js?v=7.3.0"></script>
-  <script src="./app-camp-wardrobe.js?v=7.3.0"></script>
-  <script src="./app-camp-trophies.js?v=7.3.0"></script>
-  <script src="./app-camp-views.js?v=7.3.0"></script>
-  <script src="./app-progress.js?v=7.3.0"></script>
-  <script src="app-render.js?v=7.3.0"></script>
-  <script src="./app-navigation.js?v=7.3.0"></script>
-  <script src="./app-exercises.js?v=7.3.0"></script>
-  <script src="app-programs.js?v=7.3.0"></script>
-  <script src="./app-media.js?v=7.3.0"></script>
-  <script src="./app-backup.js?v=7.3.0"></script>
-  <script src="./app-stats.js?v=7.3.0"></script>
-  <script src="./app-exercise-adaptation.js?v=7.3.0"></script>
-  <script src="./app-goal-rules.js?v=7.3.0"></script>
-  <script src="./app-sport.js?v=7.3.0"></script>
-  <script src="./app-weight-planning.js?v=7.3.0"></script>
-  <script src="./app-hero-planning.js?v=7.3.0"></script>
-  <script src="./app-hero-dashboard.js?v=7.3.0"></script>
-  <script src="./app-adaptive-coach.js?v=7.3.0"></script>
-  <script src="./app-weight-dashboard.js?v=7.3.0"></script>
-  <script src="./app-dragon-tools.js?v=7.3.0"></script>
-  <script src="./app-personalization.js?v=7.3.0"></script>
-  <script src="./app.js?v=7.3.0"></script>
-  <script src="./app-camp-manifest.js?v=7.3.0"></script>
-  <script src="./app-camp-pack.js?v=7.3.0"></script>
-  <script src="./app-camp-offline.js?v=7.3.0"></script>
-  <script src="./app-pwa.js?v=7.3.0"></script>
-  <script src="./app-challenge-lessons.js?v=7.3.0"></script>
-  <script src="./app-challenges.js?v=7.3.0"></script>
+  <script src="./app-config.js?v=7.3.1"></script>
+  <script src="./app-data.js?v=7.3.1"></script>
+  <script src="./app-dragon-exercises.js?v=7.3.1"></script>
+  <script src="./app-dragon-program.js?v=7.3.1"></script>
+  <script src="./app-program-forge-exercises.js?v=7.3.1"></script>
+  <script src="./app-program-forge.js?v=7.3.1"></script>
+  <script src="./app-program-champion-arenes.js?v=7.3.1"></script>
+  <script src="./app-rewards.js?v=7.3.1"></script>
+  <script src="./app-state.js?v=7.3.1"></script>
+  <script src="./app-camp-catalog.js?v=7.3.1"></script>
+  <script src="./app-camp.js?v=7.3.1"></script>
+  <script src="./app-camp-storage.js?v=7.3.1"></script>
+  <script src="./app-camp-astral.js?v=7.3.1"></script>
+  <script src="./app-camp-refuge.js?v=7.3.1"></script>
+  <script src="./app-camp-forge.js?v=7.3.1"></script>
+  <script src="./app-camp-shop.js?v=7.3.1"></script>
+  <script src="./app-camp-wardrobe.js?v=7.3.1"></script>
+  <script src="./app-camp-trophies.js?v=7.3.1"></script>
+  <script src="./app-camp-views.js?v=7.3.1"></script>
+  <script src="./app-progress.js?v=7.3.1"></script>
+  <script src="app-render.js?v=7.3.1"></script>
+  <script src="./app-navigation.js?v=7.3.1"></script>
+  <script src="./app-exercises.js?v=7.3.1"></script>
+  <script src="app-programs.js?v=7.3.1"></script>
+  <script src="./app-media.js?v=7.3.1"></script>
+  <script src="./app-backup.js?v=7.3.1"></script>
+  <script src="./app-stats.js?v=7.3.1"></script>
+  <script src="./app-exercise-adaptation.js?v=7.3.1"></script>
+  <script src="./app-goal-rules.js?v=7.3.1"></script>
+  <script src="./app-sport.js?v=7.3.1"></script>
+  <script src="./app-weight-planning.js?v=7.3.1"></script>
+  <script src="./app-hero-planning.js?v=7.3.1"></script>
+  <script src="./app-hero-dashboard.js?v=7.3.1"></script>
+  <script src="./app-adaptive-coach.js?v=7.3.1"></script>
+  <script src="./app-weight-dashboard.js?v=7.3.1"></script>
+  <script src="./app-dragon-tools.js?v=7.3.1"></script>
+  <script src="./app-personalization.js?v=7.3.1"></script>
+  <script src="./app.js?v=7.3.1"></script>
+  <script src="./app-camp-manifest.js?v=7.3.1"></script>
+  <script src="./app-camp-pack.js?v=7.3.1"></script>
+  <script src="./app-camp-offline.js?v=7.3.1"></script>
+  <script src="./app-pwa.js?v=7.3.1"></script>
+  <script src="./app-challenge-lessons.js?v=7.3.1"></script>
+  <script src="./app-challenges.js?v=7.3.1"></script>
 </body>
 </html>

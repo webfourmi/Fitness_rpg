@@ -1519,10 +1519,10 @@ small {
   --cape-y: 16.4%;
   --mantle-x: 29%;
   --mantle-width: 43%;
-  --headband-x: 52%;
-  --headband-y: 7%;
-  --headband-width: 10%;
-  --headband-angle: -5deg;
+  --headband-x: 52.3%;
+  --headband-y: 6%;
+  --headband-width: 14.2%;
+  --headband-angle: -3deg;
   position: relative;
   width: fit-content;
   max-width: 100%;
@@ -1537,10 +1537,10 @@ small {
   --cape-y: 20%;
   --mantle-x: 31%;
   --mantle-width: 38%;
-  --headband-x: 52%;
-  --headband-y: 10.15%;
-  --headband-width: 9.5%;
-  --headband-angle: -8deg;
+  --headband-x: 52.2%;
+  --headband-y: 9.4%;
+  --headband-width: 13.8%;
+  --headband-angle: -4deg;
 }
 
 .camp-avatar--ranked {
@@ -1673,49 +1673,11 @@ small {
 }
 
 .camp-avatar--indigo .camp-avatar-tunic {
-  --tunic-top: polygon(
-    26% 28.5%, 29.5% 24%, 31% 21.5%, 35% 19.2%, 41.5% 17.4%, 46.5% 19.2%,
-    51.5% 20.1%, 54% 21.1%, 56.5% 20.3%, 57% 18.8%, 60% 19.2%, 64% 20.7%,
-    67% 23%, 68.5% 28.5%, 71% 30.9%, 70.5% 32.8%, 64% 34.5%, 62.5% 37%,
-    57% 37.4%, 44% 37.3%, 40% 36.7%, 38.5% 34.6%, 35% 33.4%, 31.8% 33%,
-    25.8% 31.3%
-  );
-  --tunic-skirt: polygon(
-    40% 39.9%, 62.3% 39.8%, 64.5% 43.5%, 66.5% 49.4%, 61.5% 50%,
-    59.3% 45.6%, 58.5% 50.3%, 51.5% 50.6%, 41.6% 50.2%, 42.4% 44.5%,
-    37% 49.8%, 34.8% 49.4%, 37.6% 43.5%
-  );
-  display: block;
-  z-index: 2;
-  inset: 0;
-  mix-blend-mode: multiply;
+  display:block;
+  position:absolute;
+  z-index:2;
+  inset:0;
 }
-
-.camp-avatar--heroine.camp-avatar--indigo .camp-avatar-tunic {
-  --tunic-top: polygon(
-    33% 28.1%, 35.6% 26.9%, 37% 23.6%, 39% 22.1%, 44.1% 20.8%, 47% 22.1%,
-    51.7% 23%, 55% 23.8%, 57% 22.6%, 56.8% 21%, 59.1% 21%, 61.5% 21.9%,
-    63.1% 23.9%, 66.2% 27.4%, 67% 29.8%, 61.3% 31.2%, 60.6% 34%, 59.5% 35.5%,
-    59.8% 37.9%, 43.4% 37.6%, 42.9% 35.8%, 41.8% 34%, 41.1% 32%,
-    37.5% 31.6%, 32.4% 30.1%
-  );
-  --tunic-skirt: polygon(
-    43.2% 39.8%, 60.3% 40%, 62% 42.4%, 64% 45.9%, 65.8% 49.7%,
-    60% 50.8%, 55.7% 51.2%, 50% 51.2%, 45.3% 50.7%, 41.4% 49.9%,
-    41.8% 45.6%, 38% 49.2%, 35.5% 49.5%, 37.5% 45.8%, 40.6% 42%
-  );
-}
-
-.camp-avatar-tunic::before,
-.camp-avatar-tunic::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(118deg, #6875bf, #4f62a6 40%, #6572b9 78%, #42558f);
-}
-
-.camp-avatar-tunic::before { clip-path: var(--tunic-top); }
-.camp-avatar-tunic::after { clip-path: var(--tunic-skirt); }
 
 .camp-avatar--aventurier .camp-avatar-mantle {
   display: block;
@@ -1754,45 +1716,14 @@ small {
 }
 
 .camp-avatar--grenat .camp-avatar-headband {
-  display: grid;
-  place-items: center;
-  z-index: 3;
-  left: var(--headband-x);
-  top: var(--headband-y);
-  width: var(--headband-width);
-  height: 1.7%;
-  border-radius: 30% 12% 19% 22%;
-  transform: translate(-50%, -50%) rotate(var(--headband-angle));
-  background: linear-gradient(#551925 6%, #d09567 12%, #ad4658 21%, #832a42 74%, #e3af6d 81%, #421922 96%);
-  box-shadow: inset 0 1px 0 #ffe6ae88, inset 0 -1px #451d2c, 0 1px 2px #291417;
-}
-
-.camp-avatar-headband::before {
-  content: "";
-  width: 19%;
-  height: 52%;
-  background: #f2d18c;
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-
-.camp-avatar--sceau .camp-avatar-headband {
-  height: 2.6%;
-  border-radius: 32% 20% 28% 24%;
-  clip-path: polygon(0 53%, 20% 41%, 35% 46%, 52% 0, 69% 40%, 84% 36%, 100% 47%, 96% 88%, 66% 87%, 53% 100%, 38% 87%, 6% 93%);
-  background: linear-gradient(168deg, #fff1aa 8%, #d3a746 34%, #184948 42%, #428b7d 61%, #e9bb54 77%, #573c25 100%);
-}
-
-.camp-avatar--sceau .camp-avatar-headband::before {
-  width: 29%;
-  height: 67%;
-  background: linear-gradient(135deg, #eeffcf 8%, #7affcd 32%, #209187 65%, #163b37 80%);
-}
-
-.camp-avatar--marbre .camp-avatar-tunic::before,
-.camp-avatar--marbre .camp-avatar-tunic::after {
-  background:
-    linear-gradient(146deg, transparent 26%, #7f8e9c 27% 27.6%, transparent 28.5% 46%, #97a2ac 46.7% 47.2%, transparent 47.9% 62%, #728392 62.8% 63.6%, transparent 64.2%),
-    linear-gradient(108deg, #9eafbb, #f1f3ed 31%, #a5b4bf 53%, #dce4e4 75%, #889ba9);
+  display:block;
+  z-index:3;
+  left:var(--headband-x);
+  top:var(--headband-y);
+  width:var(--headband-width);
+  aspect-ratio:240 / 88;
+  transform:translate(-50%, -50%) rotate(var(--headband-angle));
+  filter:drop-shadow(0 1px 1px #3513228c);
 }
 
 .camp-avatar--rempart .camp-avatar-cloak {
@@ -1833,12 +1764,6 @@ small {
   box-shadow: inset 0 0 16px rgba(172, 103, 246, 0.39);
 }
 
-.camp-avatar--sceau .camp-avatar-headband {
-  filter: hue-rotate(var(--camp-head-hue, 0deg));
-}
-.camp-avatar--marbre .camp-avatar-tunic {
-  filter: hue-rotate(var(--camp-outfit-hue, 0deg));
-}
 .camp-avatar--rempart .camp-avatar-cloak,
 .camp-avatar--rempart .camp-avatar-mantle {
   filter: hue-rotate(var(--camp-cape-hue, 0deg)) drop-shadow(0 1px 1px #161c15);
@@ -1857,14 +1782,6 @@ small {
     linear-gradient(14deg, #596d78, #eff5ed 44%, #b4c1bb 66%, #f5fff9);
 }
 .camp-avatar--trophee-marbre .camp-avatar-clasp::before { content: "◆"; color: #38505e; }
-
-.camp-avatar--trophee-rempart .camp-avatar-headband {
-  background: linear-gradient(#222933 6%, #f7ce75 13%, #ac2838 22%, #681b2a 73%, #eb974f 84%, #371925 96%);
-}
-.camp-avatar--trophee-rempart .camp-avatar-headband::before {
-  background: #ffdb90;
-  clip-path: polygon(0 0, 100% 0, 94% 66%, 50% 100%, 6% 66%);
-}
 
 .camp-avatar--trophee-astral .camp-avatar-cloak {
   background:
@@ -1959,12 +1876,6 @@ small {
   border-color: var(--ornament-color);
   box-shadow: inset 0 0 0 1px #ffe4ba55, 0 1px 4px #1a1009;
 }
-.camp-avatar-headband[data-camp-ornament] {
-  background: linear-gradient(150deg, #fff0cc, var(--ornament-color) 32%, #5a3749 68%, var(--ornament-color));
-  height: 2.45%;
-  clip-path: polygon(0 55%, 24% 44%, 39% 45%, 50% 0, 61% 45%, 80% 43%, 100% 50%, 94% 93%, 6% 95%);
-}
-.camp-avatar-headband[data-camp-ornament]::before { background: none; clip-path: none; color: #39283b; width: auto; height: auto; }
 .camp-avatar-cloak[data-camp-ornament] {
   background: repeating-linear-gradient(106deg, transparent 0 9%, #09071760 10% 14%, transparent 16%),
     linear-gradient(105deg, #212235, var(--ornament-color), #242437);
@@ -2097,10 +2008,11 @@ small {
 }
 .bag-icon {
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
-  place-items:center;width:100%;height:100%;min-height:0;min-width:0;position:relative;
+  place-items:center;width:100%;height:100%;min-height:0;min-width:0;position:relative;overflow:hidden;
 }
 .bag-icon svg,.bag-lit {height:100%;width:100%;display:block}
 .bag-icon>svg {filter:drop-shadow(0 2px 2px #100917bb)}
+.bag-icon>.classic-head {width:94%}
 .bag-lit {filter:drop-shadow(0 0 4px #b275ff)}
 .bag-empty {color:#ffd98ab0;font:1.75rem/1 Georgia,serif}
 .bag-model {
@@ -2123,11 +2035,8 @@ small {
 .bag-compare .bag-model:last-child>span {background:#08382f;border-color:#76dfbe;color:#b4ffea}
 .bag-legacy {position:relative;width:90%;height:90%;display:grid;place-items:center}
 .bag-legacy .camp-avatar-clasp {top:50%;left:50%;width:auto;height:82%}
-.bag-legacy .camp-avatar-headband {top:50%;left:50%;width:98%;height:26%}
-.bag-legacy .camp-avatar-headband:before {max-width:50%}
 .bag-legacy.camp-avatar--trophee-sylphes .camp-avatar-headband {width:86%;height:72%;left:50%;top:50%}
 .bag-legacy .camp-avatar-cloak {inset:4% 12%;height:auto;box-shadow:inset 0 -4px 0 #99733c}
-.bag-legacy .camp-avatar-tunic {inset:-47% -48% -125%;mix-blend-mode:normal}
 .bag-legacy .camp-avatar-arm {top:28%;left:15%;width:70%;height:48%;color:var(--ornament-color)}
 .bag-legacy [data-camp-ornament]:before {content:attr(data-camp-ornament);color:var(--ornament-color);font-size:1.1rem}
 .bag-legacy .camp-avatar-aura {inset:3% 8%}
@@ -2380,7 +2289,7 @@ small {
 .market-switch select { text-align:center;color:#ffdd98;font:700 1rem Georgia,serif }
 .market-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
 .astral .gear-card {
-  position:relative;display:grid;grid-template-rows:clamp(50px,7dvh,75px) auto auto;
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(50px,7dvh,75px) auto auto;
   padding:.42rem .2rem;align-items:center;justify-items:center;gap:.25rem;
   font-size:clamp(.69rem,2.9vw,.84rem);line-height:1.2;overflow-wrap:anywhere;
   border:1px solid var(--rarity,#bbc3ce);border-radius:11px;
@@ -7894,6 +7803,20 @@ audio {
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background: var(--camp-avatar-image-background, rgba(255, 255, 255, 0.05));
+}
+
+/* Le portrait agrandi et les calques partagent exactement le même cadre. */
+.image-overlay .camp-avatar--ranked {
+  width:min(100%, 660px, calc(76vh * 660 / 1024));
+  aspect-ratio:660 / 1024;
+  border-radius:var(--radius);
+}
+.image-overlay .camp-avatar--ranked > #imageOverlayImg {
+  width:100%;
+  height:100%;
+  max-height:none;
+  max-width:none;
+  border:0;
 }
 
 #closeImageOverlayButton {

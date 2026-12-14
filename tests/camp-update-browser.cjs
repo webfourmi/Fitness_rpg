@@ -1,6 +1,6 @@
 "use strict";
 // CHROME_PATH=/chemin/chromium node tests/camp-update-browser.cjs ../stable
-// ../stable = worktree V7.2.0 e5b935d. La nouvelle version est servie directement depuis la branche.
+// ../stable = worktree V7.2.0 e5b935d ou V7.3.0 734deaa. La cible est la branche courante.
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const fs = require("node:fs");
@@ -10,7 +10,7 @@ const {until} = require("./chrome-pipe.cjs");
 const root = path.resolve(__dirname,"..");
 const stable = path.resolve(process.argv[2] || path.join(root,"../stable"));
 const version = JSON.parse(fs.readFileSync(path.join(root,"version.json"),"utf8")).version;
-const legacy = "7.2.0";
+const legacy = require.main === module ? JSON.parse(fs.readFileSync(path.join(stable,"version.json"))).version : "7.2.0";
 const types = {".html":"text/html",".css":"text/css",".js":"text/javascript",".json":"application/json",
   ".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp"};
 let upgrade = false;
@@ -55,12 +55,16 @@ async function scenario(browser,url,interrupt) {
     if (process.env.CAMP_PROOF) await page.screenshot({path:process.env.CAMP_PROOF+name+".jpg",quality:90});
   };
   await page.goto(url);await ready(legacy);
-  await page.evaluate(async gender=>{
+  await page.evaluate(async ([gender,previous])=>{
     const s = FitnessRpgState;
     const p = s.createProfile({name:"Alix",gender,activeProgramId:"tour-mage"});
     FitnessRpgCamp.resolveOvernight();
     p.camp.owned.push("weight-traveler");
-    p.camp.equipped.broche = "weight-traveler";
+    if (previous === "7.2.0") p.camp.equipped.broche = "weight-traveler";
+    else {
+      p.camp.owned.push("garnet-headband","boss-gear-2","boss-gear-7","indigo-tunic");
+      Object.assign(p.camp.equipped,{feet:"weight-traveler",head:"boss-gear-7",outfit:"indigo-tunic"});
+    }
     p.camp.gold = 81;
     s.saveProfile();
     s.startProgramSession("tour-mage",1,1);
@@ -69,7 +73,8 @@ async function scenario(browser,url,interrupt) {
     FitnessRpgNavigation.goHome();
     const cache = await caches.open("fitness-rpg-images-v1");
     await cache.put("./temoin.jpg",new Response("conservé"));
-  },interrupt?"homme":"femme");
+  },[interrupt?"homme":"femme",legacy]);
+  const archiveCount = legacy === "7.2.0" ? 1 : await page.evaluate(()=>FitnessRpgCampStorage.archives().length);
   const started = await session();
   assert.equal(started.completedExerciseKeys.length,1);
   upgrade = true;
@@ -110,7 +115,7 @@ async function scenario(browser,url,interrupt) {
   }
   await ready(version);
   await page.evaluate(()=>FitnessRpgNavigation.goTraining());
-  await page.waitForFunction(async()=>!(await caches.has("fitness-rpg-static-v7.2.0")));
+  await page.waitForFunction(async v=>!(await caches.has("fitness-rpg-static-v"+v)),legacy);
   assert.ok(await page.evaluate(async v=>await caches.has("fitness-rpg-static-v"+v) &&
     (await (await caches.match("./temoin.jpg")).text())==="conservé",version));
   const migrated = await profile();
@@ -119,7 +124,12 @@ async function scenario(browser,url,interrupt) {
   for (const key of ["gold","claims","owned"]) assert.deepEqual(migrated.camp[key],old.camp[key],key);
   assert.equal(migrated.camp.equipped.feet,"weight-traveler");
   assert.equal(migrated.camp.equipped.broche,undefined);
-  assert.ok(await page.evaluate(()=>FitnessRpgCampStorage.archives().length === 1));
+  if (legacy === "7.3.0") {
+    assert.equal(migrated.camp.equipped.head,"boss-gear-7");
+    assert.equal(migrated.camp.equipped.outfit,"indigo-tunic");
+    assert.deepEqual(migrated.camp.equipped,old.camp.equipped);
+  }
+  assert.equal(await page.evaluate(()=>FitnessRpgCampStorage.archives().length),archiveCount);
   assert.deepEqual(await session(),interrupt ? started : null);
   const bar = await page.locator("#mobilePrimaryNav").boundingBox();
   assert.ok(bar && bar.height>0 && bar.y+bar.height<=845);
@@ -141,7 +151,7 @@ async function scenario(browser,url,interrupt) {
   assert.deepEqual((await profile()).camp,migrated.camp);
   assert.deepEqual(errors,[]);
   console.log("R15 •",interrupt?"Reprise de la séance et de sa première coche":"Activation après validation, gain unique",
-    "• version",version,"• caches et profil vérifiés •",browser.version());
+    "•",legacy,"→",version,"• caches et profil vérifiés •",browser.version());
   await context.close();
 }
 
@@ -205,7 +215,7 @@ module.exports = {checkInstalledUpdate};
 
 if (require.main===module) (async()=>{
   const { chromium } = require("playwright");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(stable,"version.json"))).version,legacy);
+  assert.ok(["7.2.0","7.3.0"].includes(legacy),"Référence V7.2.0 ou V7.3.0 attendue");
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
