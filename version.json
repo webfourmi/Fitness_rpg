@@ -1,5 +1,5 @@
 {
-  "version": "7.3.2",
-  "date": "2026-12-14",
-  "notes": "Un seul écran pour personnaliser ton entraînement. Choisis tes jours et ton rythme, puis vérifie la répartition des séances avant d’enregistrer."
+  "version": "7.3.3",
+  "date": "2026-12-18",
+  "notes": "Ton activité du jour s’affiche en premier. Déplie les séances facultatives ou touche un jour pour consulter le reste de la semaine."
 }

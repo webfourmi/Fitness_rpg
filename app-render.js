@@ -1126,12 +1126,21 @@ window.FitnessRpgRender.planningEnduranceHtml = function planningEnduranceHtml()
     Endurance cette semaine · ${format([...totals.values()].reduce((sum, value) => sum + value, 0))} min</p>`;
 };
 
-window.FitnessRpgRender.selectPlanningTab = function selectPlanningTab(tab) {
+window.FitnessRpgRender.selectPlanningTab = function selectPlanningTab(tab, { reveal = false } = {}) {
   for (const button of tab.parentElement.children) {
     const active = button === tab;
     button.setAttribute("aria-selected", String(active));
     button.tabIndex = active ? 0 : -1;
     document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
+  }
+  if (reveal && !tab.hasAttribute("aria-current")) {
+    // Dégager les actions de la barre mobile sans cacher les onglets.
+    const week = tab.closest("#planningWeek").getBoundingClientRect();
+    const nav = document.querySelector("#mobilePrimaryNav")?.getBoundingClientRect();
+    const header = document.querySelector("#appHeader")?.getBoundingClientRect();
+    const bottom = nav?.height ? nav.top : window.innerHeight;
+    const delta = Math.min(week.bottom - bottom + 8, week.top - (header?.bottom || 0) - 8);
+    if (delta > 0) window.scrollBy({ top: delta, behavior: "instant" });
   }
 };
 

@@ -1096,7 +1096,7 @@ if (resetProgramButton) {
 window.FitnessRpgNavigation.handlePlanningClick = function handlePlanningClick(event, target) {
   const tab = target.closest('#planningDayTabs [role="tab"]');
   if (tab) {
-    window.FitnessRpgRender.selectPlanningTab(tab);
+    window.FitnessRpgRender.selectPlanningTab(tab, { reveal: true });
     return true;
   }
   if (target.closest("[data-planning-today]")) {
@@ -2077,7 +2077,7 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
     }[event.key];
     if (Number.isInteger(next)) {
       event.preventDefault();
-      window.FitnessRpgRender.selectPlanningTab(tabs[next]);
+      window.FitnessRpgRender.selectPlanningTab(tabs[next], { reveal: true });
       tabs[next].focus();
     }
     return;
