@@ -6089,6 +6089,59 @@ button .btn-icon {
   margin-top: var(--space-sm);
 }
 
+.planning-header,
+.planning-week-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.planning-header h1 {
+  margin: 0;
+  font: 850 1.35rem/1.2 var(--font-display);
+}
+
+.planning-modes {
+  display: flex;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-1);
+}
+
+.planning-modes button,
+#planningDayTabs button,
+.planning-return {
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--text-muted);
+  font-weight: 750;
+  font-size: .84rem;
+  background: transparent;
+}
+
+.planning-modes button { padding: 6px 10px; }
+.planning-modes [aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  color: var(--accent-strong);
+}
+
+#planningToday { scroll-margin-block-start: 6rem; }
+.page-planning {
+  container: planning / inline-size;
+  width: min(100%, 54rem);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.page-planning :is(button, summary, [role="tabpanel"]) {
+  scroll-margin-block: 80px calc(96px + env(safe-area-inset-bottom, 0px));
+}
 .page-planning,
 .planning-week-grid {
   grid-template-columns: minmax(0, 1fr);
@@ -6122,13 +6175,98 @@ button .btn-icon {
   gap: 10px;
 }
 
-.planning-summary [data-planning-optional] {
+.planning-summary[hidden] { display: none; }
+
+[data-planning-optional] {
   display: grid;
-  gap: 8px;
+  font-size: .92rem;
+  color: var(--text-muted);
+}
+
+[data-planning-optional] > * + * { border-top: 1px solid var(--border); }
+[data-planning-optional] summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+[data-planning-optional] summary::marker { color: var(--accent); }
+[data-planning-optional] summary small {
+  display: inline-block;
+  margin-inline-start: .35rem;
+  color: var(--blue);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+[data-planning-optional] button { width: 100%; }
+[data-planning-optional] details[open] > * { margin-bottom: 6px; }
+#planningOptional { gap: 4px; }
+#planningWeekDates, .planning-day-top time { font-size: .85rem; color: var(--text-muted); }
+
+#planningDayTabs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+#planningDayTabs button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 7px 0;
+  background: var(--surface-3);
+  border-color: var(--border);
+  font-size: .76rem;
+  line-height: 1.25;
+}
+
+#planningDayTabs strong { font-size: .97rem; }
+#planningDayTabs [aria-current="date"] {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+
+#planningDayTabs [aria-selected="true"] {
+  color: var(--text-dark);
+  background: linear-gradient(180deg, #ffe39a, var(--accent));
+  border-color: var(--accent-strong);
+}
+
+@media (max-width: 24rem) {
+  #planningDayTabs { gap: 2px; }
+  .planning-modes button { padding-inline: 6px; }
+}
+
+/* Deux lignes quand les caractères agrandis ne laissent plus la place aux sept jours. */
+@container planning (max-width: 18rem) {
+  #planningDayTabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container planning (max-width: 13rem) {
+  .planning-modes { flex-direction: column; width: 100%; }
+  .planning-session-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+.planning-return {
+  width: 100%;
+  color: var(--blue);
+  background: var(--surface-3);
+}
+
+.page-planning :is(button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .planning-summary h2 {
   color: var(--accent);
+}
+
+.planning-summary > h2, .planning-week-heading h2 {
+  font-size: 1.13rem;
+  margin: 0;
 }
 
 .personal-progress {
@@ -6279,6 +6417,7 @@ button .btn-icon {
   position: relative;
   overflow: hidden;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 12px;
   border-radius: 18px;
@@ -6375,6 +6514,7 @@ button .btn-icon {
 
 .planning-day-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -6391,12 +6531,16 @@ button .btn-icon {
 
 .planning-day-card h2 {
   margin: 0;
-  padding-right: 34px;
   color: #ffffff;
-  font-size: 0.98rem;
+  font-size: 1.13rem;
   font-weight: 950;
   line-height: 1.16;
 }
+
+.planning-day-card.today h2 { font-size: 1.3rem; }
+.planning-day-card.boss-locked .planning-day-top { padding-right: 34px; }
+.planning-day-card p { font-size: .91rem; line-height: 1.38; }
+.planning-day-card button { min-width: 0; }
 
 .planning-day-card small {
   color: rgba(255, 255, 255, 0.72);
@@ -9895,8 +10039,7 @@ body[data-page="hero-setup"] .app-page {
   .program-list,
   .exercise-card-grid,
   .badge-list,
-  .goal-choice-list,
-  .planning-week-grid {
+  .goal-choice-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

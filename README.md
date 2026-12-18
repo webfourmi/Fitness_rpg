@@ -1,4 +1,4 @@
-# Fitness RPG — V7.3.2
+# Fitness RPG — V7.3.3
 
 Fitness RPG est une application web mobile-first qui transforme l'entraînement sportif en aventure RPG.
 
@@ -6,13 +6,19 @@ La série V6.1 a principalement consolidé l'expérience mobile, les séances gu
 
 ## Version actuelle
 
+**V7.3.3 — Planning mobile**
+
+L’activité du jour s’affiche en haut du planning. Déplie une activité facultative pour voir la séance ou la démarrer. Dans **Ma semaine**, touche une date pour afficher sa fiche. Les paramètres et les Épreuves du Héros se trouvent juste en dessous.
+
+[Aperçu, tests et point de reprise](docs/v7.3.3-planning-reprise.md).
+
+## Versions précédentes
+
 **V7.3.2 — Mon entraînement**
 
 Depuis Héros ou Planning → Personnalisé, ouvre **Mes paramètres sportifs**. Choisis tes jours et ton rythme, puis vérifie la semaine type et la durée estimée de la prochaine séance. Les préférences, les limites, le matériel et la recherche d’exercices à exclure sont regroupés sous cet aperçu.
 
 [Aperçu, tests et point de reprise](docs/v7.3.2-personnalisation-reprise.md).
-
-## Versions précédentes
 
 **V7.3.1 — Le Vestiaire**
 

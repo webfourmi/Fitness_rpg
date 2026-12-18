@@ -37,9 +37,10 @@ module.exports = async function verifyPersonalization({ run, click, width, page,
   assert.deepEqual(await run(`(() => {
     window.FitnessRpgState.loadProfile();
     const s = window.FitnessRpgState.getSportProfile();
-    const cards = [...document.querySelectorAll('#planningWeekGrid .planning-day-card')];
+    const cards = [...document.querySelectorAll('#pagePlanning .planning-day-card')];
+    const week = window.FitnessRpgState.getWeekKeys();
     return [s.kneeFriendly, s.trainingProfile.limitations.includes("knees"), s.sessionsPerWeek,
-      cards.flatMap((card, i) => card.querySelector('[data-hero-plan="day"]') ? [i] : [])];
+      cards.flatMap(card => card.querySelector('[data-hero-plan="day"]') ? [week.indexOf(card.dataset.date)] : []).sort()];
   })()`), [false, false, 2, [1,4]]);
   await click('[data-hero-plan="edit-profile"]');
   assert.equal(await run(`(() => {

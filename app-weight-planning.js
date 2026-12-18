@@ -258,7 +258,13 @@
     const optionalButton = ({ exercise, seconds }) => `<button type="button" class="secondary-btn"
       data-weight-plan="complement" data-exercise="${exercise.id}">Démarrer ${Render.escapeHtml(exercise.title)} ·
       ${(seconds / 60).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} min</button>`;
-    if (optionalSection && optional.some(Boolean)) optionalSection.innerHTML = optional.filter(Boolean).map(optionalButton).join("");
+    if (optionalSection && optional.some(Boolean)) {
+      optionalSection.innerHTML = optional.map((item, index) => {
+        if (!item) return "";
+        const date = visibleOptional[index] ? keys[index === 0 ? 1 : 3] : "";
+        return `<div data-optional-date="${date}">${optionalButton(item)}</div>`;
+      }).join("");
+    }
 
     summary.innerHTML = `
       <div class="planning-compact-header">

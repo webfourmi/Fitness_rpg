@@ -530,25 +530,37 @@
       return `<button type="button" class="secondary-btn" data-hero-plan="start-complement" data-exercise="${exercise.id}">Démarrer ${escape(exercise.title)} · ${dose}</button>`;
     };
 
-    const optionalCard = ({ program: source, day, week, done: completed, adapted, activity }, heading = "h2") =>
-      `<${heading}>${escape(day.title)}</${heading}><p>Complément facultatif${activity ? ` · ${optionalActivityLabels[activity]}` : ""}
+    const optionalCard = ({ program: source, day, week, done: completed, adapted, activity }, compact = false) => {
+      const duration = completed ? "Séance validée" : `${minutes(adapted.actualMinutes ?? adapted.minutes)} min`;
+      const title = compact
+        ? `<summary>${escape(day.title)} <small>${duration}</small></summary>`
+        : `<h2>${escape(day.title)}</h2>`;
+      return `${title}<p>Complément facultatif${activity ? ` · ${optionalActivityLabels[activity]}` : ""}
         · ${escape(source.title)}
-        ${completed ? " · Séance validée" : ` · ${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées`}</p>
+        ${compact ? "" : ` · ${duration}${completed ? "" : " estimées"}`}</p>
         ${completed ? "" : Render.planningActionsHtml((action) =>
           `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}" data-optional-program="${escape(source.id)}" data-week="${week}"`, {
             canStart: !repeat && !Programs.getRepeatWeek(source.id) && recovery() !== "rest"
           })}
         ${!completed && window.FitnessRpgPersonalization ? `<button type="button" class="ghost-btn" data-hero-plan="customize" data-day="${day.day}" data-optional-program="${escape(source.id)}" data-week="${week}">Personnaliser cette séance</button>` : ""}`;
+    };
     const essentialCard = (day, missed = false) => {
       const adapted = adaptWorkout(id, day, { weekNumber });
+      const adjustments = [
+        adapted.substitutions && `${adapted.substitutions} variante${adapted.substitutions > 1 ? "s" : ""}`,
+        adapted.omitted && `${adapted.omitted} ${adapted.omitted > 1 ? "mouvements écartés" : "mouvement écarté"}`
+      ].filter(Boolean);
       return `<h2>${escape(day.title)}</h2><p>Essentielle · ${missed ? "À rattraper · " : ""}${adapted.exercises.length
-        ? `${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées · ${adapted.substitutions} variante(s) · ${adapted.omitted} mouvement(s) écarté(s)` : "à adapter"}</p>
+        ? [`${minutes(adapted.actualMinutes ?? adapted.minutes)} min estimées`, ...adjustments].join(" · ") : "à adapter"}</p>
         ${Render.planningActionsHtml((action) => `data-hero-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, {
           canStart: adapted.exercises.length > 0 && recovery() !== "rest" && (!repeat || Number(day.day) === repeat.nextDay)
         })}
         ${window.FitnessRpgPersonalization ? `<button type="button" class="ghost-btn" data-hero-plan="customize" data-day="${day.day}">Personnaliser cette séance</button>` : ""}`;
     };
-    const optionalHtml = weeklyOptional.map((session) => `<div>${optionalCard(session, "h3")}</div>`).join("")
+    const optionalHtml = weeklyOptional.map(session => {
+      const date = session.done || weekKeys[slots.extras[pendingOptional.indexOf(session)]];
+      return `<details data-optional-date="${escape(date || "")}">${optionalCard(session, true)}</details>`;
+    }).join("")
       + (usableOptional.length ? `<details><summary>Exercices au choix</summary>${usableOptional.map(complementButton).join("")}</details>` : "");
     const withoutSlot = checked.rule ? pending.slice(slots.essentials.length).map((day) => `<div>${essentialCard(day)}</div>`).join("")
       + pendingOptional.slice(slots.extras.length).map((session) => `<div>${optionalCard(session)}</div>`).join("") : "";
