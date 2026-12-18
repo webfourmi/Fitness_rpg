@@ -1126,60 +1126,125 @@ window.FitnessRpgRender.planningEnduranceHtml = function planningEnduranceHtml()
     Endurance cette semaine · ${format([...totals.values()].reduce((sum, value) => sum + value, 0))} min</p>`;
 };
 
-window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage() {
+window.FitnessRpgRender.selectPlanningTab = function selectPlanningTab(tab) {
+  for (const button of tab.parentElement.children) {
+    const active = button === tab;
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
+  }
+};
+
+// Les trois modes fournissent les sept fiches dans l’ordre du calendrier.
+// Déplacer celle du jour conserve ses actions, ses données et son journal.
+window.FitnessRpgRender.renderPlanningDays = function renderPlanningDays(grid, optional, weekKeys, todayKey) {
+  const today = document.querySelector("#planningToday");
+  const tabs = document.querySelector("#planningDayTabs");
+  const cards = [...grid.children];
+  const current = weekKeys.indexOf(todayKey);
+  const previous = tabs.querySelector('[aria-selected="true"]')?.dataset.date;
+  const selected = tabs.querySelector('[aria-current="date"]')?.dataset.date === todayKey
+    ? weekKeys.indexOf(previous) : -1;
+  const ready = current >= 0 && cards.length === weekKeys.length;
+  tabs.replaceChildren();
+  today.replaceChildren();
+  document.querySelector("#planningWeek").hidden = !ready;
+  document.querySelector("#planningOptional").hidden = !ready;
+  if (!ready) {
+    today.textContent = "Enregistre tes paramètres sportifs pour générer ton planning.";
+    return;
+  }
+  const dates = weekKeys.map(key => new Date(key + "T12:00:00"));
+  const range = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+  document.querySelector("#planningWeekDates").textContent = range.formatRange
+    ? range.formatRange(dates[0], dates.at(-1)) : `${range.format(dates[0])} – ${range.format(dates.at(-1))}`;
+  const format = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  cards.forEach((card, index) => {
+    const date = dates[index];
+    const fullDate = format.format(date);
+    const label = fullDate[0].toUpperCase() + fullDate.slice(1);
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.id = `planningTab${index}`;
+    tab.dataset.date = weekKeys[index];
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-label", label);
+    tab.innerHTML = `<span>${label.slice(0, 3)}</span><strong>${date.getDate()}</strong>`;
+    tabs.appendChild(tab);
+    const panel = document.createElement("div");
+    panel.id = `planningPanel${index}`;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    tab.setAttribute("aria-controls", panel.id);
+    card.dataset.date = weekKeys[index];
+    card.replaceWith(panel);
+    const heading = card.querySelector(".planning-day-top");
+    if (index === current) {
+      tab.setAttribute("aria-current", "date");
+      heading.innerHTML = `<strong>Aujourd’hui</strong><time datetime="${todayKey}">${label}</time>`;
+      today.appendChild(card);
+      panel.innerHTML = '<button type="button" class="planning-return" data-planning-today>↑ Revenir à l’activité du jour</button>';
+    } else {
+      heading.querySelector("strong").textContent = label;
+      panel.tabIndex = 0;
+      panel.appendChild(card);
+    }
+  });
+  window.FitnessRpgRender.selectPlanningTab(tabs.children[selected < 0 ? current : selected]);
+  // Une séance facultative déjà présentée en tête ne doit pas être proposée deux fois.
+  optional.querySelectorAll(`[data-optional-date="${todayKey}"]`).forEach(item => item.remove());
+  if (!optional.childElementCount) optional.textContent = "Aucune autre activité facultative prévue.";
+};
+
+window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false } = {}) {
   const header = document.querySelector("#planningSummary");
   const followup = document.querySelector("#planningFollowup");
   const grid = document.querySelector("#planningWeekGrid");
 
   if (!header || !grid || !followup) return;
+  if (resetDay) document.querySelector("#planningDayTabs").replaceChildren();
 
   const state = window.FitnessRpgState;
   const render = window.FitnessRpgRender;
   const hero = window.FitnessRpgHeroPlanning;
   const weight = window.FitnessRpgWeightPlanning;
   const personalized = hero.isPersonalized();
+  const weekKeys = state.getWeekKeys();
+  const todayKey = state.todayKey();
   const action = (mode, label, pressed) =>
-    `<button type="button" class="${pressed ? "primary-btn" : "secondary-btn"}" data-hero-plan="mode-${mode}" aria-pressed="${pressed}">${label}</button>`;
+    `<button type="button" data-hero-plan="mode-${mode}" aria-pressed="${pressed}">${label}</button>`;
   header.innerHTML = `<h1>Planning</h1>
-    <div class="planning-session-actions" aria-label="Mode du planning">
+    <div class="planning-modes" role="group" aria-label="Mode du planning">
       ${action("standard", "Standard", !personalized)}
       ${action("personalized", "Personnalisé", personalized)}
-    </div>
-    ${personalized
+    </div>`;
+  document.querySelector("#planningTools").innerHTML = `${personalized
       ? '<button type="button" class="secondary-btn" data-hero-plan="edit-profile">Mes paramètres sportifs</button>'
       : '<button type="button" class="secondary-btn" data-mobile-destination="programs">Mon programme</button>'}
-    <section aria-label="Activités facultatives">
-      <h2>Activités facultatives</h2>
-      <div data-planning-optional></div>
-    </section>
     <button type="button" class="secondary-btn" data-open-hero-challenges>Épreuves du Héros</button>`;
-  const optional = header.querySelector("[data-planning-optional]");
-  optional.textContent = "Aucune activité facultative prévue.";
+  const optional = document.querySelector("[data-planning-optional]");
+  optional.replaceChildren();
+  grid.replaceChildren();
   followup.innerHTML = render.planningEnduranceHtml();
   const summary = document.createElement("div");
 
   if (personalized) {
-    if (!state.getSportProfile().lastUpdatedAt || (!hero.render(summary, grid, optional) && !weight.render(summary, grid, optional))) {
-      grid.innerHTML = "<p>Enregistre tes paramètres sportifs pour générer ton planning.</p>";
+    if (state.getSportProfile().lastUpdatedAt && !hero.render(summary, grid, optional)) {
+      weight.render(summary, grid, optional);
     }
     followup.appendChild(summary);
+    render.renderPlanningDays(grid, optional, weekKeys, todayKey);
     return;
   }
 
   const programs = window.FitnessRpgPrograms;
   const goalId = state.getGoalId() || "reprise-douce";
   const plan = programs.getCombinedWeeklyPlan(goalId);
-  const today = programs.getTodayPlanningItem();
-  const weekKeys = state.getWeekKeys();
-  const todayKey = state.todayKey();
   const stats = state.getWeeklyActivityStats();
   const bonus = window.FitnessRpgProgress.getWeeklyPlanningBonusStatus();
-  const firstMissing = today.source === "boss-locked" && programs.getMissingMainSessionsThisWeek()?.[0];
+  const firstMissing = plan[weekKeys.indexOf(todayKey)]?.[3] === "boss-locked" && programs.getMissingMainSessionsThisWeek()?.[0];
 
   summary.innerHTML = `
-  ${firstMissing ? `<button id="startWeeklyCatchupButton" class="secondary-btn" type="button">
-    Rattraper · ${firstMissing.dayLabel} · ${firstMissing.title}
-  </button>` : ""}
   <section class="planning-week-progress">
     <div>
       <strong>${stats.activeDays}/7</strong>
@@ -1197,7 +1262,6 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage() {
 `;
 
   followup.appendChild(summary);
-  grid.innerHTML = "";
   const activeId = plan.find(([, , , source]) => source === "active-program")?.[2];
   const repeat = activeId && programs.getRepeatWeek(activeId);
   const standardWeek = activeId && (repeat?.weekNumber || programs.getSuggestedWeekNumberForPlanItem({
@@ -1263,16 +1327,19 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage() {
     });
 
     if (program && (source === "program-optional" || source === "goal")) {
-      if (!optional.children.length) optional.textContent = "";
-      const complement = document.createElement("div");
-      complement.innerHTML = `<p><strong>${title}</strong> · ${program.duration}</p>${session}`;
+      const complement = document.createElement("details");
+      complement.dataset.optionalDate = dateKey;
+      const estimate = dayNumber && programs.getProgramDay(programId, dayNumber, bossWeekNumber)?.difficultyLabel;
+      const duration = /\d+\s*min/i.test(estimate) ? estimate : program.duration;
+      complement.innerHTML = `<summary>${render.escapeHtml(title.replace(/ · facultatif$/, ""))}
+        <small>${done ? "Validée" : render.escapeHtml(duration)}</small></summary>${session}`;
       optional.appendChild(complement);
     }
 
     card.innerHTML = `
       <div class="planning-day-top">
         <strong>${dayLabel}</strong>
-        <span>${isToday ? "Aujourd’hui" : done ? "Fait" : "À venir"}</span>
+        <span>${done ? "Fait" : dateKey < todayKey ? "Passé" : "À venir"}</span>
       </div>
 
       <h2>${scheduledTitle || title}</h2>
@@ -1285,7 +1352,7 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage() {
         }
       </p>
 
-      <small>${entries.length} entrée${entries.length > 1 ? "s" : ""} ce jour</small>
+      ${entries.length ? `<small>${entries.length} entrée${entries.length > 1 ? "s" : ""} ce jour</small>` : ""}
 
       ${
         
@@ -1312,8 +1379,14 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage() {
       }
     `;
 
+    if (isToday && firstMissing) {
+      card.insertAdjacentHTML("beforeend", `<button id="startWeeklyCatchupButton" class="secondary-btn" type="button">
+        Rattraper · ${firstMissing.dayLabel} · ${render.escapeHtml(firstMissing.title)}
+      </button>`);
+    }
     grid.appendChild(card);
   });
+  render.renderPlanningDays(grid, optional, weekKeys, todayKey);
 };
 
 // ============================================================
@@ -3954,7 +4027,7 @@ window.FitnessRpgRender.renderCurrentPage = function renderCurrentPage() {
       break;
 
     case "planning":
-      window.FitnessRpgRender.renderPlanningPage();
+      window.FitnessRpgRender.renderPlanningPage({ resetDay: true });
       break;
 
     case "exercises":

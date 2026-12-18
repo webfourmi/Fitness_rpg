@@ -406,9 +406,21 @@
     </main>
 
     <main id="pagePlanning" class="app-page page-planning hidden" data-page="planning">
-      <section id="planningSummary" class="planning-summary card"></section>
-      <h2>Ma semaine</h2>
-      <section id="planningWeekGrid" class="planning-week-grid"></section>
+      <header id="planningSummary" class="planning-header"></header>
+      <section id="planningToday" tabindex="-1" aria-label="Activité du jour"></section>
+      <section id="planningOptional" class="planning-summary card" aria-label="Activités facultatives">
+        <h2>Activités facultatives</h2>
+        <div data-planning-optional></div>
+      </section>
+      <section id="planningWeek" class="planning-summary card" aria-labelledby="planningWeekTitle">
+        <div class="planning-week-heading">
+          <h2 id="planningWeekTitle">Ma semaine</h2>
+          <span id="planningWeekDates"></span>
+        </div>
+        <div id="planningDayTabs" role="tablist" aria-labelledby="planningWeekTitle"></div>
+        <div id="planningWeekGrid" class="planning-week-grid"></div>
+      </section>
+      <div id="planningTools" class="planning-session-actions"></div>
       <section id="planningFollowup" class="planning-summary card"></section>
     </main>
 

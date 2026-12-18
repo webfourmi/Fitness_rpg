@@ -1094,6 +1094,17 @@ if (resetProgramButton) {
 // ============================================================
 
 window.FitnessRpgNavigation.handlePlanningClick = function handlePlanningClick(event, target) {
+  const tab = target.closest('#planningDayTabs [role="tab"]');
+  if (tab) {
+    window.FitnessRpgRender.selectPlanningTab(tab);
+    return true;
+  }
+  if (target.closest("[data-planning-today]")) {
+    const today = document.querySelector("#planningToday");
+    today.focus({ preventScroll: true });
+    today.scrollIntoView({ block: "start" });
+    return true;
+  }
   const sessionButton = target.closest("[data-planning-action]");
   if (sessionButton) {
     window.FitnessRpgNavigation.stopEvent(event);
@@ -2055,6 +2066,22 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
   }
 
   if (!target) return;
+
+  if (target.matches('#planningDayTabs [role="tab"]') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    const tabs = [...target.parentElement.children];
+    const index = tabs.indexOf(target);
+    const next = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0, End: tabs.length - 1
+    }[event.key];
+    if (Number.isInteger(next)) {
+      event.preventDefault();
+      window.FitnessRpgRender.selectPlanningTab(tabs[next]);
+      tabs[next].focus();
+    }
+    return;
+  }
 
   if (target.closest("#todayCard") && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
