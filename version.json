@@ -1,5 +1,5 @@
 {
-  "version": "7.3.3",
-  "date": "2026-12-18",
-  "notes": "Ton activité du jour s’affiche en premier. Déplie les séances facultatives ou touche un jour pour consulter le reste de la semaine."
+  "version": "7.4.0",
+  "date": "2026-12-22",
+  "notes": "Les menus adoptent les couleurs du campement. Retrouve tes outils dans Plus et tes deux modes dans Planning."
 }

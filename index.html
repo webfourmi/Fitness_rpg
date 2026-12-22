@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <!--
-    Fitness RPG - V7.3.3
+    Fitness RPG - V7.4.0
     ------------------------------------------------------------
     Charte graphique commune et harmonisation responsive.
     La version officielle reste centralisée dans app-config.js.
@@ -18,12 +18,12 @@
   <meta name="apple-mobile-web-app-title" content="Fitness RPG" />
   <title>Fitness RPG</title>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=7.3.3" />
+  <link rel="manifest" href="./manifest.webmanifest?v=7.4.0" />
   <link rel="icon" href="./assets/pwa/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png" />
-  <link rel="stylesheet" href="app-v5.css?v=7.3.3">
-  <link rel="stylesheet" href="app-sport.css?v=7.3.3">
-  <link rel="stylesheet" href="./app-challenges.css?v=7.3.3">
+  <link rel="stylesheet" href="app-v5.css?v=7.4.0">
+  <link rel="stylesheet" href="app-sport.css?v=7.4.0">
+  <link rel="stylesheet" href="./app-challenges.css?v=7.4.0">
 </head>
 
 <body>
@@ -133,11 +133,11 @@
         <p id="appVersionBadge" class="app-version-badge">Fitness RPG</p>
       </div>
       <button id="pwaUpdateButton" class="pwa-update-button hidden" type="button" data-pwa-action="update" aria-label="Installer la mise à jour de Fitness RPG">⬇ Installer la mise à jour</button>
-      <button id="headerPlanningButton" class="header-icon-btn" type="button" title="Planning">📅</button>
-      <button id="headerProgramsButton" class="header-icon-btn" type="button" title="Programmes">📘</button>
-      <button id="headerGoalButton" class="header-icon-btn" type="button" title="Objectif">🎯</button>
-      <button id="backButton" class="icon-button" type="button" aria-label="Retour" title="Retour">←</button>
-      <button id="homeButton" class="icon-button" type="button" aria-label="Entraînement" title="Entraînement">🏠</button>
+      <button id="headerPlanningButton" class="header-icon-btn" type="button" title="Planning" aria-label="Planning"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 15h2m4 0h2"/></svg></button>
+      <button id="headerProgramsButton" class="header-icon-btn" type="button" title="Programmes" aria-label="Programmes"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 0 4-2 10 0V5q-6-2-10 1v14"/></svg></button>
+      <button id="headerGoalButton" class="header-icon-btn" type="button" title="Objectif" aria-label="Objectif"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10M12 7a5 5 0 1 0 5 5M12 12 22 2m-5 5V3m0 4h4"/></svg></button>
+      <button id="backButton" class="icon-button" type="button" aria-label="Retour" title="Retour"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
+      <button id="homeButton" class="icon-button" type="button" aria-label="Entraînement" title="Entraînement"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 14 18 3l4-1-1 5-11 10M5 12l7 7M8 16l-5 5M2 19l3 3"/></svg></button>
     </header>
 
     <main id="pageHome" class="app-page page-home" data-page="home">
@@ -709,20 +709,20 @@
     </header>
 
     <div class="mobile-more-grid">
-      <button type="button" data-mobile-destination="goal">🎯<span>Objectif</span></button>
-      <button type="button" data-mobile-destination="progression">🏆<span>Progression</span></button>
-      <button type="button" data-mobile-destination="statistics">📊<span>Statistiques</span></button>
-      <button type="button" data-mobile-destination="badges">🏅<span>Badges</span></button>
-      <button type="button" data-mobile-destination="familiars">🐾<span>Familiers</span></button>
-      <button type="button" data-mobile-destination="journal">📖<span>Journal</span></button>
-      <button type="button" data-mobile-destination="camp">⛺<span>Campement</span></button>
-      <button type="button" data-mobile-destination="hero-menu">🧬<span>Héros</span></button>
-      <button type="button" data-mobile-destination="coach">🧙<span>Coach</span></button>
-      <button type="button" data-mobile-destination="weight">⚖️<span>Poids</span></button>
-      <button type="button" data-mobile-destination="music">🎵<span>Musique</span></button>
-      <button type="button" data-mobile-destination="backup">💾<span>Sauvegarde</span></button>
-      <button type="button" data-pwa-action="check-update" aria-label="Vérifier les mises à jour">🔄<span>Vérifier les MAJ</span></button>
-      <button type="button" data-pwa-action="show-install" aria-label="Installer Fitness RPG">📲<span>Installer l’appli</span></button>
+      <button type="button" data-mobile-destination="goal"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10M12 7a5 5 0 1 0 5 5M12 12 22 2m-5 5V3m0 4h4"/></svg><span>Objectif</span></button>
+      <button type="button" data-mobile-destination="progression"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3q0 7 4 7m10-7h4q0 7-4 7M12 15v6m-5 0h10"/></svg><span>Progression</span></button>
+      <button type="button" data-mobile-destination="statistics"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/></svg><span>Statistiques</span></button>
+      <button type="button" data-mobile-destination="badges"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 2a7 7 0 1 0 .01 0M7 14 5 22l7-4 7 4-2-8M12 6l2 3-2 3-2-3Z"/></svg><span>Badges</span></button>
+      <button type="button" data-mobile-destination="familiars"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 19Q3 16 10 10q2-2 4 0 7 6 4 9-2 2-6 0-4 2-6 0ZM3 8a1.5 2 0 1 0 .01 0M9 3a1.5 2 0 1 0 .01 0M15 3a1.5 2 0 1 0 .01 0M21 8a1.5 2 0 1 0 .01 0"/></svg><span>Familiers</span></button>
+      <button type="button" data-mobile-destination="journal"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 3v18m3-13h5m-5 4h4"/></svg><span>Journal</span></button>
+      <button type="button" data-mobile-destination="camp"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3l12 18H2L14 3M8 21l4-7 4 7"/></svg><span>Campement</span></button>
+      <button type="button" data-mobile-destination="hero-menu"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6Z M12 7l3 5-3 5-3-5Z"/></svg><span>Héros</span></button>
+      <button type="button" data-mobile-destination="coach"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 17l5-3 6-11 5 10 4 4q-10 6-20 0ZM7 14q6 2 11-1M17 3h5m-2.5-2v5"/></svg><span>Coach</span></button>
+      <button type="button" data-mobile-destination="weight"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 3h16q2 0 2 3l-2 15H4L2 6q0-3 2-3ZM7 9q5-4 10 0l-2 4H9ZM12 13l1-4"/></svg><span>Poids</span></button>
+      <button type="button" data-mobile-destination="music"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></svg><span>Musique</span></button>
+      <button type="button" data-mobile-destination="backup"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3ZM7 3v6h9V3M7 21v-8h10v8"/></svg><span>Sauvegarde</span></button>
+      <button type="button" data-pwa-action="check-update" aria-label="Vérifier les mises à jour"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M21 10A9 9 0 0 0 4 8L3 4m1 4h5M3 14a9 9 0 0 0 17 2l1 4m-1-4h-5"/></svg><span>Vérifier les MAJ</span></button>
+      <button type="button" data-pwa-action="show-install" aria-label="Installer Fitness RPG"><svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg><span>Installer l’appli</span></button>
     </div>
   </section>
 
@@ -745,16 +745,16 @@
     aria-label="Navigation principale mobile"
   >
     <button id="mobileNavTrainingButton" type="button" data-mobile-destination="training">
-      <span aria-hidden="true">🛡️</span><small>Quête</small>
+      <svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 14 18 3l4-1-1 5-11 10M5 12l7 7M8 16l-5 5M2 19l3 3"/></svg><small>Quête</small>
     </button>
     <button id="mobileNavExercisesButton" type="button" data-mobile-destination="exercises">
-      <span aria-hidden="true">⚔️</span><small>Exercices</small>
+      <svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 12h10M3 9v6m18-6v6M4 6h3v12H4zM17 6h3v12h-3z"/></svg><small>Exercices</small>
     </button>
     <button id="mobileNavProgramsButton" type="button" data-mobile-destination="programs">
-      <span aria-hidden="true">📜</span><small>Programmes</small>
+      <svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 0 4-2 10 0V5q-6-2-10 1v14"/></svg><small>Programmes</small>
     </button>
     <button id="mobileNavPlanningButton" type="button" data-mobile-destination="planning">
-      <span aria-hidden="true">📅</span><small>Planning</small>
+      <svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 15h2m4 0h2"/></svg><small>Planning</small>
     </button>
     <button
       id="mobileNavMoreButton"
@@ -762,7 +762,7 @@
       aria-expanded="false"
       aria-controls="mobileMorePanel"
     >
-      <span aria-hidden="true">☰</span><small>Plus</small>
+      <svg class="guild-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 6h18M3 12h13M3 18h18"/></svg><small>Plus</small>
     </button>
   </nav>
 
@@ -855,49 +855,49 @@
     </section>
   </div>
 
-  <script src="./app-config.js?v=7.3.3"></script>
-  <script src="./app-data.js?v=7.3.3"></script>
-  <script src="./app-dragon-exercises.js?v=7.3.3"></script>
-  <script src="./app-dragon-program.js?v=7.3.3"></script>
-  <script src="./app-program-forge-exercises.js?v=7.3.3"></script>
-  <script src="./app-program-forge.js?v=7.3.3"></script>
-  <script src="./app-program-champion-arenes.js?v=7.3.3"></script>
-  <script src="./app-rewards.js?v=7.3.3"></script>
-  <script src="./app-state.js?v=7.3.3"></script>
-  <script src="./app-camp-catalog.js?v=7.3.3"></script>
-  <script src="./app-camp.js?v=7.3.3"></script>
-  <script src="./app-camp-storage.js?v=7.3.3"></script>
-  <script src="./app-camp-astral.js?v=7.3.3"></script>
-  <script src="./app-camp-refuge.js?v=7.3.3"></script>
-  <script src="./app-camp-forge.js?v=7.3.3"></script>
-  <script src="./app-camp-shop.js?v=7.3.3"></script>
-  <script src="./app-camp-wardrobe.js?v=7.3.3"></script>
-  <script src="./app-camp-trophies.js?v=7.3.3"></script>
-  <script src="./app-camp-views.js?v=7.3.3"></script>
-  <script src="./app-progress.js?v=7.3.3"></script>
-  <script src="app-render.js?v=7.3.3"></script>
-  <script src="./app-navigation.js?v=7.3.3"></script>
-  <script src="./app-exercises.js?v=7.3.3"></script>
-  <script src="app-programs.js?v=7.3.3"></script>
-  <script src="./app-media.js?v=7.3.3"></script>
-  <script src="./app-backup.js?v=7.3.3"></script>
-  <script src="./app-stats.js?v=7.3.3"></script>
-  <script src="./app-exercise-adaptation.js?v=7.3.3"></script>
-  <script src="./app-goal-rules.js?v=7.3.3"></script>
-  <script src="./app-sport.js?v=7.3.3"></script>
-  <script src="./app-weight-planning.js?v=7.3.3"></script>
-  <script src="./app-hero-planning.js?v=7.3.3"></script>
-  <script src="./app-hero-dashboard.js?v=7.3.3"></script>
-  <script src="./app-adaptive-coach.js?v=7.3.3"></script>
-  <script src="./app-weight-dashboard.js?v=7.3.3"></script>
-  <script src="./app-dragon-tools.js?v=7.3.3"></script>
-  <script src="./app-personalization.js?v=7.3.3"></script>
-  <script src="./app.js?v=7.3.3"></script>
-  <script src="./app-camp-manifest.js?v=7.3.3"></script>
-  <script src="./app-camp-pack.js?v=7.3.3"></script>
-  <script src="./app-camp-offline.js?v=7.3.3"></script>
-  <script src="./app-pwa.js?v=7.3.3"></script>
-  <script src="./app-challenge-lessons.js?v=7.3.3"></script>
-  <script src="./app-challenges.js?v=7.3.3"></script>
+  <script src="./app-config.js?v=7.4.0"></script>
+  <script src="./app-data.js?v=7.4.0"></script>
+  <script src="./app-dragon-exercises.js?v=7.4.0"></script>
+  <script src="./app-dragon-program.js?v=7.4.0"></script>
+  <script src="./app-program-forge-exercises.js?v=7.4.0"></script>
+  <script src="./app-program-forge.js?v=7.4.0"></script>
+  <script src="./app-program-champion-arenes.js?v=7.4.0"></script>
+  <script src="./app-rewards.js?v=7.4.0"></script>
+  <script src="./app-state.js?v=7.4.0"></script>
+  <script src="./app-camp-catalog.js?v=7.4.0"></script>
+  <script src="./app-camp.js?v=7.4.0"></script>
+  <script src="./app-camp-storage.js?v=7.4.0"></script>
+  <script src="./app-camp-astral.js?v=7.4.0"></script>
+  <script src="./app-camp-refuge.js?v=7.4.0"></script>
+  <script src="./app-camp-forge.js?v=7.4.0"></script>
+  <script src="./app-camp-shop.js?v=7.4.0"></script>
+  <script src="./app-camp-wardrobe.js?v=7.4.0"></script>
+  <script src="./app-camp-trophies.js?v=7.4.0"></script>
+  <script src="./app-camp-views.js?v=7.4.0"></script>
+  <script src="./app-progress.js?v=7.4.0"></script>
+  <script src="app-render.js?v=7.4.0"></script>
+  <script src="./app-navigation.js?v=7.4.0"></script>
+  <script src="./app-exercises.js?v=7.4.0"></script>
+  <script src="app-programs.js?v=7.4.0"></script>
+  <script src="./app-media.js?v=7.4.0"></script>
+  <script src="./app-backup.js?v=7.4.0"></script>
+  <script src="./app-stats.js?v=7.4.0"></script>
+  <script src="./app-exercise-adaptation.js?v=7.4.0"></script>
+  <script src="./app-goal-rules.js?v=7.4.0"></script>
+  <script src="./app-sport.js?v=7.4.0"></script>
+  <script src="./app-weight-planning.js?v=7.4.0"></script>
+  <script src="./app-hero-planning.js?v=7.4.0"></script>
+  <script src="./app-hero-dashboard.js?v=7.4.0"></script>
+  <script src="./app-adaptive-coach.js?v=7.4.0"></script>
+  <script src="./app-weight-dashboard.js?v=7.4.0"></script>
+  <script src="./app-dragon-tools.js?v=7.4.0"></script>
+  <script src="./app-personalization.js?v=7.4.0"></script>
+  <script src="./app.js?v=7.4.0"></script>
+  <script src="./app-camp-manifest.js?v=7.4.0"></script>
+  <script src="./app-camp-pack.js?v=7.4.0"></script>
+  <script src="./app-camp-offline.js?v=7.4.0"></script>
+  <script src="./app-pwa.js?v=7.4.0"></script>
+  <script src="./app-challenge-lessons.js?v=7.4.0"></script>
+  <script src="./app-challenges.js?v=7.4.0"></script>
 </body>
 </html>
