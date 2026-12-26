@@ -48,6 +48,7 @@ window.FitnessRpgCamp = (() => {
     mark: reward.mark, color: reward.color
   }));
   const campaignTrophies = [
+    { programId: "phenix-ardent", name: "Le Médaillon du Phénix", slot: "broche", style: "dragon", mark: "✦", color: "#e59a66", art: "emblem", image: "assets/badges/badge_phenix.webp" },
     { programId: "epreuves-forge", name: "Sceau de la Forge", slot: "broche", style: "dragon", mark: "⚒", color: "#e59a66" },
     { programId: "eveil-heros", name: "Broche de l’Aube", slot: "broche", style: "dragon", mark: "☀", color: "#e4a954" },
     { programId: "coeur-dragon", name: "Aura du Cœur-dragon", slot: "aura", style: "solaire", mark: "◉", color: "#e26749" },

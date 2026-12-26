@@ -172,6 +172,16 @@ async function exerciseWardrobe() {
       }
     }
     check(programIds.size === window.FitnessRpgConfig.programs.length, "Catalogue complet");
+    check(programIds.has("phenix-ardent"), "Le Phénix ardent est accessible dans le catalogue");
+    const phenix = window.FitnessRpgData.exercises.filter(item => item.id.startsWith("phenix_"));
+    check(phenix.length === 8, "Huit nouvelles fiches de mouvement");
+    for (const exercise of phenix) {
+      const img = new Image();
+      img.src = exercise.images.female;
+      await img.decode();
+      check(img.naturalWidth === img.naturalHeight, "Illustration du Phénix carrée");
+    }
+
     window.FitnessRpgNavigation.openMobileDestination("exercises");
     const search = document.querySelector("#exerciseSearchInput");
     search.value = "squat";
@@ -217,7 +227,8 @@ async function exerciseWardrobe() {
     check(state.getRecommendedProgram().id === "maitre-flux", "Recommandation après Tour du Mage");
     const catalog = goalList.querySelector("details");
     catalog.querySelector("summary").click();
-    check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === 18, "Catalogue des dix-huit programmes");
+    check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === window.FitnessRpgConfig.programs.length
+      && catalog.querySelector('[data-program-id="phenix-ardent"]'), "Catalogue complet incluant Le Phénix");
     catalog.querySelector('[data-program-id="cavalier-route"]').click();
     check(document.querySelector("#programDetail").dataset.programId === "cavalier-route", "Ouvrir un programme depuis le catalogue");
     for (const [page, selector, card] of [

@@ -1,6 +1,6 @@
 // Généré par node scripts/build-camp-pack.cjs. Octets et SHA-256.
 globalThis.FitnessRpgCampManifest = {
-  cache: "fitness-rpg-camp-a99fa30aa855a7dde311",
+  cache: "fitness-rpg-camp-bdb7668778ae49b789a0",
   files: {
     "assets/badges/badge_aciertrempe.webp": [256898,"0334d2f1694a44067886e6a09051059fe7471641c7fb5a27e9e14b8e027105cc"],
     "assets/badges/badge_apprentiducercle.webp": [287018,"5d043c616eef9b4230f9087591692fe96b489ca7c328f25164943729d3a9fbc4"],
@@ -53,6 +53,11 @@ globalThis.FitnessRpgCampManifest = {
     "assets/badges/badge_ogredesfosses.webp": [235106,"d193b173709cc56c2757c8835806d03d269e6f97f7741c89651af1734e2b2164"],
     "assets/badges/badge_ogreendormi.webp": [241886,"fd1c2430f640d176a57621b22c17885c26fcf92273f89a57569eb6aa672909cd"],
     "assets/badges/badge_petitesylphe.webp": [204764,"d666264a88f2b4691827c1e2a51745aaccc3139aaf4e27232224ab713b3db3c2"],
+    "assets/badges/badge_phenix.webp": [116466,"1d01b23cc257435228f7ec4b62f449c5506b1cfab4c2e4c7fbcdb4cfc700aa53"],
+    "assets/badges/badge_phenix_1.webp": [225404,"1331fa57207aebfcb80cad0737afba1bef3615f7c2913bdb3f9ead3657eed515"],
+    "assets/badges/badge_phenix_2.webp": [229252,"2637baf2eaa6fd7ff8d29246296314bf6f5033bae08188a6ba7e603daa4e9733"],
+    "assets/badges/badge_phenix_3.webp": [248866,"2ca6a477f91b54d45cff5831c5417be4a027b30dadf20237f1bf2ea9e72adc0a"],
+    "assets/badges/badge_phenix_4.webp": [254272,"ca514ff36f8a664071d7be8d1ab0c09a04040ff2ccb9b264cd024122d3e7af46"],
     "assets/badges/badge_pilates.webp": [195440,"9acc76afe8fbde883e5f95a27bf89dcadd216f374bcb3ed1182cd93a5eb46a18"],
     "assets/badges/badge_premierpas.webp": [245738,"2c829c01bb9f88f63e4ad63f7bc05d658566fc3d77a4755e58a3170c1ec20866"],
     "assets/badges/badge_ratdescaves.webp": [173696,"29db599b4dcd4cf3c79e179c0086235b547028feae84c3046c5664ac87aa8209"],

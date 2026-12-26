@@ -1620,7 +1620,16 @@ window.FitnessRpgPrograms.chooseProgram = function chooseProgram(programId) {
 
   if (!window.FitnessRpgPrograms.requireForgeAccess(programId)) return;
 
-  window.FitnessRpgState.setActiveProgramId(programId);
+  const state = window.FitnessRpgState;
+  const hero = window.FitnessRpgHeroPlanning;
+  if (programId === "phenix-ardent" && hero?.isPersonalized()
+      && (state.getGoalId() === "perte-poids" || state.getProfile()?.heroPlanning?.focus === "perte-poids")
+      && state.getSportProfile().level === "advanced"
+      && !hero.saveSettings("perte-poids", state.getSportProfile(), { explicitProgram: programId })) {
+    window.FitnessRpgPrograms.showMessage({ title: "Programme non sélectionné", message: "Vérifie le stockage disponible avant de réessayer.", okText: "Compris" });
+    return;
+  }
+  state.setActiveProgramId(programId);
   window.FitnessRpgPrograms.setCoachMessage(
     `Programme actuel : ${program.title}. Le planning est recalculé.`
   );
@@ -1820,7 +1829,9 @@ window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan
       ? ["Jeu", "Repos", null, "rest"]
       : ["Jeu", (objectiveProgram2?.title || "Séance objectif") + (isCavalier || isForgeGuerrier ? " · facultatif" : ""), objectiveProgram2Id, "goal"],
     ["Ven", activeProgram?.title || "Programme choisi", activeProgramId, "active-program"],
-    bossUnlocked
+    activeProgramId === "phenix-ardent"
+      ? ["Sam", "Repos", null, "rest"]
+      : bossUnlocked
       ? ["Sam", programBoss?.optional ? bossTitle + " · facultatif" : bossTitle, bossProgramId, bossSource, bossWeekNumber]
       : mage ? ["Sam", "Boss facultatif · après les trois séances essentielles", null, "rest"] : [
           "Sam",
@@ -2579,7 +2590,7 @@ window.FitnessRpgPrograms.finishProgramSession = function finishProgramSession()
     let earned;
     try {
       const workout = window.FitnessRpgPrograms.getActiveProgramWorkout(session);
-      const endurance = day.standingExercises || session.planningSource === "hero-optional"
+      const endurance = day.standingExercises || program.id === "phenix-ardent" || session.planningSource === "hero-optional"
         ? window.FitnessRpgWeightPlanning?.enduranceByActivity(workout?.exercises || day.exercises)
         : null;
       earned = state.completeProgramComplement(

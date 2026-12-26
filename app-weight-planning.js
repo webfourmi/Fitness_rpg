@@ -134,7 +134,7 @@
       const category = window.FitnessRpgData.getExerciseById(item.exerciseId)?.categoryId;
       if (family ? family !== "cardio" : category !== "cardio") continue;
       const rate = secondsPerUnit(item.unit);
-      const kind = ["walk", "slow_walk", "dynamic_walk", "walk_acceleration", "march_on_spot"].includes(item.exerciseId)
+      const kind = ["walk", "slow_walk", "dynamic_walk", "walk_acceleration", "march_on_spot", "phenix_treadmill_walk"].includes(item.exerciseId)
         ? "walk" : ["bike", "bike_acceleration"].includes(item.exerciseId) ? "bike" : "other";
       if (rate !== 4) totals[kind] += Math.max(0, Number(item.amount) * rate / 60 || 0);
     }
