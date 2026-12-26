@@ -27,7 +27,7 @@ function boot() {
   return { state, plan: window.FitnessRpgWeightPlanning, programs: window.FitnessRpgPrograms, coach: window.FitnessRpgAdaptiveCoach, dashboard: window.FitnessRpgWeightDashboard, backup: window.FitnessRpgBackup, hero: window.FitnessRpgHeroPlanning, rules: window.FitnessRpgGoalRules };
 }
 
-test("le planning propose trois séances essentielles, deux compléments et un jour de repos", () => {
+test("le planning propose trois séances essentielles, deux compléments et deux jours de repos", () => {
   const { plan } = boot();
   const summary = {};
   const grid = {};
@@ -35,7 +35,8 @@ test("le planning propose trois séances essentielles, deux compléments et un j
   assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
   assert.equal((grid.innerHTML.match(/Facultatif ·/g) || []).length, 2);
   assert.match(grid.innerHTML, /Dimanche.*Repos/);
-  assert.match(grid.innerHTML, /Boss après les trois séances essentielles/);
+  assert.match(summary.innerHTML, /Boss après les trois séances essentielles/);
+  assert.equal((grid.innerHTML.match(/<h2>Repos<\/h2>/g) || []).length, 2);
   assert.equal((grid.innerHTML.match(/· renforcement/g) || []).length >= 2, true);
 });
 
@@ -344,13 +345,15 @@ test("le planning garde toute la semaine et affiche les séances sans créneau",
   const grid = {};
   assert.equal(hero.render(summary, grid, {}), true);
   assert.match(grid.innerHTML.split("Jeudi")[0], /À rattraper/);
-  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 3);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 2);
   assert.equal((grid.innerHTML.match(/Complément facultatif/g) || []).length, 2);
   state.updateSportProfile({ trainingProfile: { activity: "regular", availableDays: ["mon", "sat"] } });
   hero.render(summary, grid, {});
-  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 2);
-  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 1);
-  assert.equal((summary.innerHTML.match(/Complément facultatif/g) || []).length, 2);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Essentielle ·/g) || []).length, 2);
+  assert.equal((grid.innerHTML.match(/Complément facultatif/g) || []).length, 1);
+  assert.equal((summary.innerHTML.match(/Complément facultatif/g) || []).length, 1);
   assert.match(summary.innerHTML, /Séances sans créneau/);
   assert.match(summary.innerHTML, /data-hero-plan="edit-profile"/);
 });
@@ -464,4 +467,41 @@ test("le planning Perte de poids place les ajouts après le travail principal et
   const phases = [...new Set(result.exercises.map((item) => item.phase))];
   assert.deepEqual(phases, ["Échauffement", "Endurance", "Renforcement", "Retour au calme"]);
   assert.ok(result.exercises.some((item) => item.exerciseId === "chair_squat"));
+});
+
+test("l’ancien planning perte de poids respecte les jours disponibles et un repos demandé", () => {
+  const { state, plan } = boot();
+  const keys=state.getWeekKeys(), summary={},grid={},optional={};
+  state.todayKey=()=>keys[1];
+  state.updateSportProfile({sessionsPerWeek:1,personalization:{optionalCount:0},trainingProfile:{availableDays:["tue","fri"]}});
+  plan.render(summary,grid,optional);
+  let cards=grid.innerHTML.split('<article class="planning-day-card').slice(1);
+  assert.match(cards[1],/Essentielle ·/);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g)||[]).length,1);
+  assert.doesNotMatch(grid.innerHTML,/Facultatif ·/);
+  assert.match(summary.innerHTML,/Mission sans créneau imposé/);
+  state.getProfile().weightRest={[keys[1]]:true};
+  plan.render(summary,grid,optional);
+  cards=grid.innerHTML.split('<article class="planning-day-card').slice(1);
+  assert.match(cards[1],/<h2>Repos confirmé<\/h2>/);
+  assert.match(cards[4],/Essentielle ·/);
+  assert.doesNotMatch(cards[0],/Essentielle ·/);
+  assert.match(summary.innerHTML,/Séances sans créneau/);
+});
+
+test("un complément du parcours historique utilise une place réelle et reste compté après rechargement", () => {
+  const { state, plan, hero } = boot();
+  const keys=state.getWeekKeys();
+  state.todayKey=()=>keys[1];
+  state.updateSportProfile({sessionsPerWeek:1,personalization:{optionalCount:2}});
+  state.addTrainingEntry({id:"historique-complément",type:"exercise",exerciseId:"slow_walk",
+    title:"Marche lente",planningSource:"weight-optional",date:keys[1],amount:1,unit:"min",xp:0});
+  state.loadProfile();
+  const history=hero.weeklyHistory(keys);
+  assert.equal(history.optional.length,1);
+  const summary={},grid={},optional={};
+  plan.render(summary,grid,optional);
+  assert.equal((grid.innerHTML.match(/Facultatif · Complément/g)||[]).length,1);
+  assert.equal((grid.innerHTML.match(/Facultatif · Séance validée/g)||[]).length,1);
+  assert.equal((optional.innerHTML.match(/data-optional-date=/g)||[]).length,1);
 });

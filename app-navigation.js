@@ -847,6 +847,7 @@ window.FitnessRpgNavigation.handleProgramClick = function handleProgramClick(eve
     window.FitnessRpgRender.selectedProgramTier = tier;
     window.FitnessRpgRender.renderProgramList?.();
   
+    document.querySelector(".program-level-tab.active")?.focus({ preventScroll: true });
     return true;
   }
   
@@ -1737,6 +1738,7 @@ if (window.FitnessRpgNavigation.handlePlanningClick(event, target)) return;
   
     const delta = Number(coachCarouselButton.dataset.delta || 0);
     window.FitnessRpgRender?.changeCoachCarousel?.(delta);
+    document.getElementById(coachCarouselButton.id)?.focus({ preventScroll: true });
   
     return;
   }
@@ -1748,6 +1750,7 @@ if (window.FitnessRpgNavigation.handlePlanningClick(event, target)) return;
   
     const coachId = coachCarouselDot.dataset.coachId;
     window.FitnessRpgRender?.selectCoachFromCarousel?.(coachId);
+    document.querySelector(".coach-carousel-dot.active")?.focus({ preventScroll: true });
   
     return;
   }
@@ -2080,6 +2083,12 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
       window.FitnessRpgRender.selectPlanningTab(tabs[next], { reveal: true });
       tabs[next].focus();
     }
+    return;
+  }
+
+  if (target.id === "heroImageFrame" && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    target.click();
     return;
   }
 

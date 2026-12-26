@@ -42,6 +42,27 @@ module.exports = async function verifyPersonalization({ run, click, width, page,
     return [s.kneeFriendly, s.trainingProfile.limitations.includes("knees"), s.sessionsPerWeek,
       cards.flatMap(card => card.querySelector('[data-hero-plan="day"]') ? [week.indexOf(card.dataset.date)] : []).sort()];
   })()`), [false, false, 2, [1,4]]);
+  assert.equal(await run(`(() => {
+    const state=window.FitnessRpgState, hero=window.FitnessRpgHeroPlanning;
+    const originalToday=state.todayKey, keys=state.getWeekKeys();
+    const snapshot=structuredClone(state.getProfile());
+    try {
+      state.todayKey=()=>keys[1];
+      hero.saveRecovery("rest");
+      window.FitnessRpgRender.renderPlanningPage();
+      const cards=[...document.querySelectorAll('#pagePlanning .planning-day-card')];
+      const rested=cards.find(card=>card.dataset.date===keys[1]);
+      const friday=cards.find(card=>card.dataset.date===keys[4]);
+      return rested.querySelector("h2")?.textContent==="Repos confirmé" &&
+        !rested.querySelector('[data-hero-plan="day"]') &&
+        Boolean(friday.querySelector('[data-hero-plan="day"]')) &&
+        cards.filter(card=>card.querySelector('[data-hero-plan="day"]')).length===1 &&
+        document.querySelector("#planningFollowup").textContent.includes("Mission sans créneau imposé");
+    } finally {
+      state.todayKey=originalToday;
+      state.setProfile(snapshot);state.saveProfile();window.FitnessRpgRender.renderPlanningPage();
+    }
+  })()`),true);
   await click('[data-hero-plan="edit-profile"]');
   assert.equal(await run(`(() => {
     const form = document.querySelector("#sportProfilePanel");

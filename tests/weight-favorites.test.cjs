@@ -198,7 +198,8 @@ test('les favoris sont avant le programme perso et leurs cartes gardent les acti
   nodes.set('#exercisesContent', container);
   state.toggleFavoriteExercise(ids[0]);
   exercises.renderCategories();
-  assert.ok(container.innerHTML.indexOf('Mes exercices favoris') < container.innerHTML.indexOf('Crée ton propre programme'));
+  const favorites = container.innerHTML.indexOf('Mes exercices favoris');
+  assert.ok(favorites >= 0 && favorites < container.innerHTML.indexOf('Mes programmes'));
   assert.match(container.innerHTML, /aria-pressed="true"/);
   assert.match(container.innerHTML, /validate-exercise-btn/);
   const card = exercises.exerciseCardHtml(exercises.getExercise(ids[1]));

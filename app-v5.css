@@ -28,16 +28,28 @@
    01 - Variables et base
 ============================================================ */
 
+@font-face {
+  font-family: "Guilde";
+  src: url("assets/guilde/cormorant.woff") format("woff");
+  font-display: swap;
+  font-weight: 700;
+}
+
 :root {
   color-scheme: dark;
 
-  --bg: #0b0f18;
-  --bg-deep: #070a11;
+  /* Guilde • surfaces et filets communs au camp et à la navigation */
+  --guild-gold: #ffe2a0;
+  --guild-edge: #ba914e;
+  --guild-panel: linear-gradient(145deg, #192844, #081329);
+  --guild-frame: inset 0 0 0 3px #0a1428, inset 0 0 0 4px #ba914e66;
+  --bg: #091529;
+  --bg-deep: #070f20;
   --bg-soft: #111725;
   --bg-card: #171e2f;
   --bg-card-soft: #20283c;
 
-  --surface-1: rgba(23, 30, 47, 0.94);
+  --surface-1: rgba(16, 31, 57, 0.96);
   --surface-2: rgba(31, 40, 60, 0.92);
   --surface-3: rgba(255, 255, 255, 0.055);
   --surface-hover: rgba(255, 255, 255, 0.075);
@@ -49,7 +61,7 @@
 
   --accent: #f1c968;
   --accent-soft: rgba(241, 201, 104, 0.14);
-  --accent-strong: #ffe59b;
+  --accent-strong: var(--guild-gold);
 
   --green: #64d98c;
   --green-soft: rgba(100, 217, 140, 0.14);
@@ -88,7 +100,7 @@
   --shell-gutter: clamp(8px, 2vw, 22px);
 
   --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+  --font-display: Georgia, "Noto Serif", "Liberation Serif", serif;
 
   --motion-fast: 140ms;
   --motion-normal: 220ms;
@@ -122,7 +134,9 @@ body {
   background:
     radial-gradient(circle at 12% -6%, rgba(241, 201, 104, 0.13), transparent 32rem),
     radial-gradient(circle at 92% 4%, rgba(124, 200, 255, 0.09), transparent 30rem),
-    linear-gradient(180deg, #0d1220 0%, var(--bg-deep) 72%);
+    repeating-linear-gradient(45deg, transparent 0 23px, #e6c46b08 23px 24px),
+    repeating-linear-gradient(-45deg, transparent 0 23px, #e6c46b08 23px 24px),
+    linear-gradient(180deg, #11213c 0%, var(--bg-deep) 72%);
 }
 
 body::before {
@@ -221,11 +235,22 @@ a {
   margin: 0 calc(var(--shell-gutter) * -1) 14px;
   padding: 9px var(--shell-gutter);
 
-  border-bottom: 1px solid rgba(241, 201, 104, 0.2);
+  border-bottom: 1px solid var(--guild-edge);
   border-radius: 0 0 20px 20px;
-  background: rgba(11, 15, 25, 0.86);
+  background: var(--guild-panel);
   backdrop-filter: blur(18px) saturate(1.2);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.guild-icon {
+  width: 23px;
+  height: 23px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .app-header-title {
@@ -366,7 +391,7 @@ body[data-page="home"] #homeButton {
 .badge-card,
 .goal-choice-card,
 .reward-familiar-card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
@@ -492,11 +517,11 @@ button,
 .open-chest-reward-btn {
   min-height: 48px;
   border-color: rgba(255, 229, 155, 0.42);
-  background: linear-gradient(180deg, #ffe39a, var(--accent));
+  background: linear-gradient(180deg, #fff0b0, #f6c361 55%, #e1a545);
   color: var(--text-dark);
   box-shadow:
     0 8px 20px rgba(167, 113, 21, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.58);
+    inset 0 0 0 2px #935924, inset 0 0 0 3px #ffe19a;
 }
 
 .secondary-btn,
@@ -1460,44 +1485,103 @@ small {
 }
 
 
-.hero-panel {
-  display: grid;
-  gap: 11px;
-  align-content: start;
-  min-width: 0;
-  text-align: center;
+#pageTraining, #pagePlanning, #pagePrograms, #pageExercises {
+  --font-display: "Guilde", Georgia, serif;
 }
 
-.hero-panel-heading,
-.xp-panel-heading {
-  display: flex;
+.hero-panel.card {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  text-align: center;
+  background: var(--guild-panel);
+}
+
+.guild-hall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44%;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  background:
+    linear-gradient(90deg, #070e20f5, #0b142aa8 42%, transparent 76%),
+    linear-gradient(0deg, #091529ad, transparent 26%),
+    url("assets/guilde/salle.webp") center / cover;
+}
+
+.guild-id {
+  min-width: 0;
+  padding: 6px 0 14px 14px;
+  text-shadow: 0 1px 5px #03091e;
   text-align: left;
 }
 
-.hero-weekly-badge {
-  flex: 0 0 auto;
-  padding: 6px 9px;
-  border: 1px solid rgba(94, 200, 255, 0.28);
-  border-radius: 999px;
-  background: rgba(94, 200, 255, 0.09);
-  color: #bfe8ff;
-  font-size: 0.72rem;
-  font-weight: 900;
+.guild-crest, #guildMission .planning-day-top button {
+  color: var(--guild-gold);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 44px;
+  font-size: .79rem;
+  font-weight: 750;
 }
+
+.guild-crest {
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  text-align: left;
+}
+
+.guild-id #guildName {
+  font: 700 clamp(1.48rem, 7vw, 2rem)/1.1 var(--font-display);
+  color: #ffedc3;
+  overflow-wrap: anywhere;
+  margin: 0 0 10px;
+}
+
+.guild-id .xp-panel {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  gap: 5px;
+}
+
+.guild-id .xp-panel-heading { display: contents; }
+.guild-id #xpTitle { font-size: .84rem; }
+.guild-id #xpNextText { order: 2; text-align: left; color: #ced7e7; font-weight: 500; }
+.guild-id .progress-bar { height: 9px; border: 1px solid #bc9159; }
+.guild-id .progress-fill { background: linear-gradient(90deg, #368ded, #72f2f0); }
 
 .hero-image-frame {
   position: relative;
+  min-width: 0;
   width: 100%;
-  overflow: hidden;
-  border: 1px solid rgba(241, 201, 104, 0.32);
-  border-radius: 22px;
-  background:
-    radial-gradient(circle at 50% 18%, rgba(241, 201, 104, 0.12), transparent 32%),
-    rgba(255, 255, 255, 0.025);
+  max-width: 148px;
+  justify-self: center;
+  cursor: zoom-in;
 }
+
+.hero-image-frame .camp-avatar--ranked::before,
+.hero-image-frame .camp-avatar--ranked::after { display: none; }
+
+.hero-image-frame .camp-avatar > .hero-image {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  background: transparent;
+}
+
+.hero-image-frame .camp-avatar { width: 100%; }
+.hero-image-frame .camp-avatar-rank-marks { display: none; }
+.hero-quick-stats { padding: 6px 0; gap: 0; border-top: 1px solid #af884b88; }
+.hero-quick-stats .stat-card { padding: 0; border: 0; border-radius: 0; background: none; }
+.hero-quick-stats .stat-card + .stat-card { border-left: 1px solid #ad894666; }
+.hero-quick-stats .stat-card strong { color: var(--guild-gold); font-size: .98rem; }
+.hero-quick-stats .stat-card span { font-size: .72rem; white-space: normal; }
+.hero-weekly-badge { display: none; }
+.guild-info { color: var(--guild-gold); font-size: .83rem; font-weight: 650; }
 
 .hero-image {
   width: 100%;
@@ -1953,13 +2037,13 @@ small {
 .camp-avatar > span.camp-avatar-familiar { overflow:hidden }
 .camp-avatar-familiar svg { width:100%; height:100% }
 .astral {
-  --gold:#ffe2a0;
+  --gold:var(--guild-gold);
   color:#fff5da;
   font:500 .94rem/1.35 system-ui,sans-serif;
   max-width:540px;
   margin:0 auto 1.4rem;
-  background:linear-gradient(145deg,#192844,#081329);
-  border:1px solid #ba914e;
+  background:var(--guild-panel);
+  border:1px solid var(--guild-edge);
   border-radius:20px;
   overflow:hidden;
   box-shadow:0 10px 24px #07091866;
@@ -2417,84 +2501,8 @@ small {
 .camp-card button:disabled { opacity: .58; cursor: default; }
 .camp-status:empty { margin: 0; }
 
-.hero-level-badge {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  z-index: 6;
-  padding: 6px 9px;
-  border: 1px solid rgba(244, 211, 94, 0.65);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(244, 211, 94, 0.98), rgba(184, 135, 36, 0.98));
-  color: #1b1200;
-  font-size: 0.78rem;
-  font-weight: 950;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
-}
-
 .hero-identity-line {
   display: none !important;
-}
-
-.hero-name-banner {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  max-width: calc(100% - 24px);
-  transform: translateX(-50%);
-  pointer-events: none;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
-  animation: heroBannerFloat 3.2s ease-in-out infinite;
-}
-
-.hero-name-banner-text {
-  position: relative;
-  min-width: 112px;
-  max-width: 220px;
-  padding: 9px 18px;
-  overflow: hidden;
-  border: 2px solid #7a5114;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #f5d879 0%, #ddb64b 48%, #b98526 100%);
-  color: #3b2207;
-  font-size: 0.95rem;
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-name-banner-text::before {
-  content: "♛";
-  margin-right: 7px;
-  color: #5a3208;
-  font-size: 0.92em;
-}
-
-.hero-name-banner-tail {
-  width: 16px;
-  height: 23px;
-  border-top: 2px solid #6f1414;
-  border-bottom: 2px solid #6f1414;
-  background: linear-gradient(180deg, #d84a4a 0%, #a32020 100%);
-}
-
-.hero-name-banner-tail.left {
-  margin-right: -2px;
-  border-left: 2px solid #6f1414;
-  clip-path: polygon(100% 0, 100% 100%, 0 82%, 18% 50%, 0 18%);
-}
-
-.hero-name-banner-tail.right {
-  margin-left: -2px;
-  border-right: 2px solid #6f1414;
-  clip-path: polygon(0 0, 0 100%, 100% 82%, 82% 50%, 100% 18%);
 }
 
 .xp-panel,
@@ -2599,6 +2607,53 @@ small {
   white-space: nowrap;
 }
 
+/* Galerie des coachs */
+#pageHeroSetup > .card {
+  width: min(100%, 620px);
+  margin: auto;
+  background: var(--guild-panel);
+  border-color: var(--guild-edge);
+  box-shadow: var(--guild-frame);
+}
+#heroSetupTitle { font: 700 1.8rem Guilde, serif; color: var(--guild-gold); }
+#pageHeroSetup .coach-selection h2 { font: 700 1.35rem Guilde, serif; margin: 12px 0 8px; }
+#pageHeroSetup .form-grid.hidden + .coach-selection h2 { display: none; }
+.coach-carousel {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  padding: 12px 4px;
+  border-radius: 16px;
+  border: 1px solid var(--guild-edge);
+  background: linear-gradient(#07122840,#071228ce),url("assets/guilde/salle.webp") center / cover;
+  box-shadow: var(--guild-frame);
+}
+.coach-carousel .coach-carousel-btn {
+  padding: 0;
+  font: bold 2rem/1 serif;
+  min-height: 48px;
+  background: #081329dc;
+  border-color: var(--guild-edge);
+  color: var(--guild-gold);
+}
+.coach-carousel-card { display: grid; justify-items: center; text-align: center; gap: 7px; }
+.coach-carousel-card input { position: absolute; width: 1px; opacity: 0; }
+.coach-carousel-card img {
+  width: min(95%, 28dvh, 230px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 50% 50% 12px 12px;
+  border: 3px double var(--guild-gold);
+  background: #faf6f0;
+}
+.coach-carousel-card input:focus-visible + img { outline: 3px solid white; }
+.coach-carousel-text { color: #fff; font-size: .85rem; text-shadow: 0 1px 5px #000; }
+.coach-carousel-text strong { display: block; color: var(--guild-gold); font: 700 1.65rem Guilde,serif; }
+#coachChoiceGrid .coach-motto { margin: 12px auto; font-size: .93rem; text-align: center; color: #ffeccc; }
+.coach-carousel-dots { margin-bottom: 14px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.coach-carousel-dot { min-height: 44px; padding: 2px; border: 1px solid #756140; background: #091528; color: #ebeffa; font-size: .82rem; border-radius: 10px; }
+.coach-carousel-dot.active { background: linear-gradient(#ffedb9,#dfaa50); color: #211302; font-weight: bold; }
+
 .coach-panel {
   display: grid;
   grid-template-columns: 66px minmax(0, 1fr) auto;
@@ -2655,22 +2710,6 @@ small {
 }
 
 @media (max-width: 420px) {
-  .hero-name-banner {
-    bottom: 9px;
-  }
-
-  .hero-name-banner-text {
-    min-width: 94px;
-    max-width: 170px;
-    padding: 7px 12px;
-    font-size: 0.82rem;
-  }
-
-  .hero-name-banner-tail {
-    width: 13px;
-    height: 19px;
-  }
-
   .xp-panel-heading {
     display: grid;
     gap: 2px;
@@ -2724,6 +2763,92 @@ small {
   display: grid;
   gap: 12px;
   min-width: 0;
+}
+
+#guildMission:empty, #guildCampaign[hidden], #guildCampaign img[hidden] { display: none; }
+#guildMission .planning-day-card.today, #planningToday .planning-day-card.today {
+  padding: 12px 16px 16px;
+  border: 1px solid var(--guild-edge);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0, #294465, transparent 76%),
+    var(--guild-panel);
+  box-shadow: var(--guild-frame), var(--shadow-soft);
+}
+
+#guildMission .planning-day-card::before, #planningToday .planning-day-card::before {
+  inset: 0;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent 43%, #d7ae5d 44% 46%, transparent 47%) left top,
+    linear-gradient(315deg, transparent 43%, #d7ae5d 44% 46%, transparent 47%) right bottom;
+  background-size: 19px 19px;
+  background-repeat: no-repeat;
+}
+
+#guildMission .planning-day-top { flex-wrap: wrap; margin-top: -6px; gap: 0 4px; }
+#guildMission .planning-day-top strong { font-size: .74rem; letter-spacing: .05em; text-transform: uppercase; }
+#guildMission .planning-day-card h2, #planningToday .planning-day-card h2 {
+  font: 700 1.32rem/1.16 var(--font-display);
+  color: #fff3d4;
+  overflow-wrap: anywhere;
+}
+#guildMission .planning-session-actions button { padding-inline: 5px; }
+#guildMission .planning-day-card p { color: #d3dded; }
+
+#guildCampaign {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  justify-items: start;
+  align-content: center;
+  gap: 5px;
+  text-align: left;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid var(--guild-edge);
+  background: var(--guild-panel);
+  color: var(--text);
+  box-shadow: var(--guild-frame);
+}
+#guildCampaign:has(img:not([hidden])) { padding-right: 33%; }
+#guildCampaign img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  width: 40%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 26%;
+  mask-image: linear-gradient(90deg, transparent, black 44%);
+}
+#guildCampaign img.guild-medal {
+  object-fit: contain;
+  width: 26%;
+  height: 82%;
+  top: 9%;
+  right: 4%;
+  mask-image: none;
+}
+#guildWeek { color: var(--guild-gold); font-size: .76rem; }
+#guildBoss { font: 700 1.17rem/1.14 var(--font-display); }
+#guildCampaign progress { accent-color: #64dac5; width: 100%; height: 9px; }
+#guildCount { font-size: .8rem; color: #d1dff2; }
+.guild-links { display: flex; gap: 8px; }
+.guild-links button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-size: .84rem;
+  background: var(--guild-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--guild-gold);
 }
 
 .today-card {
@@ -3028,19 +3153,25 @@ small {
 .program-card {
   position: relative;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  gap: 9px;
-  align-items: start;
-  cursor: pointer;
-  padding: 10px;
-  border-color: rgba(244, 211, 94, 0.22);
-  background:
-    radial-gradient(circle at top left, rgba(244, 211, 94, 0.16), transparent 34%),
-    linear-gradient(180deg, rgba(31, 36, 59, 0.98), rgba(14, 18, 31, 0.98));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border-color: var(--guild-edge);
+  background: radial-gradient(ellipse at 12% 0, #263f60, transparent 62%), var(--guild-panel);
+  box-shadow: var(--guild-frame), var(--shadow-soft);
 }
 
-.program-card::before,
+.program-card.selected::before {
+  content: "";
+  position: absolute;
+  inset: 5px 25% auto;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--guild-gold), transparent);
+}
+
 .program-day-card::before,
 .program-session-card::before,
 .program-boss-card::before,
@@ -3056,7 +3187,7 @@ small {
 
 .program-card.selected {
   border-color: rgba(244, 211, 94, 0.9);
-  box-shadow: 0 0 0 1px rgba(244, 211, 94, 0.35);
+  box-shadow: var(--guild-frame), 0 0 0 1px #ffda84;
 }
 
 .program-icon {
@@ -3108,8 +3239,8 @@ small {
 /* Progression détaillée des programmes */
 .program-progress-compact {
   display: grid;
-  gap: 7px;
-  margin-top: var(--space-sm);
+  gap: 6px;
+  margin-top: auto;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
@@ -3587,121 +3718,37 @@ small {
 }
 .program-level-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-
-  width: 100%;
-  max-width: 100%;
-  margin: 10px 0 12px;
+  grid-template-columns: 1fr 1.36fr 1fr;
+  gap: 4px;
   padding: 4px;
-
-  overflow: hidden;
-
-  border-radius: 999px;
-  border: 1px solid rgba(240, 184, 79, 0.26);
-
-  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #081529ed;
 }
 
 .program-level-tab {
-  appearance: none;
-  border: 0;
-  cursor: pointer;
-
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-
-  padding: 8px 6px;
-
-  border-radius: 999px;
-
-  background: transparent;
-  color: var(--text-muted);
-
-  font-weight: 900;
-  white-space: nowrap;
-
-  transition:
-    transform 0.16s ease,
-    background 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.program-level-tab strong {
+  gap: 7px;
   min-width: 0;
-
-  font-size: clamp(0.68rem, 3.1vw, 0.86rem);
-  line-height: 1;
-
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 46px;
+  padding: 7px 4px;
+  color: #d3def0;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 9px;
+  cursor: pointer;
 }
 
+.program-level-tab strong { font-size: .88rem; white-space: normal; overflow-wrap: anywhere; }
+.program-level-tab small { font-size: .75rem; opacity: .9; color: inherit; }
 .program-level-tab.active {
-  background:
-    radial-gradient(circle at top, rgba(240, 184, 79, 0.28), transparent 58%),
-    rgba(240, 184, 79, 0.16);
-
-  color: var(--accent-strong);
-
-  box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.26),
-    inset 0 0 0 1px rgba(240, 184, 79, 0.45);
+  background: linear-gradient(#ffeab0, #eab150);
+  color: var(--text-dark);
+  border-color: var(--guild-gold);
 }
-
-.program-level-tab:not(.active):hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
-}
-@media (max-width: 520px) {
-  .program-level-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-
-    width: 100%;
-    margin-top: 8px;
-    padding: 4px;
-
-    overflow: hidden;
-  }
-
-  .program-level-tab {
-    width: 100%;
-    min-width: 0;
-    min-height: 40px;
-
-    flex: none;
-
-    padding: 7px 5px;
-    gap: 0;
-
-    justify-content: center;
-  }
-
-  .program-level-tab span,
-  .program-level-tab em {
-    display: none;
-  }
-
-  .program-level-tab strong {
-    min-width: 0;
-
-    font-size: clamp(0.66rem, 3.2vw, 0.78rem);
-    line-height: 1;
-
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
+.program-level-tab:not(.active):hover { background: var(--surface-hover); }
 
 /* ============================================================
    Exécution guidée des programmes personnalisés
@@ -3740,7 +3787,7 @@ small {
   height: 100%;
 
   border-radius: inherit;
-  background: linear-gradient(90deg, #f4d35e, #35e27a);
+  background: linear-gradient(90deg, #ca872e, #ffedac);
 
   transition: width 250ms ease;
 }
@@ -3945,77 +3992,63 @@ small {
 }
 
 /* V6.0C : bibliothèque de programmes et mode séance guidée */
-.program-library-header {
+.program-library-header { --library-scene: url("assets/guilde/grimoire.webp"); }
+.exercise-library-header { --library-scene: url("assets/guilde/arsenal.webp"); }
+.page-header:is(.program-library-header, .exercise-library-header) {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  border-radius: 14px;
+  background: var(--guild-panel);
 }
-
-.exercise-library-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.program-library-header > div,
-.exercise-library-header > div {
+.program-library-header > div, .exercise-library-header > div {
+  padding: 16px 9px 16px 19px;
+  min-height: clamp(108px, 26vw, 182px);
   display: grid;
-  gap: 5px;
+  place-content: center start;
+  background: linear-gradient(90deg, #061328ec, #0b182c91 46%, transparent 76%),
+    var(--library-scene) center 55% / cover;
+  text-shadow: 0 2px 6px #030816;
+  box-shadow: var(--guild-frame);
 }
-
-.program-level-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-  flex-shrink: 0;
+.guild-kicker, .page-header p.guild-kicker {
+  margin: 0 0 4px;
+  font: 800 clamp(.62rem, 2.5vw, .76rem)/1.3 var(--font);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--guild-gold);
 }
-
-.program-level-tab {
-  display: inline-grid;
-  grid-template-columns: auto auto;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  white-space: normal;
+.page-header:where(.program-library-header, .exercise-library-header) > div h1 {
+  margin: 0;
+  font: 700 clamp(1.85rem, 7.5vw, 2.65rem)/1 var(--font-display);
+  color: #fff1d1;
 }
-
-.program-level-tab small {
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-muted);
+:is(.program-library-header,.exercise-library-header) h1 + p {
+  margin: 9px 0 0;
+  max-width: 60%;
+  line-height: 1.35;
 }
-
-.program-list {
-  grid-template-columns: 1fr;
-  gap: 14px;
-}
-
-.program-card {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  min-width: 0;
-  padding: 15px;
-}
-
+.program-list { grid-template-columns: 1fr; gap: 14px; }
 .program-card-header {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 66px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
-
-.program-card .program-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 17px;
-  font-size: 1.55rem;
+.program-card .program-icon, .program-detail-hero .program-detail-hero-icon {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: #071122;
+  border-radius: 50%;
+  border: 1px solid var(--guild-edge);
+  overflow: hidden;
 }
+.program-emblem { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.program-card-lock { font-weight: 650; color: var(--guild-gold); }
 
 .program-card-heading,
 .program-card-heading > div {
@@ -4024,6 +4057,7 @@ small {
 
 .program-card-title-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
   gap: 9px;
@@ -4031,6 +4065,8 @@ small {
 
 .program-card-title-line h2 {
   margin: 0;
+  color: var(--guild-gold);
+  font-size: 1.42rem;
   overflow-wrap: anywhere;
 }
 
@@ -4085,6 +4121,7 @@ small {
   gap: 15px;
 }
 
+#programDetail { scroll-margin-top: calc(68px + env(safe-area-inset-top, 0px)); }
 .program-detail-topbar,
 .program-browser-heading,
 .session-focus-progress-copy {
@@ -4146,6 +4183,15 @@ small {
   background: var(--accent-soft);
   border: 1px solid var(--border-strong);
   font-size: 2.1rem;
+}
+
+.exercise-category-hero .eyebrow,
+.program-detail-hero .eyebrow {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .program-detail-hero h2 {
@@ -4303,22 +4349,26 @@ small {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-color: rgba(94, 200, 255, 0.65);
-  background:
-    radial-gradient(circle at top right, rgba(94, 200, 255, 0.12), transparent 35%),
-    linear-gradient(180deg, rgba(28, 35, 55, 0.98), rgba(13, 17, 29, 0.98));
+  border-color: var(--guild-edge);
+  box-shadow: var(--guild-frame);
+  background: var(--guild-panel);
+  scroll-margin-top: 70px;
 }
 
 .guided-session-header {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(90deg, #061126 8%, #061126bd 53%, #06112633),url("assets/guilde/arsenal.webp") center / cover;
+  border-radius: 12px;
+  border-bottom: 1px solid var(--guild-edge);
 }
-
+.guided-session-header .guided-quit-btn { background: #210f14ed; min-height: 44px; }
 .guided-session-header h2 {
   margin: 4px 0 0;
-  font-size: clamp(1.05rem, 4vw, 1.35rem);
+  font: 700 clamp(1.2rem, 5vw, 1.6rem) Guilde, serif;
   line-height: 1.15;
 }
 
@@ -4348,12 +4398,12 @@ small {
 
 .guided-progress-numbers strong {
   color: var(--accent-strong);
-  font-size: clamp(1.55rem, 7vw, 2.15rem);
+  font-size: 1rem;
   line-height: 1;
 }
 
 .guided-progress-numbers span {
-  color: var(--blue);
+  color: var(--guild-gold);
   font-size: 0.9rem;
   font-weight: 950;
 }
@@ -4491,9 +4541,9 @@ small {
   width: min(100%, 760px);
   margin-inline: auto;
   padding: 10px 12px;
-  border: 1px solid rgba(241, 201, 104, 0.22);
+  border: 1px solid var(--guild-edge);
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(241, 201, 104, 0.08), rgba(102, 217, 239, 0.05));
+  background: var(--guild-panel);
 }
 
 .guided-live-coach-image {
@@ -4502,7 +4552,7 @@ small {
   object-fit: cover;
   object-position: top center;
   border: 1px solid var(--border-strong);
-  border-radius: 18px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -4836,9 +4886,9 @@ small {
   gap: 5px;
   align-content: start;
 
-  border: 2px solid var(--category-color, var(--accent));
+  border: 1px solid var(--border-strong);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--guild-panel);
   color: var(--text);
   text-align: center;
   cursor: pointer;
@@ -4870,16 +4920,15 @@ small {
 .v3-category-card strong,
 #exerciseList .exercise-category-card strong,
 #exercisesContent .exercise-category-card strong {
-  font-size: 0.7rem;
-  line-height: 1.05;
+  font-size: .94rem;
+  line-height: 1.25;
 }
 
 .v3-category-card small,
 #exerciseList .exercise-category-card small,
 #exercisesContent .exercise-category-card small {
-  display: none;
-  font-size: 0.64rem;
-  line-height: 1.05;
+  font-size: .8rem;
+  line-height: 1.25;
   color: var(--text-muted);
 }
 
@@ -5172,6 +5221,11 @@ button .btn-icon {
   margin-bottom: 16px;
 }
 
+.exercise-favorites-panel, .custom-program-panel, .exercise-search-panel {
+  background: var(--guild-panel);
+  border-color: var(--border-strong);
+  border-radius: 14px;
+}
 .exercise-favorites-panel {
   display: grid;
   gap: 12px;
@@ -5186,6 +5240,7 @@ button .btn-icon {
   gap: 8px;
 }
 
+.exercise-favorites-heading h2 { color: var(--guild-gold); }
 .exercise-favorites-heading h2,
 .exercise-favorites-empty {
   margin: 0;
@@ -5523,12 +5578,11 @@ button .btn-icon {
   gap: 9px;
   margin-bottom: 14px;
   padding: 13px;
-  border-color: rgba(94, 200, 255, 0.36);
-  background:
-    linear-gradient(135deg, rgba(94, 200, 255, 0.08), transparent 56%),
-    rgba(255, 255, 255, 0.035);
+  box-shadow: var(--guild-frame);
+  border-color: var(--guild-edge);
 }
 
+.exercise-search-label svg { color: var(--guild-gold); width: 18px; }
 .exercise-search-label {
   display: flex;
   align-items: center;
@@ -5654,38 +5708,31 @@ button .btn-icon {
 #exercisesContent .exercise-category-card {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   gap: 8px 10px;
   align-items: center;
-  min-height: 112px;
-  padding: 11px;
+  min-height: 86px;
+  padding: 10px;
   text-align: left;
+  align-content: center;
 }
 
 #exerciseList .exercise-category-card img,
 #exercisesContent .exercise-category-card img {
   grid-column: 1;
   grid-row: 1 / 3;
-  width: 72px;
-  height: 72px;
-  aspect-ratio: 1 / 1;
-  padding: 4px;
-  border-radius: 13px;
+  width: 64px;
+  height: 64px;
+  aspect-ratio: 1;
   object-fit: contain;
   object-position: center;
-  background: rgba(0, 0, 0, 0.22);
+  background: transparent;
+  padding: 0;
+  clip-path: circle(43%);
 }
 
-.v3-category-icon {
-  position: absolute;
-  top: 7px;
-  left: 7px;
-  z-index: 2;
-  width: 25px;
-  height: 25px;
-  font-size: 0.82rem;
-}
+.guild-categories-title { font: 700 1.42rem var(--font-display); color: var(--guild-gold); margin: 16px 0 9px; }
 
 .exercise-category-copy {
   grid-column: 2;
@@ -5720,8 +5767,9 @@ button .btn-icon {
   min-width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--category-color) 20%, transparent);
-  color: var(--category-color);
+  background: #081329;
+  border: 1px solid var(--border-strong);
+  color: var(--guild-gold);
   font-weight: 950;
 }
 
@@ -5781,6 +5829,8 @@ button .btn-icon {
 #exercisesContent .exercise-card {
   display: flex;
   flex-direction: column;
+  background: var(--guild-panel);
+  border-color: var(--border-strong);
   gap: 9px;
   min-width: 0;
   padding: 11px;
@@ -5969,7 +6019,7 @@ button .btn-icon {
 
   #exerciseList .exercise-category-card,
   #exercisesContent .exercise-category-card {
-    min-height: 126px;
+    min-height: 116px;
   }
 }
 
@@ -6020,7 +6070,7 @@ button .btn-icon {
     font-size: 1.25rem;
   }
 
-  .exercise-action-label {
+  .exercise-action-icon {
     display: none;
   }
 
@@ -6051,34 +6101,47 @@ button .btn-icon {
 
 .goal-choice-card {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 9px;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
-  cursor: pointer;
-  padding: 10px;
+  padding: 13px;
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
 }
-
+.goal-choice-card h2, .goal-paths h2, .goal-route h3 {
+  font-family: Guilde, serif;
+  color: var(--guild-gold);
+}
+.goal-choice-card h2 { font-size: 1.24rem; line-height: 1.15; margin: 0 0 5px; }
+.goal-choice-card p { margin: 4px 0; }
 .goal-choice-card.selected {
-  border-color: var(--accent);
-  background:
-    linear-gradient(180deg, var(--accent-soft), rgba(18, 22, 40, 0.92));
+  border-color: var(--guild-gold);
+  background: linear-gradient(145deg, #332c25, #101c30 70%);
+  box-shadow: inset 0 0 0 1px #e6b96b55, var(--guild-frame);
 }
-
+.goal-choice-card.selected .choose-goal-btn { color: #ffe2a5; background: #31291c; border-color: #bd9856; }
+.goal-paths { display: grid; gap: 10px; grid-column: 1 / -1; min-width: 0; }
+.goal-paths h2 { margin: 12px 0 0; }
 .goal-route { min-width: 0; }
+.goal-route.card { border-color: var(--guild-edge); background: var(--guild-panel); box-shadow: var(--guild-frame); }
 .goal-route summary { cursor: pointer; padding-block: .6rem; }
 .goal-route li { margin-block: .65rem; }
 .goal-route li small { display: block; margin-top: .2rem; }
 .goal-route button { text-align: left; min-height: 44px; }
 
 .goal-icon {
-  width: 44px;
-  height: 44px;
+  width: 66px;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  border-radius: 12px;
   background: var(--accent-soft);
   font-size: 1.3rem;
 }
+.goal-icon .program-emblem { width: 100%; height: 100%; object-fit: cover; }
 
 .goal-program {
   margin-top: var(--space-sm);
@@ -6087,6 +6150,8 @@ button .btn-icon {
 
 .choose-goal-btn {
   margin-top: var(--space-sm);
+  min-height: 44px;
+  width: 100%;
 }
 
 .planning-header,
@@ -6096,6 +6161,15 @@ button .btn-icon {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+}
+
+.planning-header {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #071328ed, #0a162ca6), url("assets/guilde/salle.webp") center 48% / cover;
+  border: 1px solid var(--guild-edge);
+  box-shadow: var(--guild-frame);
+  color: var(--guild-gold);
 }
 
 .planning-header h1 {
@@ -6127,9 +6201,9 @@ button .btn-icon {
 
 .planning-modes button { padding: 6px 10px; }
 .planning-modes [aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--border-strong);
-  color: var(--accent-strong);
+  background: linear-gradient(var(--guild-gold), #e5ae55);
+  border-color: var(--guild-edge);
+  color: var(--text-dark);
 }
 
 #planningToday { scroll-margin-block-start: 6rem; }
@@ -6491,25 +6565,7 @@ button .btn-icon {
 }
 
 .planning-day-card.boss-locked {
-  opacity: 0.78;
-  filter: grayscale(0.18);
-}
-
-.planning-day-card.boss-locked::after {
-  content: "🔒";
-  position: absolute;
-  top: 10px;
-  right: 10px;
-
-  width: 30px;
-  height: 30px;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-color: var(--guild-edge);
 }
 
 .planning-day-top {
@@ -6538,7 +6594,7 @@ button .btn-icon {
 }
 
 .planning-day-card.today h2 { font-size: 1.3rem; }
-.planning-day-card.boss-locked .planning-day-top { padding-right: 34px; }
+
 .planning-day-card p { font-size: .91rem; line-height: 1.38; }
 .planning-day-card button { min-width: 0; }
 
@@ -6652,12 +6708,64 @@ button .btn-icon {
 }
 
 .level-milestone-card.current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--guild-gold);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
   transform: translateY(-2px);
 }
 
 
+
+/* Décors des chroniques, des mesures et du registre de progression */
+.chronicle-header {
+  min-height: 120px;
+  padding: 18px 15px;
+  display: grid;
+  align-content: center;
+  border: 1px solid var(--guild-edge);
+  border-radius: 16px;
+  background: linear-gradient(90deg, #081329fa 5%, #081329e8 40%, #08132934 100%),
+    var(--chronicle-art) center / cover;
+  box-shadow: var(--guild-frame);
+}
+.journal-banner { --chronicle-art: url("assets/guilde/grimoire.webp"); }
+.progression-banner { --chronicle-art: url("assets/guilde/salle.webp"); }
+.statistics-banner { --chronicle-art: url("assets/camp/victoire.webp"); }
+.weight-banner { --chronicle-art: url("assets/guilde/grimoire.webp"); background-position: center, right 68%; }
+.hero-banner { --chronicle-art: url("assets/guilde/salle.webp"); }
+.goal-banner { --chronicle-art: url("assets/camp/victoire.webp"); }
+.sport-banner { --chronicle-art: url("assets/guilde/arsenal.webp"); }
+.trophy-banner { --chronicle-art: url("assets/camp/victoire.webp"); background-position: center, left 46%; }
+.familiar-banner { --chronicle-art: url("assets/camp/atelier.webp"); background-position: center, right 62%; }
+.backup-banner { --chronicle-art: url("assets/guilde/grimoire.webp"); }
+.music-banner { --chronicle-art: url("assets/camp/camp.webp"); }
+:is(.hero-menu-card,.music-panel,.badge-collection-summary,.familiar-collection-summary,.backup-current-card,.backup-import-card,.backup-safety-card) {
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
+}
+.hero-menu-card h2, .backup-card-heading h2, .backup-summary-heading h2 { font-family: Guilde, serif; color: var(--guild-gold); }
+.hero-menu-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 9px; }
+.hero-menu-actions button { min-height: 48px; }
+.hero-menu-warning { margin: 10px 0 0; font-size: .79rem; }
+.music-panel { display: grid; gap: 12px; }
+.music-panel label { font-weight: 750; color: var(--guild-gold); }
+.music-panel :is(input,audio) { width: 100%; min-width: 0; }
+.music-panel input { color: var(--text); font-size: .85rem; }
+.music-actions button { flex: 1 1 100px; min-height: 44px; }
+.music-panel #musicStatus { margin: 0; }
+.chronicle-banner-copy { max-width: 88%; min-width: 0; text-shadow: 0 2px 6px #000; }
+.page-header .chronicle-header h1, .page-header.chronicle-header h1 { font: 700 clamp(1.7rem, 6vw, 2.45rem)/1.08 Guilde, serif; color: #fff1d1; margin: 4px 0; }
+.chronicle-header .chronicle-banner-copy > p:not(.guild-kicker) { color: #e4e9f1; font-size: .82rem; margin: 0; }
+:is(#pageJournal,#pageStatistics,#pageWeight,#pageProgression) :is(.journal-command-bar,.journal-timeline-card,.statistics-panel.card,.statistics-details,.statistics-quick-heading,.weight-entry-card,.weight-chart-card,.weight-history-card,.progression-summary,.progression-badge-summary,.hero-evolution-carousel) {
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
+}
+:is(#pageJournal,#pageStatistics,#pageWeight,#pageProgression) :is(.eyebrow) {
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+}
+:is(#pageJournal,#pageStatistics,#pageWeight,#pageProgression) h2 { font-family: Guilde, serif; color: var(--guild-gold); }
 
 .archive-page-header {
   display: flex;
@@ -6677,6 +6785,8 @@ button .btn-icon {
   gap: 9px;
 }
 
+.journal-summary-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+
 .journal-summary-card,
 .weight-summary-card {
   min-width: 0;
@@ -6686,22 +6796,15 @@ button .btn-icon {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(31, 40, 60, 0.88), rgba(17, 23, 37, 0.9));
+  background: var(--guild-panel);
+  border-color: var(--guild-edge);
   box-shadow: var(--shadow-soft);
 }
 
 .journal-summary-card > span,
-.weight-summary-card > span {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  background: var(--blue-soft);
-  font-size: 1.15rem;
-}
-
+.weight-summary-card > span { display: none; }
+.journal-summary-card > div, .weight-summary-card > div { min-width: 0; }
+.journal-summary-card { text-align: center; justify-content: center; }
 .journal-summary-card strong,
 .weight-summary-card strong {
   display: block;
@@ -6718,6 +6821,7 @@ button .btn-icon {
   color: var(--text-muted);
   font-size: 0.72rem;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .journal-command-bar {
@@ -6732,31 +6836,31 @@ button .btn-icon {
 
 .journal-filter-tabs,
 .statistics-period-tabs {
-  display: flex;
-  gap: 7px;
-  overflow-x: auto;
-  padding: 2px 1px 5px;
-  scrollbar-width: thin;
+  display: grid;
+  gap: 5px;
+  padding: 2px;
 }
-
+.journal-filter-tabs { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.statistics-period-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.statistics-period-tabs button:last-child { grid-column: 1 / -1; }
 .journal-filter-btn,
 .stats-period-btn {
-  flex: 0 0 auto;
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.045);
-  color: var(--text-muted);
-  font-size: 0.78rem;
+  min-height: 44px;
+  min-width: 0;
+  white-space: normal;
+  padding: 6px 4px;
+  border: 1px solid #82693e;
+  border-radius: 10px;
+  background: #0a162b;
+  color: #e1e6f0;
+  font-size: .78rem;
   font-weight: 850;
 }
-
 .journal-filter-btn.active,
 .stats-period-btn.active {
   border-color: var(--border-strong);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: linear-gradient(#ffedb9,#dfaa50);
+  color: #211302;
 }
 
 .journal-timeline-card {
@@ -6803,7 +6907,10 @@ button .btn-icon {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(31, 40, 60, 0.72), rgba(17, 23, 37, 0.78));
+  background: var(--guild-panel);
+  border-top-color: #806541;
+  border-right-color: #806541;
+  border-bottom-color: #806541;
 }
 
 .journal-entry-training { border-left: 3px solid var(--blue); }
@@ -7013,8 +7120,8 @@ button .btn-icon {
   font-weight: 900;
 }
 
-.weight-change.up { background: var(--red-soft); color: #ffd9df; }
-.weight-change.down { background: var(--blue-soft); color: #dff3ff; }
+.weight-change.up { background: rgba(255,255,255,0.06); color: var(--text-muted); }
+.weight-change.down { background: rgba(255,255,255,0.06); color: var(--text-muted); }
 .weight-change.neutral { background: rgba(255,255,255,0.06); color: var(--text-muted); }
 
 audio {
@@ -7030,7 +7137,11 @@ audio {
 /* Statistiques V6.0D */
 .statistics-header-card {
   display: grid;
-  gap: 14px;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .statistics-content {
@@ -7091,19 +7202,12 @@ audio {
   padding: 13px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(31, 40, 60, 0.86), rgba(17, 23, 37, 0.9));
+  background: var(--guild-panel);
+  border-color: var(--guild-edge);
   box-shadow: var(--shadow-soft);
 }
 
-.statistics-kpi-icon {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 3px;
-  border-radius: 12px;
-  background: var(--blue-soft);
-}
+.statistics-kpi-icon { display: none; }
 
 .statistics-kpi-card > strong {
   color: #fff;
@@ -7168,8 +7272,11 @@ audio {
   color: var(--accent-strong);
 }
 
+.statistics-scroll-note { display:none; color:var(--text-muted); font-size:.76rem; margin:4px 0 0; }
 .statistics-chart-wrap {
   min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #ba914e #081329;
   overflow-x: auto;
   border: 1px solid var(--border-soft);
   border-radius: 18px;
@@ -7186,7 +7293,7 @@ audio {
 .statistics-chart .grid-line { stroke: rgba(210,221,244,0.11); stroke-width: 1; }
 .statistics-chart .axis-label { fill: #9aa5b9; font: 600 11px system-ui; }
 .statistics-chart .value-label { fill: #f6f3ec; font: 800 11px system-ui; }
-.statistics-chart .bar { fill: #7cc8ff; }
+.statistics-chart .bar { fill: #edba67; }
 .statistics-chart .weight-line { fill: none; stroke: #f1c968; stroke-width: 3; }
 .statistics-chart .weight-dot { fill: #7cc8ff; stroke: #0b0f18; stroke-width: 2; }
 
@@ -7362,6 +7469,7 @@ audio {
   gap: 8px;
 }
 
+.backup-file-picker:focus-within { outline: 2px solid var(--guild-gold); outline-offset: 3px; }
 .backup-file-picker input {
   position: absolute;
   width: 1px;
@@ -7544,7 +7652,7 @@ audio {
   appearance: none;
   border: 0;
 
-  flex: 0 0 min(74vw, 250px);
+  flex: 0 0 min(100%, 250px);
   scroll-snap-align: center;
 
   display: grid;
@@ -7556,7 +7664,7 @@ audio {
 
   background:
     radial-gradient(circle at top, rgba(240, 184, 79, 0.18), transparent 48%),
-    rgba(20, 16, 12, 0.92);
+    #101b2c;
 
   color: var(--text);
   text-align: center;
@@ -7582,9 +7690,12 @@ audio {
 }
 
 .badge-card.locked {
-  opacity: 0.58;
+  opacity: 1;
+  background: #101b2c;
   cursor: default;
 }
+.badge-card.locked strong { color: #d7dce5; }
+.badge-card.locked .badge-card-status { color: #d7dce5; }
 
 .badge-card:disabled {
   pointer-events: none;
@@ -7639,6 +7750,7 @@ audio {
   font-size: 2.4rem;
 }
 
+.badge-locked-sigil svg { width: 38%; max-width: 64px; }
 .badge-card strong {
   color: var(--accent-strong);
   font-size: 0.82rem;
@@ -7811,19 +7923,25 @@ audio {
 
 @media (max-width: 420px) {
   .badge-carousel-shell {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px 12px;
   }
 
+  .badge-carousel-track { grid-row: 2; grid-column: 1 / -1; }
   .badge-carousel-btn {
-    width: 34px;
-    min-width: 34px;
-    height: 52px;
+    grid-row: 1;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
     font-size: 1.7rem;
   }
+  .badge-carousel-btn[data-direction="-1"] { grid-column: 1; }
+  .badge-carousel-btn[data-direction="1"] { grid-column: 2; }
+
+  .badge-image-frame { max-width: 220px; justify-self: center; }
 
   .badge-card {
-    flex-basis: min(78vw, 245px);
+    flex-basis: min(100%, 290px);
     padding: 7px;
     border-radius: 16px;
   }
@@ -8290,7 +8408,7 @@ body.workout-summary-active {
   overflow-y: auto;
 }
 
-.timer-card {
+.timer-overlay .timer-card {
   width: min(100%, 340px);
   max-height: calc(100dvh - 20px);
   overflow-y: auto;
@@ -8301,11 +8419,10 @@ body.workout-summary-active {
   padding: 12px;
   text-align: center;
 
-  -webkit-overflow-scrolling:: calc(100dvh - 20px);
-  overflow-y: auto;
-
-  display: grid;
-  gap touch;
+  -webkit-overflow-scrolling: touch;
+  background: var(--guild-panel);
+  border: 1px solid var(--guild-edge);
+  box-shadow: var(--guild-frame);
 }
 
 #timerExerciseTitle {
@@ -8317,7 +8434,11 @@ body.workout-summary-active {
 }
 
 #timerTimeText {
+  width: 100%;
   margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+  padding: 14px 0;
+  border-block: 1px solid var(--guild-edge);
 
   color: var(--accent);
   font-size: clamp(2.7rem, 15vw, 4rem);
@@ -8378,6 +8499,8 @@ body.workout-summary-active {
   border-radius: 16px;
   border: 1px solid var(--border-strong);
 }
+
+#timerCoachName { max-width: 100%; white-space: normal; line-height: 1.3; }
 
 #timerCoachMessage {
   max-width: 260px;
@@ -8662,7 +8785,7 @@ body.level-up-active .hero-image-frame {
   border: 0;
   cursor: pointer;
 
-  flex: 0 0 min(74vw, 250px);
+  flex: 0 0 min(100%, 250px);
   scroll-snap-align: center;
 
   display: grid;
@@ -8674,7 +8797,7 @@ body.level-up-active .hero-image-frame {
 
   background:
     radial-gradient(circle at top, rgba(240, 184, 79, 0.18), transparent 48%),
-    rgba(20, 16, 12, 0.92);
+    #101b2c;
 
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.28),
@@ -8747,19 +8870,25 @@ body.level-up-active .hero-image-frame {
 
 @media (max-width: 420px) {
   .familiar-carousel-shell {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px 12px;
   }
 
+  .familiar-carousel-track { grid-row: 2; grid-column: 1 / -1; }
   .familiar-carousel-btn {
-    width: 34px;
-    min-width: 34px;
-    height: 52px;
+    grid-row: 1;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
     font-size: 1.7rem;
   }
+  .familiar-carousel-btn[data-direction="-1"] { grid-column: 1; }
+  .familiar-carousel-btn[data-direction="1"] { grid-column: 2; }
+
+  .familiar-image-frame { max-width: 220px; justify-self: center; }
 
   .familiar-card {
-    flex-basis: min(78vw, 245px);
+    flex-basis: min(100%, 290px);
     padding: 7px;
     border-radius: 16px;
   }
@@ -9595,13 +9724,13 @@ body[data-page="hero-setup"] .app-page {
   bottom: max(8px, env(safe-area-inset-bottom, 0px));
   z-index: 94;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: 17fr 21fr 26fr 20fr 16fr;
+  gap: 1px;
   min-height: 68px;
-  padding: 7px;
-  border: 1px solid rgba(241, 201, 104, 0.24);
-  border-radius: 20px;
-  background: rgba(10, 14, 24, 0.94);
+  padding: 5px 3px;
+  border: 1px solid var(--guild-edge);
+  border-radius: 12px;
+  background: var(--guild-panel);
   backdrop-filter: blur(18px) saturate(1.18);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
 }
@@ -9615,31 +9744,26 @@ body[data-page="hero-setup"] .app-page {
   min-height: 52px;
   padding: 4px 2px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-muted);
+  color: #e9d8b8;
   box-shadow: none;
-}
-
-.mobile-primary-nav button > span {
-  font-size: 1.12rem;
-  line-height: 1;
 }
 
 .mobile-primary-nav button small {
   max-width: 100%;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: inherit;
-  font-size: 0.61rem;
-  font-weight: 850;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: clamp(9px, 2.65vw, 0.72rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .mobile-primary-nav button.active {
   border-color: rgba(241, 201, 104, 0.4);
-  background: var(--accent-soft);
+  background: linear-gradient(#ac73284a, #67410a18);
+  box-shadow: inset 0 2px var(--guild-gold);
   color: var(--accent-strong);
 }
 
@@ -9669,10 +9793,10 @@ body[data-page="hero-setup"] .app-page {
   max-height: min(68dvh, 560px);
   overflow-y: auto;
   padding: 12px;
-  border: 1px solid rgba(124, 200, 255, 0.28);
+  border: 1px solid var(--guild-edge);
   border-radius: 20px;
-  background: rgba(18, 24, 40, 0.98);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame), 0 24px 64px rgba(0, 0, 0, 0.56);
 }
 
 .mobile-more-heading {
@@ -9684,7 +9808,8 @@ body[data-page="hero-setup"] .app-page {
 
 .mobile-more-heading h2 {
   margin: 5px 0 0;
-  font-size: 1.1rem;
+  font: 700 1.35rem/1.2 var(--font-display);
+  color: var(--guild-gold);
 }
 
 .mobile-more-grid {
@@ -9700,19 +9825,19 @@ body[data-page="hero-setup"] .app-page {
   min-width: 0;
   min-height: 64px;
   padding: 7px 4px;
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.045);
-  color: var(--text);
+  border-color: var(--border-strong);
+  background: linear-gradient(#233956, #12223d);
+  color: var(--guild-gold);
   font-size: 1.08rem;
 }
 
 .mobile-more-grid button span {
   max-width: 100%;
-  overflow: hidden;
-  font-size: 0.65rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  font-size: 0.72rem;
   font-weight: 850;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .card,
@@ -9813,63 +9938,14 @@ body[data-page="hero-setup"] .app-page {
     width: 100%;
   }
 
-  .hero-image-frame {
-    max-width: min(100%, 430px);
-    margin-inline: auto;
-  }
+
 
   .hero-image {
     height: auto;
     max-height: 420px;
   }
 
-   .coach-carousel {
-    grid-template-columns: 38px minmax(0, 1fr) 38px;
-    gap: 6px;
-    width: 100%;
-  }
 
-  .coach-carousel-btn {
-    width: 38px;
-    min-width: 38px;
-    max-width: 38px;
-    height: 50px;
-    min-height: 50px;
-    max-height: 50px;
-    padding: 0;
-    border-radius: 14px;
-    font-size: 1.55rem;
-    line-height: 1;
-  }
-
-  .coach-carousel-viewport {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .coach-carousel-card {
-    width: 100%;
-    min-width: 0;
-    padding: 10px;
-  }
-
-  .coach-carousel-card img {
-    width: 100%;
-    max-width: 220px;
-    border-radius: 18px;
-  }
-
-  .coach-carousel-text {
-    min-width: 0;
-  }
-
-  .coach-carousel-text strong {
-    font-size: 1rem;
-  }
-
-  .coach-carousel-text span {
-    font-size: 0.82rem;
-  }
 }
 
 @media (max-width: 380px) {
@@ -9933,9 +10009,7 @@ body[data-page="hero-setup"] .app-page {
     font-size: 1rem;
   }
 
- .hero-image-frame {
-  max-width: 100%;
-}
+
 
 .hero-image {
   max-height: none;
@@ -9952,37 +10026,6 @@ body[data-page="hero-setup"] .app-page {
   .progression-level-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-
-   .coach-carousel {
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
-  gap: 5px;
-}
-
-.coach-carousel-btn {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
-  height: 46px;
-  min-height: 46px;
-  max-height: 46px;
-  font-size: 1.4rem;
-}
-
-.coach-carousel-card {
-  padding: 8px;
-}
-
-.coach-carousel-card img {
-  max-width: 190px;
-}
-
-.coach-carousel-text strong {
-  font-size: 0.92rem;
-}
-
-.coach-carousel-text span {
-  font-size: 0.76rem;
-}
 
   .progression-xp-top {
     display: grid;
@@ -10022,20 +10065,6 @@ body[data-page="hero-setup"] .app-page {
 
   
 
-  .hero-name-banner::before,
-  .hero-name-banner::after {
-    width: 26px;
-    height: 30px;
-  }
-
-  .hero-name-banner::before {
-    left: -18px;
-  }
-
-  .hero-name-banner::after {
-    right: -18px;
-  }
-
   .program-list,
   .exercise-card-grid,
   .badge-list,
@@ -10072,7 +10101,7 @@ body[data-page="hero-setup"] .app-page {
   .v3-category-card strong,
   #exerciseList .exercise-category-card strong,
   #exercisesContent .exercise-category-card strong {
-    font-size: 0.78rem;
+    font-size: .9rem;
   }
 
   .v3-category-card small,
@@ -10165,7 +10194,6 @@ body[data-page="hero-setup"] .app-page {
 
 /* Finitions desktop V6.0D */
 @media (min-width: 760px) {
-  .journal-summary-grid,
   .weight-summary-grid,
   .statistics-summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -10176,11 +10204,9 @@ body[data-page="hero-setup"] .app-page {
     align-items: end;
   }
 
-  .journal-filter-tabs,
-  .statistics-period-tabs {
-    justify-content: flex-end;
-    overflow: visible;
-  }
+  .journal-filter-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .statistics-period-tabs { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .statistics-period-tabs button:last-child { grid-column: auto; }
 
   .weight-dashboard-layout {
     grid-template-columns: minmax(240px, 0.34fr) minmax(0, 1fr);
@@ -10310,9 +10336,8 @@ body[data-page="hero-setup"] .app-page {
     grid-column: 1 / -1;
   }
 
-  .journal-entry-heading time {
-    margin-top: 2px;
-  }
+  .journal-entry-heading { flex-direction: row; flex-wrap: wrap; gap: 4px 9px; }
+  .journal-entry-heading time { margin-top: 0; }
 
   .weight-history-item {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -10472,7 +10497,7 @@ body[data-page="hero-setup"] .app-page {
   height: 100%;
 
   border-radius: inherit;
-  background: linear-gradient(90deg, #f4d35e, #35e27a);
+  background: linear-gradient(90deg, #ca872e, #ffedac);
 
   transition: width 250ms ease;
 }
@@ -10596,39 +10621,11 @@ body[data-page="hero-setup"] .app-page {
    ============================================================ */
 
 @media (max-width: 699px) {
-  body[data-page="programs"] .page-header p,
-  body[data-page="exercises"] .page-header p {
-    display: none;
-  }
-
-  .program-level-tabs {
-    position: sticky;
-    top: 60px;
-    z-index: 24;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    background: rgba(10, 14, 24, 0.92);
-    backdrop-filter: blur(14px);
-  }
-
-  .program-level-tab {
-    min-height: 48px;
-    padding: 6px 4px;
-  }
-
-  .program-level-tab strong {
-    font-size: 0.72rem;
-  }
-
-  .program-card {
-    gap: 9px;
-    padding: 10px;
-  }
-
+  .program-library-header h1 + p, .exercise-library-header h1 + p { display: none; }
+  .program-level-tab { flex-direction: column; gap: 1px; padding: 4px 1px; }
+  .program-level-tab strong { font-size: clamp(.69rem, 3.2vw, .8rem); }
+  .program-level-tab small { font-size: .69rem; }
+  .program-card { gap: 9px; padding: 14px; }
   .program-card-header {
     align-items: flex-start;
   }
@@ -10638,60 +10635,35 @@ body[data-page="hero-setup"] .app-page {
     gap: 6px;
   }
 
-  .program-card-title-line h2 {
-    font-size: 1rem;
-    line-height: 1.12;
-  }
-
-  .program-card-heading > p {
-    display: -webkit-box;
-    overflow: hidden;
-    margin-top: 4px;
-    font-size: 0.76rem;
-    line-height: 1.3;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
+  .program-card-title-line h2 { font-size: 1.35rem; line-height: 1.12; }
+  .program-card-heading > p { margin: 5px 0 0; font-size: .84rem; line-height: 1.35; }
   .program-card-meta {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 5px;
   }
-
   .program-card-meta span {
     min-width: 0;
-    overflow: hidden;
-    padding: 6px 7px;
-    font-size: 0.68rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 5px 8px;
+    font-size: .74rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 8px;
   }
 
   .program-card-meta span:nth-child(3) {
     grid-column: 1 / -1;
   }
 
-  .program-card-coach {
-    display: none;
-  }
-
+  .program-card-coach { font-size: .78rem; margin: 0; }
   .program-card-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 0;
   }
-
-  .program-card-actions .choose-program-btn {
-    grid-column: 1 / -1;
-    min-height: 40px;
-  }
-
-  .program-card-actions button {
-    min-height: 46px;
-    padding: 8px;
-    font-size: 0.75rem;
-  }
+  .program-card-actions .program-primary-action-btn { grid-column: 1 / -1; }
+  .program-card-actions button { min-height: 44px; padding: 8px; font-size: .83rem; }
 
   .program-detail-hero {
     grid-template-columns: 50px minmax(0, 1fr);
@@ -10783,9 +10755,13 @@ body[data-page="hero-setup"] .app-page {
     padding: 10px;
   }
 
-  .custom-program-panel-header p {
-    display: none;
-  }
+  .custom-program-panel-header p { display: none; }
+  .custom-program-panel-header { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
+  .custom-program-panel-header .primary-btn { min-height: 44px; padding-inline: 16px; }
+  .custom-program-panel-header h2, .exercise-favorites-heading h2 { font-size: 1.23rem; }
+  .custom-program-panel > .muted, .exercise-favorites-empty { margin: 4px 0 0; color: var(--text-muted); font-size: .83rem; }
+  .exercise-favorites-panel { gap: 4px; }
+  .exercise-favorites-heading { gap: 4px; }
 
   .exercise-category-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -10809,14 +10785,6 @@ body[data-page="hero-setup"] .app-page {
     background: rgba(0, 0, 0, 0.22);
   }
 
-  .exercise-category-copy small {
-    display: none;
-  }
-
-  .exercise-category-copy strong {
-    font-size: 0.78rem;
-    line-height: 1.15;
-  }
 
   .exercise-category-count {
     min-width: 24px;
@@ -10830,8 +10798,8 @@ body[data-page="hero-setup"] .app-page {
     z-index: 22;
     padding: 8px;
     border-radius: 15px;
-    background: rgba(18, 24, 40, 0.94);
-    backdrop-filter: blur(12px);
+    background: var(--guild-panel);
+    border-color: var(--guild-edge);
   }
 
   .exercise-category-hero-copy .muted,
@@ -10855,12 +10823,12 @@ body[data-page="hero-setup"] .app-page {
     gap: 8px;
   }
 
-  .v3-exercise-card:not(.program-session-exercise) {
+  #exercisesContent .v3-exercise-card:not(.program-session-exercise) {
     display: grid;
     grid-template-columns: 104px minmax(0, 1fr);
     grid-template-areas:
       "image heading"
-      "image body";
+      "body body";
     gap: 8px 10px;
     min-height: 0;
     padding: 8px;
@@ -10868,7 +10836,8 @@ body[data-page="hero-setup"] .app-page {
 
   .v3-exercise-card:not(.program-session-exercise) .exercise-card-heading {
     grid-area: heading;
-    align-self: end;
+    align-self: center;
+    overflow-wrap: anywhere;
   }
 
   #exercisesContent .v3-exercise-card:not(.program-session-exercise) .v3-exercise-image-button {
@@ -10990,7 +10959,7 @@ body[data-page="hero-setup"] .app-page {
     grid-template-columns: 1fr;
   }
 
-  .v3-exercise-card:not(.program-session-exercise) {
+  #exercisesContent .v3-exercise-card:not(.program-session-exercise) {
     grid-template-columns: 88px minmax(0, 1fr);
   }
 
@@ -11003,7 +10972,7 @@ body[data-page="hero-setup"] .app-page {
 
 /* V6.1D — lecture mobile rapide */
 .journal-last-date { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: .72rem; text-align: right; }
-.statistics-quick-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.statistics-quick-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .statistics-quick-heading h2 { margin:4px 0 0; }
 .statistics-quick-heading > span { color:var(--text-muted); font-size:.72rem; font-weight:850; }
 .statistics-insights-quick { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -11019,19 +10988,20 @@ body[data-page="hero-setup"] .app-page {
 .backup-safety-details[open] .backup-safety-steps { margin-top:12px; }
 
 @media (max-width:699px) {
-  .journal-summary-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-  .journal-summary-card { min-height:72px; padding:8px; }
-  .journal-command-bar { position:sticky; top:58px; z-index:20; padding:8px; }
+  .journal-summary-grid { gap:6px; }
+  .journal-summary-card { min-height:58px; padding:8px 3px; }
+  .journal-command-bar { padding:8px; }
   .journal-entry { grid-template-columns:34px minmax(0,1fr); gap:8px; padding:9px; border-radius:14px; }
   .journal-entry-icon { width:34px; height:34px; border-radius:11px; font-size:.95rem; }
-  .journal-entry p { display:-webkit-box; margin:3px 0 5px; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:.76rem; }
-  .statistics-summary-essential .statistics-kpi-card { min-height:98px; padding:10px; }
+  .journal-entry p { margin:3px 0 5px; overflow-wrap:anywhere; font-size:.81rem; }
+  .statistics-summary-essential .statistics-kpi-card { min-height:80px; padding:10px; }
   .statistics-insights-quick { grid-template-columns:1fr; }
   .statistics-chart { min-width:520px; }
+  .statistics-scroll-note { display:block; }
   .statistics-compact-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .backup-summary-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-  .backup-summary-grid li { padding:7px 4px; text-align:center; }
-  .backup-summary-grid span { font-size:.58rem; }
+  .backup-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .backup-summary-grid li { padding:9px 7px; text-align:center; }
+  .backup-summary-grid span { font-size:.75rem; }
   .backup-summary-grid strong { font-size:.82rem; }
   .backup-current-card .primary-btn,.backup-file-picker,.backup-restore-actions button { min-height:50px; }
 }

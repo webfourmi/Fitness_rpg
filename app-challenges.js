@@ -32,15 +32,29 @@
   function entry(id){return read()[id]||{history:[]};}
   function showList(){
     clearTimer();phase="idle";selected=null;payRewards();
-    const rows=CHALLENGES.map(c=>{const e=entry(c.id),done=e.lastDay===today();
-      return '<button class="hero-challenge-item" data-challenge="'+c.id+'"><span>'+c.icon+'</span><span><strong>'+escapeHtml(c.name)+'</strong><small>'+escapeHtml(c.exercise)+' · Record : '+(e.best??"—")+' '+escapeHtml(c.unit)+'</small></span><span>'+(done?"✓":"›")+'</span></button>';
+    const medals = {
+      squats: "championdesarenes", pushups: "brasduheros", crunches: "dragon_bronze",
+      plank: "rempartduheros", wall: "chevalierdurempart", jacks: "reinedessylphes"
+    };
+    const rows = CHALLENGES.map(c => {
+      const e = entry(c.id);
+      const done = e.lastDay === today();
+      const record = e.best == null ? "Aucun record" : "Record · " + e.best + " " + escapeHtml(c.unit);
+      return `<button type="button" class="hero-challenge-item" data-challenge="${c.id}">
+        <span aria-hidden="true"><img src="assets/badges/badge_${medals[c.id]}.webp" alt=""
+          onerror="this.replaceWith(this.nextElementSibling.textContent)"><span hidden>${c.icon}</span></span>
+        <span><strong>${escapeHtml(c.name)}</strong>
+          <small>${escapeHtml(c.exercise)} · ${c.hold ? "3 min max." : "60 s"}</small>
+          <small>${record}</small>
+          <small class="trial-state">${done ? "Prochaine tentative demain" : "Disponible aujourd’hui"}</small>
+        </span><span aria-hidden="true">›</span></button>`;
     }).join("");
-    draw('<h2>⚔️ Les Épreuves du Héros</h2><p>Une tentative officielle par épreuve et par jour. Les records sont personnels.</p>'+rows);
+    draw('<header class="trial-hall"><span class="guild-kicker">L’arène</span><h2>Les Épreuves du Héros</h2></header><p>Une tentative officielle par épreuve et par jour. Les records sont personnels.</p>'+rows);
   }
   function draw(html){
     stopMotion();
     if(!root()){const node=document.createElement("div");node.id="heroChallengesOverlay";node.className="hero-challenge-overlay";document.body.appendChild(node);}
-    root().innerHTML='<section class="hero-challenge-dialog" role="dialog" aria-modal="true" aria-label="Épreuves du Héros"><button type="button" class="hero-challenge-close" data-action="close" aria-label="Fermer">✕</button>'+html+'</section>';
+    root().innerHTML='<section class="hero-challenge-dialog" role="dialog" aria-modal="true" aria-label="Épreuves du Héros"><button type="button" class="hero-challenge-close" data-action="close" aria-label="Fermer">×</button>'+html+'</section>';
     const title=root().querySelector?.('h2');
     title?.setAttribute('tabindex', '-1');
     title?.focus();

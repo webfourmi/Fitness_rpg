@@ -31,6 +31,17 @@ function setup(){
  const advance=(ms)=>{now+=ms;tick?.();};
  return {store,profile,action,open,advance,window,document,nodes,lessonPanel};
 }
+test("six épreuves illustrées, record et disponibilité du jour",()=>{
+ const x=setup(),day=x.window.FitnessRpgChallenges.today();
+ x.store.set("fitnessRpgHeroChallengesV1",JSON.stringify({squats:{lastDay:day,best:25,history:[]}}));
+ x.action("back");
+ const html=x.nodes.heroChallengesOverlay.innerHTML;
+ const images=[...html.matchAll(/src="(assets\/badges\/[^"]+)"/g)];
+ assert.equal(images.length,6);
+ for (const [,file] of images) assert.ok(fs.existsSync(path.join(__dirname,"..",file)), file);
+ assert.equal(html.match(/Disponible aujourd’hui/g).length,5);
+ assert.match(html,/Record · 25 répétitions[\s\S]*Prochaine tentative demain/);
+});
 test("les récompenses sont créditées en XP et PO et ne se dupliquent pas",()=>{
  const x=setup(),day=x.window.FitnessRpgChallenges.today();
  x.store.set("fitnessRpgHeroChallengesV1",JSON.stringify({squats:{lastDay:day,history:[{date:day,score:25,status:"completed",seconds:60}]}}));

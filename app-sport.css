@@ -56,6 +56,9 @@
   gap: 16px;
   min-width: 0;
   overflow-wrap: anywhere;
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
 }
 
 .sport-profile-heading h1,
@@ -65,17 +68,25 @@
   margin: 0;
 }
 
+.sport-profile-heading {
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  gap: 9px;
+}
 .sport-profile-heading h1 {
-  font-size: clamp(1.24rem, 5vw, 1.65rem);
-  color: var(--accent-strong);
+  font: 700 clamp(1.7rem, 6vw, 2.45rem)/1.08 Guilde, serif;
+  color: #fff1d1;
+  margin: 4px 0;
 }
-
-.sport-profile-heading .ghost-btn {
-  padding: 6px 9px;
+.sport-profile-heading .secondary-btn {
+  justify-self: start;
+  padding: 6px 12px;
+  min-height: 44px;
   min-width: 0;
-  font-size: .79rem;
-  color: var(--text-muted);
+  font-size: .82rem;
 }
+.sport-profile-heading .guild-kicker { color: var(--guild-gold); }
 
 .sport-profile-card .sport-profile-grid label {
   font-size: .84rem;
@@ -113,8 +124,8 @@
 }
 
 .sport-profile-card h2 {
-  font-size: 1.14rem;
-  color: var(--accent-strong);
+  font: 700 1.35rem/1.2 Guilde, serif;
+  color: var(--guild-gold);
 }
 
 .sport-profile-card fieldset {
@@ -176,10 +187,10 @@
 }
 
 .sport-days input:checked + span, .sport-choices label:has(:checked) {
-  border-color: #62cdb9;
-  background: #0e4848;
-  color: #ebfffa;
-  box-shadow: inset 0 -3px 0 #62cdb9;
+  border-color: #d8b06a;
+  background: #382d20;
+  color: #fff0cf;
+  box-shadow: inset 0 -3px 0 #d8b06a;
 }
 
 .sport-days input:focus-visible + span,
@@ -228,9 +239,9 @@
 .sport-profile-card [hidden] { display: none; }
 .sport-equipment-details {
   min-width: 0;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--guild-edge);
   border-radius: 14px;
-  background: var(--surface-3);
+  background: #142137;
 }
 
 .sport-detail-body { padding: 4px 12px 12px; }

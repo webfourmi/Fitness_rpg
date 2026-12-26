@@ -406,7 +406,9 @@
     } else if (action === "personal-save") {
       const result = previewEditor();
       if (result?.exercises.length && saveOverride(editor.id, editor.week, editor.day, editorValues())) {
-        Render.closeModal(); Render.renderPlanningPage();
+        Render.closeModal();
+        if (State.getPage() === "training") Render.renderGuildMission();
+        else Render.renderPlanningPage();
       }
     } else previewEditor();
     return true;
@@ -430,7 +432,7 @@
       && (program.id !== "epreuves-forge" || Programs.isForgeAccessible());
   }
 
-  function rankOptionals(candidates, sport, rule) {
+  function rankOptionals(candidates, sport, rule, { remaining } = {}) {
     const pref = preferences(sport);
     const secondary = Rules.getRule(pref.secondaryGoal, sport.level);
     const heroGoals = Rules.goalOptions(State.getGoalId()).flatMap(id => Rules.getRule(id, sport.level)?.families || []);
@@ -453,9 +455,9 @@
       .sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek) || score(b) - score(a) ||
         a.program.id.localeCompare(b.program.id) || a.day.day - b.day.day);
     const completed = ranked.filter(candidate => candidate.completedThisWeek);
-    const selected = completed.slice(0, 2);
-    const count = Math.max(selected.length, pref.optionalCount);
-    const pending = ranked.filter(candidate => !candidate.completedThisWeek && candidate.adapted?.exercises.length);
+    const selected = [...completed];
+    const count = selected.length + (remaining ?? Math.max(0, pref.optionalCount - selected.length));
+    const pending = ranked.filter(candidate => !candidate.done && candidate.adapted?.exercises.length);
     while (selected.length < count && pending.length) {
       const different = pending.findIndex(candidate => selected.every(previous => previous.activity !== candidate.activity));
       selected.push(pending.splice(different < 0 ? 0 : different, 1)[0]);
@@ -463,33 +465,8 @@
     return selected;
   }
 
-  function slots(sport, { essentialCount = 3, optionalCount = 2, used = [], essentialUsed = [] } = {}) {
-    const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-    const availability = sport.trainingProfile?.availableDays || [];
-    const available = days.map((_, index) => index).filter(index => !used.includes(index) &&
-      (!availability.length || availability.includes(days[index])));
-    // Les séances déjà réalisées utilisent une place du rythme hebdomadaire.
-    // Les autres restent accessibles, même si elles n'ont pas de date cette semaine.
-    const target = Math.min(3, sport.sessionsPerWeek || 3);
-    const count = Math.min(essentialCount, available.length, Math.max(0, target - essentialUsed.length));
-    const essentials = [];
-    // Chercher parmi les combinaisons le meilleur espacement des essentielles.
-    let best = -Infinity;
-    const choose = (start, selected) => {
-      if (selected.length === count) {
-        const all = [...new Set([...essentialUsed, ...selected])].sort((a, b) => a - b);
-        const distance = all.length > 1 ? Math.min(7 - all.at(-1) + all[0],
-          ...all.slice(1).map((value, index) => value - all[index])) : 7;
-        const score = distance * 100 - selected.reduce((sum, index) => sum + index, 0);
-        if (score > best) { best = score; essentials.splice(0, essentials.length, ...selected); }
-        return;
-      }
-      for (let index = start; index < available.length; index++) choose(index + 1, [...selected, available[index]]);
-    };
-    choose(0, []);
-    const limit = Math.min(optionalCount, preferences(sport).optionalCount);
-    const extras = available.filter(index => !essentials.includes(index)).slice(0, limit);
-    return { essentials, extras };
+  function slots(sport, options) {
+    return window.FitnessRpgHeroPlanning.sessionSlots(sport, options);
   }
 
   function progressRows(count = 4) {

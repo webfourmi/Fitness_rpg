@@ -12,7 +12,6 @@
   ];
   const activityTypes = { walk: "Marche", bike: "Vélo", other: "Autre endurance" };
   const labels = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
-  const slots = [0, 2, 4];
 
   function enabled(goal = State.getGoalId()) {
     const profile = State.getProfile();
@@ -112,7 +111,12 @@
 
   function allowWorkout(programId, workout, options) {
     const result = adaptWorkout(programId, workout, options);
-    if (!result || result.exercises.length) return true;
+    if (!result) return true;
+    if (window.FitnessRpgHeroPlanning?.declaredRest(State.todayKey())) {
+      Programs.showMessage({ title: "Repos confirmé", message: "Tes séances restent accessibles un autre jour.", okText: "Compris" });
+      return false;
+    }
+    if (result.exercises.length) return true;
     Programs.showMessage({
       title: "Séance à adapter",
       message: result.restricted ? "Demande un avis professionnel avant de reprendre ce parcours."
@@ -230,12 +234,13 @@
     return amount >= (exercise.min || 1) ? { exercise, amount, seconds: Math.round(amount * rate) } : null;
   }
 
-  function render(summary, grid, optionalSection) {
+  function render(summary, grid, optionalSection, campaign) {
     if (!enabled()) return false;
     const sport = State.getSportProfile();
     const advice = window.FitnessRpgSport.getTrainingRecommendation(sport);
     const stage = currentStage();
     const week = campaignWeek(stage.id);
+    if (campaign) Object.assign(campaign, { id: stage.id, weekNumber: week });
     const program = Programs.getProgram(stage.id);
     const days = Programs.getProgramDaysForWeek(stage.id, week).filter((day) => !day.optional).slice(0, 3);
     const completed = Programs.getCompletedProgramWeekDays(stage.id, week);
@@ -246,25 +251,63 @@
     const coachAdjustment = window.FitnessRpgAdaptiveCoach?.adjustment();
     const blocked = advice?.mode === "professional-review" || coachAdjustment?.blocked;
     const minutes = advice?.initialMinutes ?? sport.preferredDuration;
-    const remainingDays = Math.max(0, Math.min(2, sport.sessionsPerWeek - 3));
-    const weeklyCapacity = minutes * Math.min(6, Math.max(1, sport.sessionsPerWeek));
+    const hero = window.FitnessRpgHeroPlanning;
+    const optionalTarget = window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2;
+    const weeklyCapacity = minutes * (Math.min(3, sport.sessionsPerWeek || 3) + optionalTarget);
     const campaignComplete = Programs.getProgramProgressDetails(stage.id).campaignComplete;
     const target = campaignComplete ? Math.min(300, Math.max(150, weeklyCapacity))
       : stage.minutes[Math.min(week - 1, 3)];
     const goalMinutes = Math.min(target, weeklyCapacity);
     const keys = State.getWeekKeys();
-    const optional = ["slow_walk", "hip_circles"].map((id) => complement(id, sport));
-    const visibleOptional = optional.slice(0, remainingDays);
-    const optionalButton = ({ exercise, seconds }) => `<button type="button" class="secondary-btn"
-      data-weight-plan="complement" data-exercise="${exercise.id}">Démarrer ${Render.escapeHtml(exercise.title)} ·
-      ${(seconds / 60).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} min</button>`;
-    if (optionalSection && optional.some(Boolean)) {
-      optionalSection.innerHTML = optional.map((item, index) => {
-        if (!item) return "";
-        const date = visibleOptional[index] ? keys[index === 0 ? 1 : 3] : "";
-        return `<div data-optional-date="${date}">${optionalButton(item)}</div>`;
-      }).join("");
+    const history = hero.weeklyHistory(keys);
+    const restToday = hero.declaredRest(State.todayKey());
+    const completedByDay = new Map();
+    const recordedOptional = new Map();
+    for (const entry of State.getAllEntries()) {
+      const index = keys.indexOf(State.getEntryDateKey(entry));
+      if (index < 0) continue;
+      if (entry.type === "program" && entry.programId === stage.id) {
+        const pos = Programs.getProgramEntryPosition(entry);
+        const day = days.find(day => Number(day.day) === pos.dayNumber);
+        if (pos.weekNumber === week && day) completedByDay.set(index, day);
+      }
+      if (entry.type === "exercise" && entry.planningSource === "weight-optional") {
+        recordedOptional.set(index, [...(recordedOptional.get(index) || []), entry]);
+      }
     }
+    const pending = days.filter(day => repeat ? Number(day.day) >= Number(repeat.nextDay) : !completed.has(Number(day.day)));
+    const optionalDoneIds = new Set([...recordedOptional.values()].flat().map(entry => entry.exerciseId));
+    const optional = ["slow_walk", "hip_circles"].filter(id => !optionalDoneIds.has(id))
+      .map(id => complement(id, sport)).filter(Boolean);
+    const optionalUsed = history.optional;
+    const expectedOptional = Math.max(0, optionalTarget - optionalUsed.length);
+    const availableOptional = optional.slice(0, expectedOptional);
+    const slots = hero.sessionSlots(sport, {
+      essentialCount: blocked ? 0 : pending.length,
+      optionalCount: availableOptional.length,
+      essentialUsed: history.essential,
+      optionalUsed,
+      used: history.used,
+      blocked: hero.calendarBlocked(keys)
+    });
+    const optionalButton = ({ exercise, seconds }) => `<button type="button" class="secondary-btn"
+      data-weight-plan="complement" data-exercise="${exercise.id}" ${restToday ? "disabled" : ""}>Démarrer ${Render.escapeHtml(exercise.title)} ·
+      ${(seconds / 60).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} min</button>`;
+    if (optionalSection) {
+      optionalSection.innerHTML = availableOptional.slice(0, slots.extras.length).map((item, index) =>
+        `<div data-optional-date="${keys[slots.extras[index]]}">${optionalButton(item)}</div>`).join("");
+    }
+    const essentialCard = day => {
+      const dose = adaptWorkout(stage.id, day, { dayNumber: Number(day.day), sport });
+      const strength = dose.exercises.some(item => ["squat", "push"].includes(Adaptation.getMetadata(item.exerciseId)?.family));
+      const canStart = dose.exercises.length && !restToday && (repeat ? Number(day.day) === repeat.nextDay : !completed.has(Number(day.day)));
+      return `<h2>${day.title}</h2><p>Essentielle · ${dose.exercises.length
+        ? `jusqu’à ${Math.round(dose.minutes * 10) / 10} min, fractionnables${strength ? " · renforcement" : ""}` : "à adapter"}.</p>
+        ${Render.planningActionsHtml(action => `data-weight-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, { canStart })}`;
+    };
+    const withoutSlot = pending.slice(slots.essentials.length).map(essentialCard).join("")
+      + availableOptional.slice(slots.extras.length).map(item => `<p>Facultatif · ${Render.escapeHtml(item.exercise.title)}</p>${optionalButton(item)}`).join("");
+    const unlocked = boss && !blocked && !repeat && Programs.isProgramBossUnlocked(stage.id, week);
 
     summary.innerHTML = `
       <div class="planning-compact-header">
@@ -281,6 +324,10 @@
       </details>
       ${window.FitnessRpgWeightDashboard?.measuresHtml() || ""}
       ${window.FitnessRpgWeightDashboard?.html() || ""}
+      ${!blocked && availableOptional.length < expectedOptional ? "<p>Pas assez de compléments compatibles pour atteindre ton quota cette semaine.</p>" : ""}
+      ${withoutSlot ? `<details><summary>Séances sans créneau</summary><p>Elles restent accessibles pour une prochaine semaine.</p>${withoutSlot}</details>` : ""}
+      ${boss ? `<p>${Render.escapeHtml(boss.title)} · ${bossDone ? "Boss vaincu" : unlocked ? "Boss débloqué" : "Boss après les trois séances essentielles"}. Mission sans créneau imposé.</p>` : ""}
+      ${unlocked && !bossDone ? '<button class="secondary-btn" type="button" data-weight-plan="boss">Choisir la mission</button>' : ""}
 
       ${!blocked && !repeat && days.every((day) => completed.has(Number(day.day)))
         ? '<button class="secondary-btn" type="button" data-weight-plan="repeat">Recommencer cette semaine</button>' : ""}
@@ -288,29 +335,15 @@
     `;
 
     grid.innerHTML = labels.map((label, index) => {
-      const day = days[slots.indexOf(index)];
-      let content;
-      if (day) {
-        const dose = adaptWorkout(stage.id, day, { dayNumber: Number(day.day), sport });
-        const strength = dose.exercises.some((item) => ["squat", "push"].includes(Adaptation.getMetadata(item.exerciseId)?.family));
-        const canStart = dose.exercises.length && (repeat ? Number(day.day) === repeat.nextDay : !completed.has(Number(day.day)));
-        content = `<h2>${day.title}</h2><p>Essentielle · ${dose.exercises.length
-          ? `jusqu’à ${Math.round(dose.minutes * 10) / 10} min, fractionnables${strength ? " · renforcement" : ""}` : "à adapter"}.</p>
-          ${Render.planningActionsHtml((action) => `data-weight-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, { canStart })}
-          ${completed.has(Number(day.day)) && !repeat ? "<span>Séance validée</span>" : ""}`;
-      } else if (index === 5 && boss) {
-        const unlocked = !blocked && !repeat && Programs.isProgramBossUnlocked(stage.id, week);
-        content = `<h2>${boss.title}</h2><p>${bossDone ? "Boss vaincu" : unlocked ? "Boss débloqué" : "Boss après les trois séances essentielles"}</p>
-          ${unlocked && !bossDone ? '<button class="secondary-btn" type="button" data-weight-plan="boss">Choisir la mission</button>' : ""}`;
-      } else if (optionalSection && visibleOptional[index === 1 ? 0 : index === 3 ? 1 : -1]) {
-        content = optionalButton(visibleOptional[index === 1 ? 0 : 1]);
-      } else if (!optionalSection && (index === 1 || index === 3)) {
-        content = `<h2>${index === 1 ? "Endurance douce" : "Mobilité"}</h2><p>Facultatif · ${blocked || (index === 1 ? remainingDays < 1 : remainingDays < 2)
-          ? "repos conseillé selon tes disponibilités" : index === 1 ? `marche ou vélo, jusqu’à ${minutes} min en plusieurs blocs si besoin`
-          : `mobilité douce${advice?.includeBalance ? " et appui stable pour l’équilibre si adapté" : ""}, jusqu’à ${minutes} min`}.</p>`;
-      } else {
-        content = "<h2>Repos</h2><p>Récupération.</p>";
-      }
+      const day = pending[slots.essentials.indexOf(index)];
+      const extra = availableOptional[slots.extras.indexOf(index)];
+      const done = completedByDay.get(index);
+      const content = [
+        done ? `<h2>${Render.escapeHtml(done.title)}</h2><p>Essentielle · Séance validée</p>` : "",
+        day ? essentialCard(day) : "",
+        extra ? `<h2>${Render.escapeHtml(extra.exercise.title)}</h2><p>Facultatif · Complément</p>${optionalButton(extra)}` : "",
+        ...(recordedOptional.get(index) || []).map(entry => `<h2>${Render.escapeHtml(entry.title)}</h2><p>Facultatif · Séance validée</p>`)
+      ].join("") || (history.used.includes(index) ? "<h2>Activité réalisée</h2>" : hero.declaredRest(keys[index]) ? "<h2>Repos confirmé</h2>" : "<h2>Repos</h2><p>Récupération.</p>");
       return `<article class="planning-day-card card${keys[index] === State.todayKey() ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong></div>${content}</article>`;
     }).join("");
     return true;
@@ -353,9 +386,13 @@
       handleActivityForm();
       return;
     }
+    if (window.FitnessRpgHeroPlanning.declaredRest(State.todayKey()) && ["day","repeat","complement"].includes(action)) {
+      Programs.showMessage({ title: "Repos confirmé", message: "Tes séances restent accessibles un autre jour.", okText: "Compris" });
+      return;
+    }
     if (action === "complement") {
       const item = complement(button.dataset.exercise, State.getSportProfile());
-      if (item) window.FitnessRpgExercises.runTimer({ ...item, context: { kind: "free", amount: item.amount } });
+      if (item) window.FitnessRpgExercises.runTimer({ ...item, context: { kind: "free", amount: item.amount, planningSource: "weight-optional" } });
       return;
     }
     const stage = currentStage();

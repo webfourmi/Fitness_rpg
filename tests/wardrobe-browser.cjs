@@ -64,7 +64,31 @@ async function exerciseWardrobe() {
       tabs.find(tab => tab.hasAttribute("aria-current")).click();
       check(JSON.stringify(state.getProfile()) === before && !state.getActiveProgramSession(), "Navigation sans démarrage ni écriture");
     };
+    const checkGuild = () => {
+      const expected = [...document.querySelectorAll("#planningToday h2")].map(h => h.textContent);
+      const mode = document.querySelector(".planning-modes [aria-pressed=true]").textContent;
+      const profile = state.getProfile();
+      const prior = [profile.totalXp, profile.camp.gold, state.getAllEntries().length];
+      window.FitnessRpgNavigation.goTraining();
+      const mission = document.querySelector("#guildMission");
+      check(mission.innerText.includes(mode), "Mode actif indiqué sur la quête");
+      if (window.FitnessRpgWeightPlanning.enabled() && !profile.heroPlanning) {
+        check(document.querySelector("#guildCampaign").dataset.programId === window.FitnessRpgWeightPlanning.currentStage().id,
+          "Campagne conforme au parcours historique Perte de poids");
+      }
+      check(JSON.stringify([...mission.querySelectorAll("h2")].map(h => h.textContent)) === JSON.stringify(expected),
+        "Même activité sur la quête et dans le planning");
+      check(document.querySelector("#guildName").textContent === profile.name &&
+        document.querySelector("#guildGold").textContent === profile.camp.gold + " PO", "Identité et bourse réelles");
+      check(document.querySelector("#heroImageFrame .camp-avatar") && document.querySelector("#homeButton svg"), "Portrait et navigation");
+      check(mission.scrollWidth <= mission.clientWidth + 1, "Mission sans débordement");
+      mission.querySelector('[data-mobile-destination="planning"]').click();
+      check(!mission.childElementCount && state.getPage() === "planning", "Retour au calendrier sans action dupliquée");
+      check(JSON.stringify(prior) === JSON.stringify([profile.totalXp, profile.camp.gold, state.getAllEntries().length]),
+        "Consulter la quête ne donne aucune récompense");
+    };
     const revealDay = (button) => {
+      check(button, "Une séance datée reste accessible dans le calendrier");
       const panel = button.closest('[role="tabpanel"]');
       if (panel) document.getElementById(panel.getAttribute("aria-labelledby")).click();
       check(button.getBoundingClientRect().height > 0, "Bouton de séance visible");
@@ -75,6 +99,90 @@ async function exerciseWardrobe() {
     };
     window.FitnessRpgNavigation.goHome();
     checkNavigation("Barre mobile visible à l’accueil avec un profil");
+    window.FitnessRpgNavigation.openCoach();
+    const previousCoach = state.getCoachId();
+    for (const coach of Object.values(window.FitnessRpgData.coaches)) {
+      document.querySelector(`.coach-carousel-dot[data-coach-id="${coach.id}"]`).click();
+      check(document.querySelector(".coach-carousel-dot[aria-pressed=true]").textContent === coach.name &&
+        document.querySelector(".coach-motto").textContent.includes(coach.start[0]) &&
+        state.getCoachId() === previousCoach, "Aperçu du coach sans modification du profil");
+    }
+    document.querySelector("#cancelHeroSetupButton").click();
+    check(state.getCoachId() === previousCoach, "Choix du coach annulé");
+    const oldJournal = structuredClone(state.getJournal());
+    const oldWeights = structuredClone(state.getWeights());
+    const beforeArchiveXp = state.getProfile().totalXp;
+    state.addJournalEntry({type:"exercise",title:"Chronique phase six",text:"Marche de test",xp:0});
+    state.addWeight(82, state.todayKey());
+    state.addWeight(81.5, state.todayKey());
+    window.FitnessRpgNavigation.openMobileDestination("journal");
+    check(document.querySelectorAll(".journal-filter-btn").length === 4, "Quatre filtres du journal");
+    document.querySelector('[data-journal-filter="training"]').click();
+    const journalSearch = document.querySelector("#journalSearchInput");
+    journalSearch.value = "Chronique phase six";
+    journalSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    check(document.querySelectorAll("#journalList .journal-entry").length === 1, "Recherche combinée au filtre");
+    document.querySelector('[data-journal-filter="rewards"]').click();
+    check(!document.querySelector("#journalList .journal-entry"), "Chronique exclue par le filtre récompenses");
+    journalSearch.value = "";
+    journalSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    document.querySelector('[data-journal-filter="all"]').click();
+    window.FitnessRpgNavigation.openMobileDestination("statistics");
+    document.querySelector(".statistics-details").open = true;
+    for (const period of ["7","30","90","365","all"]) {
+      document.querySelector(`[data-period="${period}"]`).click();
+      check(document.querySelector(`[data-period="${period}"]`).getAttribute("aria-pressed") === "true" &&
+        document.querySelector(".statistics-details").open && document.querySelector(".statistics-chart[role=img]"), "Période et détails conservés");
+    }
+    window.FitnessRpgNavigation.openMobileDestination("weight");
+    for (const period of ["all","week","month"]) {
+      const mode = document.querySelector("#weightView");
+      mode.value = period;
+      mode.dispatchEvent(new Event("change",{bubbles:true}));
+      check(document.querySelectorAll("#weightHistory .delete-weight-btn").length >= 2 &&
+        document.querySelector("#weightChart").getAttribute("aria-label").includes("mesure"), "Mesures et courbe accessibles");
+    }
+    const beforeDelete = state.getWeights().length;
+    const originalConfirm = window.confirm;
+    try {
+      window.confirm = () => false;
+      document.querySelector("#weightHistory .delete-weight-btn").click();
+      check(state.getWeights().length === beforeDelete, "Annuler la suppression préserve les mesures");
+      window.confirm = () => true;
+      document.querySelector("#weightHistory .delete-weight-btn").click();
+      check(state.getWeights().length === beforeDelete - 1, "Suppression limitée à une mesure du profil fictif");
+    } finally { window.confirm = originalConfirm; }
+    state.profile.journal = oldJournal;
+    state.saveWeights(oldWeights);
+    state.saveProfile();
+    check(state.getProfile().totalXp === beforeArchiveXp, "Consultation des chroniques sans XP");
+    window.FitnessRpgNavigation.openMobileDestination("programs");
+    const programIds = new Set();
+    for (const index of [1, 2, 0]) {
+      const tabs = () => document.querySelectorAll(".program-level-tab");
+      tabs()[index].click();
+      check(tabs()[index].getAttribute("aria-pressed") === "true" &&
+        document.activeElement === tabs()[index], "Niveau sélectionné et focus conservé");
+      const cards = document.querySelectorAll("#programList .program-card");
+      check(cards.length === Number(tabs()[index].querySelector("small").textContent), "Effectif du niveau");
+      for (const card of cards) {
+        check(card.querySelector(".program-emblem") && card.scrollWidth <= card.clientWidth + 1,
+          "Programme illustré sans débordement");
+        programIds.add(card.querySelector(".open-program-detail-btn").dataset.programId);
+      }
+    }
+    check(programIds.size === window.FitnessRpgConfig.programs.length, "Catalogue complet");
+    window.FitnessRpgNavigation.openMobileDestination("exercises");
+    const search = document.querySelector("#exerciseSearchInput");
+    search.value = "squat";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    check(document.querySelector("#exerciseSearchResults .toggle-exercise-favorite-btn"), "Favoris dans la recherche");
+    document.querySelector("#clearExerciseSearchBtn").click();
+    check(!search.value && document.querySelector(".exercise-category-card").offsetHeight, "Retour aux catégories");
+    document.querySelector("#openCustomProgramBuilderBtn").click();
+    check(document.querySelector("#customProgramNameInput"), "Création personnalisée disponible");
+    document.querySelector("#backToExerciseCategoriesBtn").click();
+    window.FitnessRpgNavigation.goHome();
     camp.resolveOvernight();
     const portraits = document.createElement("div");
     portraits.style.cssText = "position:absolute;left:0;top:0;width:180px";
@@ -99,6 +207,11 @@ async function exerciseWardrobe() {
     window.FitnessRpgNavigation.openMobileDestination("goal");
     const goalList = document.querySelector("#goalChoiceList");
     check(goalList.textContent.includes("Tour du Mage") && goalList.textContent.includes("Prochaine étape"), "Parcours Pilates");
+    check(goalList.querySelectorAll(".goal-choice-card").length === window.FitnessRpgConfig.goals.length &&
+      goalList.querySelectorAll('.choose-goal-btn[aria-pressed="true"]').length === 1 &&
+      goalList.querySelector('.choose-goal-btn[aria-pressed="true"]').dataset.goalId === "pilates",
+      "Tous les objectifs et sélection explicite");
+
     state.profile.camp.claims[JSON.stringify(["campaign", "tour-mage"])] = true;
     render.renderGoalPage();
     check(state.getRecommendedProgram().id === "maitre-flux", "Recommandation après Tour du Mage");
@@ -107,6 +220,47 @@ async function exerciseWardrobe() {
     check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === 18, "Catalogue des dix-huit programmes");
     catalog.querySelector('[data-program-id="cavalier-route"]').click();
     check(document.querySelector("#programDetail").dataset.programId === "cavalier-route", "Ouvrir un programme depuis le catalogue");
+    for (const [page, selector, card] of [
+      ["badges", "#badgeCarouselTrack", ".badge-card"],
+      ["familiars", "#familiarCarouselTrack", ".familiar-card"]
+    ]) {
+      window.FitnessRpgNavigation.openMobileDestination(page);
+      const track = document.querySelector(selector);
+      check(track && track.querySelector(card), "Collection accessible " + page);
+      check([...track.querySelectorAll(card)].every(node => node.getBoundingClientRect().width <= track.clientWidth),
+        "Fiches entièrement visibles dans leur colonne " + page);
+      if (page === "badges") {
+        check(track.querySelectorAll(card).length === window.FitnessRpgProgress.getBadgeStatusList().length &&
+          [...track.querySelectorAll(".locked")].every(node => node.disabled), "Trophées complets et verrouillage conservé");
+      } else {
+        check(document.querySelector("[data-open-refuge]"), "Accès au refuge depuis la collection");
+      }
+    }
+    window.FitnessRpgNavigation.openMobileDestination("backup");
+    const backup = window.FitnessRpgBackup;
+    const restoreButton = document.querySelector("#restoreBackupButton");
+    check(restoreButton.disabled && !document.querySelector("#exportBackupButton").disabled, "Export accessible et restauration protégée");
+    const savedRecords = JSON.stringify(backup.collectRecords());
+    const fileInput = document.querySelector("#backupFileInput");
+    const selectBackup = async (json, expected) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([json],"recette-phase7.json",{type:"application/json"}));
+      fileInput.files = transfer.files;
+      fileInput.dispatchEvent(new Event("change",{bubbles:true}));
+      for (let i=0; i<100 && backup.importStatus.type === "loading"; i++) await new Promise(resolve=>setTimeout(resolve,25));
+      check(backup.importStatus.type === expected, "Validation du fichier " + expected);
+    };
+    await selectBackup("{invalide", "error");
+    check(restoreButton.disabled, "Fichier incorrect rejeté");
+    await selectBackup(JSON.stringify(backup.buildBackup()), "success");
+    check(!restoreButton.disabled && !document.querySelector("#backupPreview").classList.contains("hidden"), "Aperçu de restauration valide");
+    document.querySelector("#clearBackupSelectionButton").click();
+    check(restoreButton.disabled && JSON.stringify(backup.collectRecords()) === savedRecords, "Annulation sans modification des données");
+    window.FitnessRpgNavigation.openMobileDestination("music");
+    check(document.querySelector("#audioFileInput").accept === "audio/*" &&
+      document.querySelector("#audioPlayer").controls &&
+      document.querySelector("#pulseMusicButton") && document.querySelector("#stopMusicButton"),
+      "Commandes audio existantes accessibles");
     window.FitnessRpgNavigation.openMobileDestination("programs");
     for (const [program, name, art] of [
       ["ballet-sylphes", "Ruban des Sylphes", "ribbon"],
@@ -197,6 +351,7 @@ async function exerciseWardrobe() {
     check(state.profile.planningMode === "standard", "L’édition du profil seule ne déclenche pas le planning personnalisé");
     window.FitnessRpgNavigation.openPlanning();
     checkCalendar();
+    checkGuild();
     // Restaurer la configuration antérieure au Coach pour le parcours historique.
     delete state.profile.heroPlanning;
     delete state.profile.planningMode;
@@ -206,6 +361,7 @@ async function exerciseWardrobe() {
     check(document.querySelector('[data-hero-plan="mode-personalized"]').getAttribute("aria-pressed") === "true",
       "Le parcours Perte de poids existant reste accessible");
     checkCalendar();
+    checkGuild();
     check(planning.querySelectorAll('[data-weight-plan="day"]').length === 3, "Trois séances essentielles ouvertes");
     document.querySelector("#weightActivityMinutes").value = "12";
     document.querySelector('[data-weight-plan="log"]').click();
@@ -263,6 +419,20 @@ async function exerciseWardrobe() {
     titles().querySelector("summary").click();
     check(!titles().open, "La section Titres peut être repliée");
     window.FitnessRpgNavigation.openMobileDestination("planning");
+    check(planning.querySelector("#planningToday h2").textContent === "Repos confirmé" &&
+      !planning.querySelector('#planningToday [data-weight-plan="day"]'), "Le repos enregistré ne propose aucune séance datée");
+    // Reprendre à la semaine suivante, sans annuler le repos ni ses récompenses.
+    const advanceWeek = () => {
+      const next = state.getWeekKeys().map(key => {
+        const date = new Date(key + "T12:00:00Z");
+        date.setUTCDate(date.getUTCDate() + 7);
+        return date.toISOString().slice(0,10);
+      });
+      state.getWeekKeys = () => next;
+      state.todayKey = () => next[0];
+    };
+    advanceWeek();
+    window.FitnessRpgNavigation.openMobileDestination("planning");
     const resumeWeight = planning.querySelector('.planning-day-card [data-weight-plan="day"][data-day="1"]');
     revealDay(resumeWeight);
     resumeWeight.click();
@@ -284,6 +454,7 @@ async function exerciseWardrobe() {
     check(state.getAllEntries().filter(item => item.id === guided.id).length === 1, "Une seule entrée après double validation");
     check(state.getJournal().filter(item => item.sessionId === guided.id).length === 1, "Une seule ligne de journal");
     check(state.getProfile().totalXp === earnedXp && state.getProfile().camp.gold === earnedGold, "Récompenses de séance uniques");
+    advanceWeek();
     state.todayKey = () => state.getWeekKeys()[6];
     state.setActiveProgramId("marche-aventurier");
     state.updateSportProfile({ preferredDuration: 7, sessionsPerWeek: 3, trainingProfile: { activity: "regular" } });
@@ -318,6 +489,7 @@ async function exerciseWardrobe() {
     render.renderPlanningPage();
     check(state.getProfile().totalXp === originalXp && state.getAllEntries().length === originalEntries, "Les changements préservent les acquis");
     checkCalendar();
+    checkGuild();
     check(planning.querySelectorAll('.planning-day-card [data-hero-plan="day"]:not([data-optional-program])').length === 3,
       "Trois séances essentielles du programme actif, même le dimanche");
     const options = [...planning.querySelectorAll('.planning-day-card [data-hero-plan="day"][data-optional-program]')];

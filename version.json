@@ -1,5 +1,5 @@
 {
-  "version": "7.3.3",
-  "date": "2026-12-18",
-  "notes": "Ton activité du jour s’affiche en premier. Déplie les séances facultatives ou touche un jour pour consulter le reste de la semaine."
+  "version": "7.9.1",
+  "date": "2026-12-26",
+  "notes": "Le planning personnalisé respecte les créneaux, les quotas et les jours de repos, y compris dans le parcours historique."
 }
