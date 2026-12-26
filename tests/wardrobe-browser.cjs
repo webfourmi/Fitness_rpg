@@ -108,6 +108,53 @@ async function exerciseWardrobe() {
     }
     document.querySelector("#cancelHeroSetupButton").click();
     check(state.getCoachId() === previousCoach, "Choix du coach annulé");
+    const oldJournal = structuredClone(state.getJournal());
+    const oldWeights = structuredClone(state.getWeights());
+    const beforeArchiveXp = state.getProfile().totalXp;
+    state.addJournalEntry({type:"exercise",title:"Chronique phase six",text:"Marche de test",xp:0});
+    state.addWeight(82, state.todayKey());
+    state.addWeight(81.5, state.todayKey());
+    window.FitnessRpgNavigation.openMobileDestination("journal");
+    check(document.querySelectorAll(".journal-filter-btn").length === 4, "Quatre filtres du journal");
+    document.querySelector('[data-journal-filter="training"]').click();
+    const journalSearch = document.querySelector("#journalSearchInput");
+    journalSearch.value = "Chronique phase six";
+    journalSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    check(document.querySelectorAll("#journalList .journal-entry").length === 1, "Recherche combinée au filtre");
+    document.querySelector('[data-journal-filter="rewards"]').click();
+    check(!document.querySelector("#journalList .journal-entry"), "Chronique exclue par le filtre récompenses");
+    journalSearch.value = "";
+    journalSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    document.querySelector('[data-journal-filter="all"]').click();
+    window.FitnessRpgNavigation.openMobileDestination("statistics");
+    document.querySelector(".statistics-details").open = true;
+    for (const period of ["7","30","90","365","all"]) {
+      document.querySelector(`[data-period="${period}"]`).click();
+      check(document.querySelector(`[data-period="${period}"]`).getAttribute("aria-pressed") === "true" &&
+        document.querySelector(".statistics-details").open && document.querySelector(".statistics-chart[role=img]"), "Période et détails conservés");
+    }
+    window.FitnessRpgNavigation.openMobileDestination("weight");
+    for (const period of ["all","week","month"]) {
+      const mode = document.querySelector("#weightView");
+      mode.value = period;
+      mode.dispatchEvent(new Event("change",{bubbles:true}));
+      check(document.querySelectorAll("#weightHistory .delete-weight-btn").length >= 2 &&
+        document.querySelector("#weightChart").getAttribute("aria-label").includes("mesure"), "Mesures et courbe accessibles");
+    }
+    const beforeDelete = state.getWeights().length;
+    const originalConfirm = window.confirm;
+    try {
+      window.confirm = () => false;
+      document.querySelector("#weightHistory .delete-weight-btn").click();
+      check(state.getWeights().length === beforeDelete, "Annuler la suppression préserve les mesures");
+      window.confirm = () => true;
+      document.querySelector("#weightHistory .delete-weight-btn").click();
+      check(state.getWeights().length === beforeDelete - 1, "Suppression limitée à une mesure du profil fictif");
+    } finally { window.confirm = originalConfirm; }
+    state.profile.journal = oldJournal;
+    state.saveWeights(oldWeights);
+    state.saveProfile();
+    check(state.getProfile().totalXp === beforeArchiveXp, "Consultation des chroniques sans XP");
     window.FitnessRpgNavigation.openMobileDestination("programs");
     const programIds = new Set();
     for (const index of [1, 2, 0]) {

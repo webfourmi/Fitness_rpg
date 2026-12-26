@@ -548,6 +548,7 @@ window.FitnessRpgStats.renderPage = function renderPage() {
     : `${model.weightDelta > 0 ? "+" : ""}${window.FitnessRpgStats.formatNumber(model.weightDelta, 1)} kg`;
   const comparisonAvailable = Boolean(model.previousPeriod);
 
+  const detailsOpen = Boolean(container.querySelector?.(".statistics-details")?.open);
   container.innerHTML = `
     <section class="statistics-quick-heading card">
       <div><p class="eyebrow">${window.FitnessRpgStats.escapeHtml(model.period.label)}</p><h2>${model.entries.length} activité${model.entries.length > 1 ? "s" : ""}</h2></div>
@@ -561,7 +562,8 @@ window.FitnessRpgStats.renderPage = function renderPage() {
     </section>
     <section class="statistics-panel card">
       <div class="statistics-panel-header"><div><p class="eyebrow">Rythme</p><h2>Activité</h2></div><strong>${model.regularity}%</strong></div>
-      <div class="statistics-chart-wrap">${window.FitnessRpgStats.buildBarChart(model.buckets)}</div>
+      <div class="statistics-chart-wrap" tabindex="0" role="region" aria-label="Graphique défilable horizontalement">${window.FitnessRpgStats.buildBarChart(model.buckets)}</div>
+      <p class="statistics-scroll-note">Fais défiler le graphique pour voir toute la période.</p>
     </section>
     <section class="statistics-panel card">
       <div class="statistics-panel-header"><div><p class="eyebrow">À retenir</p><h2>Tes repères</h2></div></div>
@@ -571,7 +573,7 @@ window.FitnessRpgStats.renderPage = function renderPage() {
         <div class="statistics-insight"><span>🗓️</span><div><strong>${window.FitnessRpgStats.escapeHtml(topWeekday?.label || "Aucun jour favori")}</strong><small>jour le plus actif</small></div></div>
       </div>
     </section>
-    <details class="statistics-details card">
+    <details class="statistics-details card" ${detailsOpen ? "open" : ""}>
       <summary>Voir les détails</summary>
       <div class="statistics-details-content">
         <section class="statistics-compact-metrics">
@@ -586,7 +588,7 @@ window.FitnessRpgStats.renderPage = function renderPage() {
         </section>
         <section class="statistics-grid two-columns">
           <article class="statistics-panel"><div class="statistics-panel-header"><h2>Programmes</h2></div>${window.FitnessRpgStats.programsHtml(model.programs)}</article>
-          <article class="statistics-panel"><div class="statistics-panel-header"><h2>Poids</h2></div>${model.weights.length ? `<div class="statistics-weight-summary"><span>${model.weights.length} mesure${model.weights.length > 1 ? "s" : ""}</span><strong>${window.FitnessRpgStats.escapeHtml(deltaLabel)}</strong></div><div class="statistics-chart-wrap">${window.FitnessRpgStats.buildWeightChart(model.weights)}</div>` : '<p class="statistics-empty">Aucune mesure.</p>'}</article>
+          <article class="statistics-panel"><div class="statistics-panel-header"><h2>Poids</h2></div>${model.weights.length ? `<div class="statistics-weight-summary"><span>${model.weights.length} mesure${model.weights.length > 1 ? "s" : ""}</span><strong>${window.FitnessRpgStats.escapeHtml(deltaLabel)}</strong></div><div class="statistics-chart-wrap" tabindex="0" role="region" aria-label="Graphique défilable horizontalement">${window.FitnessRpgStats.buildWeightChart(model.weights)}</div>` : '<p class="statistics-empty">Aucune mesure.</p>'}</article>
         </section>
       </div>
     </details>

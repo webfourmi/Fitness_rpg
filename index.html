@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <!--
-    Fitness RPG - V7.7.0
+    Fitness RPG - V7.8.0
     ------------------------------------------------------------
     Charte graphique commune et harmonisation responsive.
     La version officielle reste centralisée dans app-config.js.
@@ -18,12 +18,12 @@
   <meta name="apple-mobile-web-app-title" content="Fitness RPG" />
   <title>Fitness RPG</title>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=7.7.0" />
+  <link rel="manifest" href="./manifest.webmanifest?v=7.8.0" />
   <link rel="icon" href="./assets/pwa/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png" />
-  <link rel="stylesheet" href="app-v5.css?v=7.7.0">
-  <link rel="stylesheet" href="app-sport.css?v=7.7.0">
-  <link rel="stylesheet" href="./app-challenges.css?v=7.7.0">
+  <link rel="stylesheet" href="app-v5.css?v=7.8.0">
+  <link rel="stylesheet" href="app-sport.css?v=7.8.0">
+  <link rel="stylesheet" href="./app-challenges.css?v=7.8.0">
 </head>
 
 <body>
@@ -441,9 +441,12 @@
     </main>
 
     <main id="pageProgression" class="app-page page-progression hidden" data-page="progression">
-      <section class="page-header card">
-        <h1>Progression RPG</h1>
-        <p>Niveau, rang, coffres, badges et traces de tes exploits.</p>
+      <section class="page-header card chronicle-header progression-banner">
+        <div class="chronicle-banner-copy">
+          <p class="guild-kicker">La légende du héros</p>
+          <h1>Progression RPG</h1>
+          <p>Niveau, rang, coffres et badges.</p>
+        </div>
       </section>
       <section id="progressionSummary" class="progression-summary card"></section>
       <section id="heroEvolutionCarousel" class="hero-evolution-carousel card"></section>
@@ -504,13 +507,12 @@
     </main>
 
     <main id="pageJournal" class="app-page page-journal hidden" data-page="journal">
-      <section class="page-header card archive-page-header">
-        <div>
-          <p class="eyebrow">📖 Historique</p>
+      <section class="page-header card chronicle-header journal-banner">
+        <div class="chronicle-banner-copy">
+          <p class="guild-kicker">Les chroniques du héros</p>
           <h1>Journal</h1>
-          <p>Les dernières traces de ton aventure.</p>
+          <p>Entraînements et exploits.</p>
         </div>
-        <span class="status-chip status-info">Lecture rapide</span>
       </section>
 
       <section id="journalSummary" class="journal-summary-grid" aria-label="Résumé du journal"></section>
@@ -518,7 +520,7 @@
       <section class="journal-command-bar card">
         <label class="journal-search-field" for="journalSearchInput">
           <span>Rechercher</span>
-          <input id="journalSearchInput" type="search" placeholder="🔎 Rechercher…" autocomplete="off" />
+          <input id="journalSearchInput" type="search" placeholder="Rechercher une chronique…" autocomplete="off" />
         </label>
 
         <nav id="journalFilterTabs" class="journal-filter-tabs" aria-label="Filtrer le journal">
@@ -550,13 +552,12 @@
     </main>
 
     <main id="pageWeight" class="app-page page-weight hidden" data-page="weight">
-      <section class="page-header card archive-page-header">
-        <div>
-          <p class="eyebrow">⚖️ Suivi personnel</p>
+      <section class="page-header card chronicle-header weight-banner">
+        <div class="chronicle-banner-copy">
+          <p class="guild-kicker">Carnet personnel · privé</p>
           <h1>Évolution du poids</h1>
-          <p>Enregistre une mesure et observe la tendance sans jugement ni objectif imposé.</p>
+          <p>Observe ta tendance à ton rythme.</p>
         </div>
-        <span class="status-chip status-active">Données privées</span>
       </section>
 
       <section id="weightSummary" class="weight-summary-grid" aria-label="Résumé du poids"></section>
@@ -614,10 +615,12 @@
 
     <main id="pageStatistics" class="app-page page-statistics hidden" data-page="statistics">
       <section class="page-header card statistics-header-card">
-        <div>
-          <p class="eyebrow">📊 Progression</p>
-          <h1>Statistiques</h1>
-          <p>L’essentiel de ton activité en un coup d’œil.</p>
+        <div class="chronicle-header statistics-banner">
+          <div class="chronicle-banner-copy">
+            <p class="guild-kicker">Les archives de la guilde</p>
+            <h1>Statistiques</h1>
+            <p>L’évolution de ton activité.</p>
+          </div>
         </div>
 
         <nav id="statisticsPeriodTabs" class="statistics-period-tabs" aria-label="Période des statistiques">
@@ -867,49 +870,49 @@
     </section>
   </div>
 
-  <script src="./app-config.js?v=7.7.0"></script>
-  <script src="./app-data.js?v=7.7.0"></script>
-  <script src="./app-dragon-exercises.js?v=7.7.0"></script>
-  <script src="./app-dragon-program.js?v=7.7.0"></script>
-  <script src="./app-program-forge-exercises.js?v=7.7.0"></script>
-  <script src="./app-program-forge.js?v=7.7.0"></script>
-  <script src="./app-program-champion-arenes.js?v=7.7.0"></script>
-  <script src="./app-rewards.js?v=7.7.0"></script>
-  <script src="./app-state.js?v=7.7.0"></script>
-  <script src="./app-camp-catalog.js?v=7.7.0"></script>
-  <script src="./app-camp.js?v=7.7.0"></script>
-  <script src="./app-camp-storage.js?v=7.7.0"></script>
-  <script src="./app-camp-astral.js?v=7.7.0"></script>
-  <script src="./app-camp-refuge.js?v=7.7.0"></script>
-  <script src="./app-camp-forge.js?v=7.7.0"></script>
-  <script src="./app-camp-shop.js?v=7.7.0"></script>
-  <script src="./app-camp-wardrobe.js?v=7.7.0"></script>
-  <script src="./app-camp-trophies.js?v=7.7.0"></script>
-  <script src="./app-camp-views.js?v=7.7.0"></script>
-  <script src="./app-progress.js?v=7.7.0"></script>
-  <script src="app-render.js?v=7.7.0"></script>
-  <script src="./app-navigation.js?v=7.7.0"></script>
-  <script src="./app-exercises.js?v=7.7.0"></script>
-  <script src="app-programs.js?v=7.7.0"></script>
-  <script src="./app-media.js?v=7.7.0"></script>
-  <script src="./app-backup.js?v=7.7.0"></script>
-  <script src="./app-stats.js?v=7.7.0"></script>
-  <script src="./app-exercise-adaptation.js?v=7.7.0"></script>
-  <script src="./app-goal-rules.js?v=7.7.0"></script>
-  <script src="./app-sport.js?v=7.7.0"></script>
-  <script src="./app-weight-planning.js?v=7.7.0"></script>
-  <script src="./app-hero-planning.js?v=7.7.0"></script>
-  <script src="./app-hero-dashboard.js?v=7.7.0"></script>
-  <script src="./app-adaptive-coach.js?v=7.7.0"></script>
-  <script src="./app-weight-dashboard.js?v=7.7.0"></script>
-  <script src="./app-dragon-tools.js?v=7.7.0"></script>
-  <script src="./app-personalization.js?v=7.7.0"></script>
-  <script src="./app.js?v=7.7.0"></script>
-  <script src="./app-camp-manifest.js?v=7.7.0"></script>
-  <script src="./app-camp-pack.js?v=7.7.0"></script>
-  <script src="./app-camp-offline.js?v=7.7.0"></script>
-  <script src="./app-pwa.js?v=7.7.0"></script>
-  <script src="./app-challenge-lessons.js?v=7.7.0"></script>
-  <script src="./app-challenges.js?v=7.7.0"></script>
+  <script src="./app-config.js?v=7.8.0"></script>
+  <script src="./app-data.js?v=7.8.0"></script>
+  <script src="./app-dragon-exercises.js?v=7.8.0"></script>
+  <script src="./app-dragon-program.js?v=7.8.0"></script>
+  <script src="./app-program-forge-exercises.js?v=7.8.0"></script>
+  <script src="./app-program-forge.js?v=7.8.0"></script>
+  <script src="./app-program-champion-arenes.js?v=7.8.0"></script>
+  <script src="./app-rewards.js?v=7.8.0"></script>
+  <script src="./app-state.js?v=7.8.0"></script>
+  <script src="./app-camp-catalog.js?v=7.8.0"></script>
+  <script src="./app-camp.js?v=7.8.0"></script>
+  <script src="./app-camp-storage.js?v=7.8.0"></script>
+  <script src="./app-camp-astral.js?v=7.8.0"></script>
+  <script src="./app-camp-refuge.js?v=7.8.0"></script>
+  <script src="./app-camp-forge.js?v=7.8.0"></script>
+  <script src="./app-camp-shop.js?v=7.8.0"></script>
+  <script src="./app-camp-wardrobe.js?v=7.8.0"></script>
+  <script src="./app-camp-trophies.js?v=7.8.0"></script>
+  <script src="./app-camp-views.js?v=7.8.0"></script>
+  <script src="./app-progress.js?v=7.8.0"></script>
+  <script src="app-render.js?v=7.8.0"></script>
+  <script src="./app-navigation.js?v=7.8.0"></script>
+  <script src="./app-exercises.js?v=7.8.0"></script>
+  <script src="app-programs.js?v=7.8.0"></script>
+  <script src="./app-media.js?v=7.8.0"></script>
+  <script src="./app-backup.js?v=7.8.0"></script>
+  <script src="./app-stats.js?v=7.8.0"></script>
+  <script src="./app-exercise-adaptation.js?v=7.8.0"></script>
+  <script src="./app-goal-rules.js?v=7.8.0"></script>
+  <script src="./app-sport.js?v=7.8.0"></script>
+  <script src="./app-weight-planning.js?v=7.8.0"></script>
+  <script src="./app-hero-planning.js?v=7.8.0"></script>
+  <script src="./app-hero-dashboard.js?v=7.8.0"></script>
+  <script src="./app-adaptive-coach.js?v=7.8.0"></script>
+  <script src="./app-weight-dashboard.js?v=7.8.0"></script>
+  <script src="./app-dragon-tools.js?v=7.8.0"></script>
+  <script src="./app-personalization.js?v=7.8.0"></script>
+  <script src="./app.js?v=7.8.0"></script>
+  <script src="./app-camp-manifest.js?v=7.8.0"></script>
+  <script src="./app-camp-pack.js?v=7.8.0"></script>
+  <script src="./app-camp-offline.js?v=7.8.0"></script>
+  <script src="./app-pwa.js?v=7.8.0"></script>
+  <script src="./app-challenge-lessons.js?v=7.8.0"></script>
+  <script src="./app-challenges.js?v=7.8.0"></script>
 </body>
 </html>
