@@ -14,5 +14,8 @@ Date : 26 décembre 2026. Base distante validée : main V7.9.1, d4d29606983ddc75
 - Syntaxe JS et diff --check : OK. Images WebP carrées, fichiers référencés existants, manifeste régénéré.
 - Recette Chrome locale tentée mais le binaire Chromium est absent derrière le lanceur système. Les recettes navigateur GitHub habituelles restent obligatoires ; vérification du catalogue et décodage des nouvelles images ajoutés au test vestiaire.
 
+## CI intermédiaire
+- Run 51942699322 : syntaxe et 291 tests Node réussis ; Chrome a échoué sur un contrôle historique figé à 18 programmes, alors que le catalogue en contient désormais 19. Le contrôle a été actualisé pour exiger le catalogue complet et le Phénix ; aucun test fonctionnel désactivé. Relancer la CI.
+
 ## Point de reprise exact
 Branche phenix-ardent-v7.10.0. Ouvrir la PR brouillon vers main après contrôle du SHA de chaque fichier transféré. Attendre la CI GitHub (Node, Chrome, PWA, incrément de version), vérifier les résultats. Si succès, demander à Webfourmi la validation de fusion ; ne jamais fusionner automatiquement. Après fusion autorisée, vérifier version.json publié, proposition « Installer la mise à jour » et conservation du profil sur le téléphone. Aucun déploiement main à ce stade.
