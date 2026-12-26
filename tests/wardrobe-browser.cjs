@@ -98,6 +98,16 @@ async function exerciseWardrobe() {
     };
     window.FitnessRpgNavigation.goHome();
     checkNavigation("Barre mobile visible à l’accueil avec un profil");
+    window.FitnessRpgNavigation.openCoach();
+    const previousCoach = state.getCoachId();
+    for (const coach of Object.values(window.FitnessRpgData.coaches)) {
+      document.querySelector(`.coach-carousel-dot[data-coach-id="${coach.id}"]`).click();
+      check(document.querySelector(".coach-carousel-dot[aria-pressed=true]").textContent === coach.name &&
+        document.querySelector(".coach-motto").textContent.includes(coach.start[0]) &&
+        state.getCoachId() === previousCoach, "Aperçu du coach sans modification du profil");
+    }
+    document.querySelector("#cancelHeroSetupButton").click();
+    check(state.getCoachId() === previousCoach, "Choix du coach annulé");
     window.FitnessRpgNavigation.openMobileDestination("programs");
     const programIds = new Set();
     for (const index of [1, 2, 0]) {

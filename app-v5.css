@@ -2607,6 +2607,53 @@ small {
   white-space: nowrap;
 }
 
+/* Galerie des coachs */
+#pageHeroSetup > .card {
+  width: min(100%, 620px);
+  margin: auto;
+  background: var(--guild-panel);
+  border-color: var(--guild-edge);
+  box-shadow: var(--guild-frame);
+}
+#heroSetupTitle { font: 700 1.8rem Guilde, serif; color: var(--guild-gold); }
+#pageHeroSetup .coach-selection h2 { font: 700 1.35rem Guilde, serif; margin: 12px 0 8px; }
+#pageHeroSetup .form-grid.hidden + .coach-selection h2 { display: none; }
+.coach-carousel {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  padding: 12px 4px;
+  border-radius: 16px;
+  border: 1px solid var(--guild-edge);
+  background: linear-gradient(#07122840,#071228ce),url("assets/guilde/salle.webp") center / cover;
+  box-shadow: var(--guild-frame);
+}
+.coach-carousel .coach-carousel-btn {
+  padding: 0;
+  font: bold 2rem/1 serif;
+  min-height: 48px;
+  background: #081329dc;
+  border-color: var(--guild-edge);
+  color: var(--guild-gold);
+}
+.coach-carousel-card { display: grid; justify-items: center; text-align: center; gap: 7px; }
+.coach-carousel-card input { position: absolute; width: 1px; opacity: 0; }
+.coach-carousel-card img {
+  width: min(95%, 28dvh, 230px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 50% 50% 12px 12px;
+  border: 3px double var(--guild-gold);
+  background: #faf6f0;
+}
+.coach-carousel-card input:focus-visible + img { outline: 3px solid white; }
+.coach-carousel-text { color: #fff; font-size: .85rem; text-shadow: 0 1px 5px #000; }
+.coach-carousel-text strong { display: block; color: var(--guild-gold); font: 700 1.65rem Guilde,serif; }
+#coachChoiceGrid .coach-motto { margin: 12px auto; font-size: .93rem; text-align: center; color: #ffeccc; }
+.coach-carousel-dots { margin-bottom: 14px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.coach-carousel-dot { min-height: 44px; padding: 2px; border: 1px solid #756140; background: #091528; color: #ebeffa; font-size: .82rem; border-radius: 10px; }
+.coach-carousel-dot.active { background: linear-gradient(#ffedb9,#dfaa50); color: #211302; font-weight: bold; }
+
 .coach-panel {
   display: grid;
   grid-template-columns: 66px minmax(0, 1fr) auto;
@@ -3740,7 +3787,7 @@ small {
   height: 100%;
 
   border-radius: inherit;
-  background: linear-gradient(90deg, #f4d35e, #35e27a);
+  background: linear-gradient(90deg, #ca872e, #ffedac);
 
   transition: width 250ms ease;
 }
@@ -3967,7 +4014,7 @@ small {
   text-shadow: 0 2px 6px #030816;
   box-shadow: var(--guild-frame);
 }
-.page-header p.guild-kicker {
+.guild-kicker, .page-header p.guild-kicker {
   margin: 0 0 4px;
   font: 800 clamp(.62rem, 2.5vw, .76rem)/1.3 var(--font);
   letter-spacing: .13em;
@@ -4302,22 +4349,26 @@ small {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-color: rgba(94, 200, 255, 0.65);
-  background:
-    radial-gradient(circle at top right, rgba(94, 200, 255, 0.12), transparent 35%),
-    linear-gradient(180deg, rgba(28, 35, 55, 0.98), rgba(13, 17, 29, 0.98));
+  border-color: var(--guild-edge);
+  box-shadow: var(--guild-frame);
+  background: var(--guild-panel);
+  scroll-margin-top: 70px;
 }
 
 .guided-session-header {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(90deg, #061126 8%, #061126bd 53%, #06112633),url("assets/guilde/arsenal.webp") center / cover;
+  border-radius: 12px;
+  border-bottom: 1px solid var(--guild-edge);
 }
-
+.guided-session-header .guided-quit-btn { background: #210f14ed; min-height: 44px; }
 .guided-session-header h2 {
   margin: 4px 0 0;
-  font-size: clamp(1.05rem, 4vw, 1.35rem);
+  font: 700 clamp(1.2rem, 5vw, 1.6rem) Guilde, serif;
   line-height: 1.15;
 }
 
@@ -4347,12 +4398,12 @@ small {
 
 .guided-progress-numbers strong {
   color: var(--accent-strong);
-  font-size: clamp(1.55rem, 7vw, 2.15rem);
+  font-size: 1rem;
   line-height: 1;
 }
 
 .guided-progress-numbers span {
-  color: var(--blue);
+  color: var(--guild-gold);
   font-size: 0.9rem;
   font-weight: 950;
 }
@@ -4490,9 +4541,9 @@ small {
   width: min(100%, 760px);
   margin-inline: auto;
   padding: 10px 12px;
-  border: 1px solid rgba(241, 201, 104, 0.22);
+  border: 1px solid var(--guild-edge);
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(241, 201, 104, 0.08), rgba(102, 217, 239, 0.05));
+  background: var(--guild-panel);
 }
 
 .guided-live-coach-image {
@@ -4501,7 +4552,7 @@ small {
   object-fit: cover;
   object-position: top center;
   border: 1px solid var(--border-strong);
-  border-radius: 18px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -8280,7 +8331,7 @@ body.workout-summary-active {
   overflow-y: auto;
 }
 
-.timer-card {
+.timer-overlay .timer-card {
   width: min(100%, 340px);
   max-height: calc(100dvh - 20px);
   overflow-y: auto;
@@ -8291,11 +8342,10 @@ body.workout-summary-active {
   padding: 12px;
   text-align: center;
 
-  -webkit-overflow-scrolling:: calc(100dvh - 20px);
-  overflow-y: auto;
-
-  display: grid;
-  gap touch;
+  -webkit-overflow-scrolling: touch;
+  background: var(--guild-panel);
+  border: 1px solid var(--guild-edge);
+  box-shadow: var(--guild-frame);
 }
 
 #timerExerciseTitle {
@@ -8307,7 +8357,11 @@ body.workout-summary-active {
 }
 
 #timerTimeText {
+  width: 100%;
   margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+  padding: 14px 0;
+  border-block: 1px solid var(--guild-edge);
 
   color: var(--accent);
   font-size: clamp(2.7rem, 15vw, 4rem);
@@ -8368,6 +8422,8 @@ body.workout-summary-active {
   border-radius: 16px;
   border: 1px solid var(--border-strong);
 }
+
+#timerCoachName { max-width: 100%; white-space: normal; line-height: 1.3; }
 
 #timerCoachMessage {
   max-width: 260px;
@@ -9806,53 +9862,7 @@ body[data-page="hero-setup"] .app-page {
     max-height: 420px;
   }
 
-   .coach-carousel {
-    grid-template-columns: 38px minmax(0, 1fr) 38px;
-    gap: 6px;
-    width: 100%;
-  }
 
-  .coach-carousel-btn {
-    width: 38px;
-    min-width: 38px;
-    max-width: 38px;
-    height: 50px;
-    min-height: 50px;
-    max-height: 50px;
-    padding: 0;
-    border-radius: 14px;
-    font-size: 1.55rem;
-    line-height: 1;
-  }
-
-  .coach-carousel-viewport {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .coach-carousel-card {
-    width: 100%;
-    min-width: 0;
-    padding: 10px;
-  }
-
-  .coach-carousel-card img {
-    width: 100%;
-    max-width: 220px;
-    border-radius: 18px;
-  }
-
-  .coach-carousel-text {
-    min-width: 0;
-  }
-
-  .coach-carousel-text strong {
-    font-size: 1rem;
-  }
-
-  .coach-carousel-text span {
-    font-size: 0.82rem;
-  }
 }
 
 @media (max-width: 380px) {
@@ -9933,37 +9943,6 @@ body[data-page="hero-setup"] .app-page {
   .progression-level-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-
-   .coach-carousel {
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
-  gap: 5px;
-}
-
-.coach-carousel-btn {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
-  height: 46px;
-  min-height: 46px;
-  max-height: 46px;
-  font-size: 1.4rem;
-}
-
-.coach-carousel-card {
-  padding: 8px;
-}
-
-.coach-carousel-card img {
-  max-width: 190px;
-}
-
-.coach-carousel-text strong {
-  font-size: 0.92rem;
-}
-
-.coach-carousel-text span {
-  font-size: 0.76rem;
-}
 
   .progression-xp-top {
     display: grid;
@@ -10439,7 +10418,7 @@ body[data-page="hero-setup"] .app-page {
   height: 100%;
 
   border-radius: inherit;
-  background: linear-gradient(90deg, #f4d35e, #35e27a);
+  background: linear-gradient(90deg, #ca872e, #ffedac);
 
   transition: width 250ms ease;
 }

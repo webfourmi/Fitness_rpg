@@ -2687,7 +2687,7 @@
 
     const stage = shell.querySelector(".guided-exercise-stage");
     if (stage) {
-      stage.insertAdjacentElement("beforebegin", card);
+      stage.insertAdjacentElement("afterend", card);
     } else {
       shell.querySelector(".guided-progress-panel")?.insertAdjacentElement("afterend", card);
     }

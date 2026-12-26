@@ -327,7 +327,7 @@ window.FitnessRpgRender.renderHeroSetup = function renderHeroSetup() {
 
   if (isEditCoach) {
     window.FitnessRpgRender.setText(title, "Changer de coach");
-    window.FitnessRpgRender.setText(help, "Choisis le coach qui accompagnera ton héros.");
+    window.FitnessRpgRender.setText(help, "Découvre les membres de la guilde et leurs encouragements.");
     window.FitnessRpgRender.setText(saveButton, "Enregistrer le coach");
     window.FitnessRpgState.selectedCoachId = profile.coachId || "korvan";
     window.FitnessRpgRender.renderCoachChoices();
@@ -401,9 +401,9 @@ window.FitnessRpgRender.renderCoachChoices = function renderCoachChoices() {
 
           <img src="${coach.image}" alt="${coach.fullName}" />
 
-          <div class="coach-carousel-text">
+          <div class="coach-carousel-text" aria-live="polite">
             <strong>${coach.name}</strong>
-            <span>${coach.fullName}</span>
+            <span>${coach.fullName.replace("Coach " + coach.name + " ", "")} · ${selectedIndex + 1}/${coaches.length}</span>
           </div>
         </label>
       </div>
@@ -419,6 +419,7 @@ window.FitnessRpgRender.renderCoachChoices = function renderCoachChoices() {
       </button>
     </div>
 
+    <p class="coach-motto">« ${window.FitnessRpgRender.escapeHtml(coach.start?.[0] || coach.fullName)} »</p>
     <div class="coach-carousel-dots" aria-label="Choix du coach">
       ${coaches.map((item, index) => {
         return `
@@ -427,7 +428,8 @@ window.FitnessRpgRender.renderCoachChoices = function renderCoachChoices() {
             type="button"
             data-coach-id="${item.id}"
             aria-label="Choisir ${item.name}"
-          ></button>
+            aria-pressed="${index === selectedIndex}"
+          >${item.name}</button>
         `;
       }).join("")}
     </div>
@@ -1113,7 +1115,7 @@ window.FitnessRpgRender.renderActiveProgramSession = function renderActiveProgra
     <section id="activeProgramSession" class="active-program-session card session-focus-shell">
       <header class="guided-session-header">
         <div>
-          <p class="eyebrow">${isBoss ? "🐉 Boss" : `${program.icon} Séance guidée`}</p>
+          <p class="guild-kicker">${isBoss ? "Combat de boss" : "Séance guidée"}</p>
           <h2>${window.FitnessRpgRender.escapeHtml(shortSessionTitle)}</h2>
         </div>
 
@@ -1130,7 +1132,7 @@ window.FitnessRpgRender.renderActiveProgramSession = function renderActiveProgra
 
       <section class="guided-progress-panel" aria-label="Progression de la séance">
         <div class="guided-progress-numbers">
-          <strong>${Math.min(activeIndex + 1, totalCount)} / ${totalCount}</strong>
+          <strong>Exercice ${Math.min(activeIndex + 1, totalCount)} / ${totalCount}</strong>
           <span>${guidedProgress}%</span>
         </div>
         <div
@@ -1138,7 +1140,7 @@ window.FitnessRpgRender.renderActiveProgramSession = function renderActiveProgra
           role="progressbar"
           aria-valuemin="0"
           aria-valuemax="100"
-          aria-valuenow="${guidedProgress}"
+          aria-label="Exercices validés" aria-valuenow="${guidedProgress}"
         >
           <span style="width: ${guidedProgress}%"></span>
         </div>

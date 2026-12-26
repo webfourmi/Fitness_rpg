@@ -1738,6 +1738,7 @@ if (window.FitnessRpgNavigation.handlePlanningClick(event, target)) return;
   
     const delta = Number(coachCarouselButton.dataset.delta || 0);
     window.FitnessRpgRender?.changeCoachCarousel?.(delta);
+    document.getElementById(coachCarouselButton.id)?.focus({ preventScroll: true });
   
     return;
   }
@@ -1749,6 +1750,7 @@ if (window.FitnessRpgNavigation.handlePlanningClick(event, target)) return;
   
     const coachId = coachCarouselDot.dataset.coachId;
     window.FitnessRpgRender?.selectCoachFromCarousel?.(coachId);
+    document.querySelector(".coach-carousel-dot.active")?.focus({ preventScroll: true });
   
     return;
   }
