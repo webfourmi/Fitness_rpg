@@ -64,6 +64,29 @@ async function exerciseWardrobe() {
       tabs.find(tab => tab.hasAttribute("aria-current")).click();
       check(JSON.stringify(state.getProfile()) === before && !state.getActiveProgramSession(), "Navigation sans démarrage ni écriture");
     };
+    const checkGuild = () => {
+      const expected = [...document.querySelectorAll("#planningToday h2")].map(h => h.textContent);
+      const mode = document.querySelector(".planning-modes [aria-pressed=true]").textContent;
+      const profile = state.getProfile();
+      const prior = [profile.totalXp, profile.camp.gold, state.getAllEntries().length];
+      window.FitnessRpgNavigation.goTraining();
+      const mission = document.querySelector("#guildMission");
+      check(mission.innerText.includes(mode), "Mode actif indiqué sur la quête");
+      if (window.FitnessRpgWeightPlanning.enabled() && !profile.heroPlanning) {
+        check(document.querySelector("#guildCampaign").dataset.programId === window.FitnessRpgWeightPlanning.currentStage().id,
+          "Campagne conforme au parcours historique Perte de poids");
+      }
+      check(JSON.stringify([...mission.querySelectorAll("h2")].map(h => h.textContent)) === JSON.stringify(expected),
+        "Même activité sur la quête et dans le planning");
+      check(document.querySelector("#guildName").textContent === profile.name &&
+        document.querySelector("#guildGold").textContent === profile.camp.gold + " PO", "Identité et bourse réelles");
+      check(document.querySelector("#heroImageFrame .camp-avatar") && document.querySelector("#homeButton svg"), "Portrait et navigation");
+      check(mission.scrollWidth <= mission.clientWidth + 1, "Mission sans débordement");
+      mission.querySelector('[data-mobile-destination="planning"]').click();
+      check(!mission.childElementCount && state.getPage() === "planning", "Retour au calendrier sans action dupliquée");
+      check(JSON.stringify(prior) === JSON.stringify([profile.totalXp, profile.camp.gold, state.getAllEntries().length]),
+        "Consulter la quête ne donne aucune récompense");
+    };
     const revealDay = (button) => {
       const panel = button.closest('[role="tabpanel"]');
       if (panel) document.getElementById(panel.getAttribute("aria-labelledby")).click();
@@ -197,6 +220,7 @@ async function exerciseWardrobe() {
     check(state.profile.planningMode === "standard", "L’édition du profil seule ne déclenche pas le planning personnalisé");
     window.FitnessRpgNavigation.openPlanning();
     checkCalendar();
+    checkGuild();
     // Restaurer la configuration antérieure au Coach pour le parcours historique.
     delete state.profile.heroPlanning;
     delete state.profile.planningMode;
@@ -206,6 +230,7 @@ async function exerciseWardrobe() {
     check(document.querySelector('[data-hero-plan="mode-personalized"]').getAttribute("aria-pressed") === "true",
       "Le parcours Perte de poids existant reste accessible");
     checkCalendar();
+    checkGuild();
     check(planning.querySelectorAll('[data-weight-plan="day"]').length === 3, "Trois séances essentielles ouvertes");
     document.querySelector("#weightActivityMinutes").value = "12";
     document.querySelector('[data-weight-plan="log"]').click();
@@ -318,6 +343,7 @@ async function exerciseWardrobe() {
     render.renderPlanningPage();
     check(state.getProfile().totalXp === originalXp && state.getAllEntries().length === originalEntries, "Les changements préservent les acquis");
     checkCalendar();
+    checkGuild();
     check(planning.querySelectorAll('.planning-day-card [data-hero-plan="day"]:not([data-optional-program])').length === 3,
       "Trois séances essentielles du programme actif, même le dimanche");
     const options = [...planning.querySelectorAll('.planning-day-card [data-hero-plan="day"][data-optional-program]')];

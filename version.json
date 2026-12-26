@@ -1,5 +1,5 @@
 {
-  "version": "7.4.0",
-  "date": "2026-12-22",
-  "notes": "Les menus adoptent les couleurs du campement. Retrouve tes outils dans Plus et tes deux modes dans Planning."
+  "version": "7.5.0",
+  "date": "2026-12-26",
+  "notes": "La Guilde affiche ton héros équipé, ta mission et ta progression. Retrouve le planning standard ou personnalisé depuis la quête."
 }

@@ -28,6 +28,13 @@
    01 - Variables et base
 ============================================================ */
 
+@font-face {
+  font-family: "Guilde";
+  src: url("assets/guilde/cormorant.woff") format("woff");
+  font-display: swap;
+  font-weight: 700;
+}
+
 :root {
   color-scheme: dark;
 
@@ -1478,44 +1485,103 @@ small {
 }
 
 
-.hero-panel {
-  display: grid;
-  gap: 11px;
-  align-content: start;
-  min-width: 0;
-  text-align: center;
+#pageTraining, #pagePlanning {
+  --font-display: "Guilde", Georgia, serif;
 }
 
-.hero-panel-heading,
-.xp-panel-heading {
-  display: flex;
+.hero-panel.card {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  text-align: center;
+  background: var(--guild-panel);
+}
+
+.guild-hall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44%;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  background:
+    linear-gradient(90deg, #070e20f5, #0b142aa8 42%, transparent 76%),
+    linear-gradient(0deg, #091529ad, transparent 26%),
+    url("assets/guilde/salle.webp") center / cover;
+}
+
+.guild-id {
+  min-width: 0;
+  padding: 6px 0 14px 14px;
+  text-shadow: 0 1px 5px #03091e;
   text-align: left;
 }
 
-.hero-weekly-badge {
-  flex: 0 0 auto;
-  padding: 6px 9px;
-  border: 1px solid rgba(94, 200, 255, 0.28);
-  border-radius: 999px;
-  background: rgba(94, 200, 255, 0.09);
-  color: #bfe8ff;
-  font-size: 0.72rem;
-  font-weight: 900;
+.guild-crest, #guildMission .planning-day-top button {
+  color: var(--guild-gold);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 44px;
+  font-size: .79rem;
+  font-weight: 750;
 }
+
+.guild-crest {
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  text-align: left;
+}
+
+.guild-id #guildName {
+  font: 700 clamp(1.48rem, 7vw, 2rem)/1.1 var(--font-display);
+  color: #ffedc3;
+  overflow-wrap: anywhere;
+  margin: 0 0 10px;
+}
+
+.guild-id .xp-panel {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  gap: 5px;
+}
+
+.guild-id .xp-panel-heading { display: contents; }
+.guild-id #xpTitle { font-size: .84rem; }
+.guild-id #xpNextText { order: 2; text-align: left; color: #ced7e7; font-weight: 500; }
+.guild-id .progress-bar { height: 9px; border: 1px solid #bc9159; }
+.guild-id .progress-fill { background: linear-gradient(90deg, #368ded, #72f2f0); }
 
 .hero-image-frame {
   position: relative;
+  min-width: 0;
   width: 100%;
-  overflow: hidden;
-  border: 1px solid rgba(241, 201, 104, 0.32);
-  border-radius: 22px;
-  background:
-    radial-gradient(circle at 50% 18%, rgba(241, 201, 104, 0.12), transparent 32%),
-    rgba(255, 255, 255, 0.025);
+  max-width: 148px;
+  justify-self: center;
+  cursor: zoom-in;
 }
+
+.hero-image-frame .camp-avatar--ranked::before,
+.hero-image-frame .camp-avatar--ranked::after { display: none; }
+
+.hero-image-frame .camp-avatar > .hero-image {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  background: transparent;
+}
+
+.hero-image-frame .camp-avatar { width: 100%; }
+.hero-image-frame .camp-avatar-rank-marks { display: none; }
+.hero-quick-stats { padding: 6px 0; gap: 0; border-top: 1px solid #af884b88; }
+.hero-quick-stats .stat-card { padding: 0; border: 0; border-radius: 0; background: none; }
+.hero-quick-stats .stat-card + .stat-card { border-left: 1px solid #ad894666; }
+.hero-quick-stats .stat-card strong { color: var(--guild-gold); font-size: .98rem; }
+.hero-quick-stats .stat-card span { font-size: .72rem; white-space: normal; }
+.hero-weekly-badge { display: none; }
+.guild-info { color: var(--guild-gold); font-size: .83rem; font-weight: 650; }
 
 .hero-image {
   width: 100%;
@@ -2435,84 +2501,8 @@ small {
 .camp-card button:disabled { opacity: .58; cursor: default; }
 .camp-status:empty { margin: 0; }
 
-.hero-level-badge {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  z-index: 6;
-  padding: 6px 9px;
-  border: 1px solid rgba(244, 211, 94, 0.65);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(244, 211, 94, 0.98), rgba(184, 135, 36, 0.98));
-  color: #1b1200;
-  font-size: 0.78rem;
-  font-weight: 950;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
-}
-
 .hero-identity-line {
   display: none !important;
-}
-
-.hero-name-banner {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  max-width: calc(100% - 24px);
-  transform: translateX(-50%);
-  pointer-events: none;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
-  animation: heroBannerFloat 3.2s ease-in-out infinite;
-}
-
-.hero-name-banner-text {
-  position: relative;
-  min-width: 112px;
-  max-width: 220px;
-  padding: 9px 18px;
-  overflow: hidden;
-  border: 2px solid #7a5114;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #f5d879 0%, #ddb64b 48%, #b98526 100%);
-  color: #3b2207;
-  font-size: 0.95rem;
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-name-banner-text::before {
-  content: "♛";
-  margin-right: 7px;
-  color: #5a3208;
-  font-size: 0.92em;
-}
-
-.hero-name-banner-tail {
-  width: 16px;
-  height: 23px;
-  border-top: 2px solid #6f1414;
-  border-bottom: 2px solid #6f1414;
-  background: linear-gradient(180deg, #d84a4a 0%, #a32020 100%);
-}
-
-.hero-name-banner-tail.left {
-  margin-right: -2px;
-  border-left: 2px solid #6f1414;
-  clip-path: polygon(100% 0, 100% 100%, 0 82%, 18% 50%, 0 18%);
-}
-
-.hero-name-banner-tail.right {
-  margin-left: -2px;
-  border-right: 2px solid #6f1414;
-  clip-path: polygon(0 0, 0 100%, 100% 82%, 82% 50%, 100% 18%);
 }
 
 .xp-panel,
@@ -2673,22 +2663,6 @@ small {
 }
 
 @media (max-width: 420px) {
-  .hero-name-banner {
-    bottom: 9px;
-  }
-
-  .hero-name-banner-text {
-    min-width: 94px;
-    max-width: 170px;
-    padding: 7px 12px;
-    font-size: 0.82rem;
-  }
-
-  .hero-name-banner-tail {
-    width: 13px;
-    height: 19px;
-  }
-
   .xp-panel-heading {
     display: grid;
     gap: 2px;
@@ -2742,6 +2716,92 @@ small {
   display: grid;
   gap: 12px;
   min-width: 0;
+}
+
+#guildMission:empty, #guildCampaign[hidden], #guildCampaign img[hidden] { display: none; }
+#guildMission .planning-day-card.today, #planningToday .planning-day-card.today {
+  padding: 12px 16px 16px;
+  border: 1px solid var(--guild-edge);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0, #294465, transparent 76%),
+    var(--guild-panel);
+  box-shadow: var(--guild-frame), var(--shadow-soft);
+}
+
+#guildMission .planning-day-card::before, #planningToday .planning-day-card::before {
+  inset: 0;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent 43%, #d7ae5d 44% 46%, transparent 47%) left top,
+    linear-gradient(315deg, transparent 43%, #d7ae5d 44% 46%, transparent 47%) right bottom;
+  background-size: 19px 19px;
+  background-repeat: no-repeat;
+}
+
+#guildMission .planning-day-top { flex-wrap: wrap; margin-top: -6px; gap: 0 4px; }
+#guildMission .planning-day-top strong { font-size: .74rem; letter-spacing: .05em; text-transform: uppercase; }
+#guildMission .planning-day-card h2, #planningToday .planning-day-card h2 {
+  font: 700 1.32rem/1.16 var(--font-display);
+  color: #fff3d4;
+  overflow-wrap: anywhere;
+}
+#guildMission .planning-session-actions button { padding-inline: 5px; }
+#guildMission .planning-day-card p { color: #d3dded; }
+
+#guildCampaign {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  justify-items: start;
+  align-content: center;
+  gap: 5px;
+  text-align: left;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid var(--guild-edge);
+  background: var(--guild-panel);
+  color: var(--text);
+  box-shadow: var(--guild-frame);
+}
+#guildCampaign:has(img:not([hidden])) { padding-right: 33%; }
+#guildCampaign img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  width: 40%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 26%;
+  mask-image: linear-gradient(90deg, transparent, black 44%);
+}
+#guildCampaign img.guild-medal {
+  object-fit: contain;
+  width: 26%;
+  height: 82%;
+  top: 9%;
+  right: 4%;
+  mask-image: none;
+}
+#guildWeek { color: var(--guild-gold); font-size: .76rem; }
+#guildBoss { font: 700 1.17rem/1.14 var(--font-display); }
+#guildCampaign progress { accent-color: #64dac5; width: 100%; height: 9px; }
+#guildCount { font-size: .8rem; color: #d1dff2; }
+.guild-links { display: flex; gap: 8px; }
+.guild-links button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-size: .84rem;
+  background: var(--guild-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--guild-gold);
 }
 
 .today-card {
@@ -6116,6 +6176,15 @@ button .btn-icon {
   gap: 6px;
 }
 
+.planning-header {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #071328ed, #0a162ca6), url("assets/guilde/salle.webp") center 48% / cover;
+  border: 1px solid var(--guild-edge);
+  box-shadow: var(--guild-frame);
+  color: var(--guild-gold);
+}
+
 .planning-header h1 {
   margin: 0;
   font: 850 1.35rem/1.2 var(--font-display);
@@ -6509,25 +6578,7 @@ button .btn-icon {
 }
 
 .planning-day-card.boss-locked {
-  opacity: 0.78;
-  filter: grayscale(0.18);
-}
-
-.planning-day-card.boss-locked::after {
-  content: "🔒";
-  position: absolute;
-  top: 10px;
-  right: 10px;
-
-  width: 30px;
-  height: 30px;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-color: var(--guild-edge);
 }
 
 .planning-day-top {
@@ -6556,7 +6607,7 @@ button .btn-icon {
 }
 
 .planning-day-card.today h2 { font-size: 1.3rem; }
-.planning-day-card.boss-locked .planning-day-top { padding-right: 34px; }
+
 .planning-day-card p { font-size: .91rem; line-height: 1.38; }
 .planning-day-card button { min-width: 0; }
 
@@ -9827,10 +9878,7 @@ body[data-page="hero-setup"] .app-page {
     width: 100%;
   }
 
-  .hero-image-frame {
-    max-width: min(100%, 430px);
-    margin-inline: auto;
-  }
+
 
   .hero-image {
     height: auto;
@@ -9947,9 +9995,7 @@ body[data-page="hero-setup"] .app-page {
     font-size: 1rem;
   }
 
- .hero-image-frame {
-  max-width: 100%;
-}
+
 
 .hero-image {
   max-height: none;
@@ -10035,20 +10081,6 @@ body[data-page="hero-setup"] .app-page {
 
 
   
-
-  .hero-name-banner::before,
-  .hero-name-banner::after {
-    width: 26px;
-    height: 30px;
-  }
-
-  .hero-name-banner::before {
-    left: -18px;
-  }
-
-  .hero-name-banner::after {
-    right: -18px;
-  }
 
   .program-list,
   .exercise-card-grid,

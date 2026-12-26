@@ -2083,6 +2083,12 @@ window.FitnessRpgNavigation.handleDocumentKeydown = function handleDocumentKeydo
     return;
   }
 
+  if (target.id === "heroImageFrame" && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    target.click();
+    return;
+  }
+
   if (target.closest("#todayCard") && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
 

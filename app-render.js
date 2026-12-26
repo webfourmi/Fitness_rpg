@@ -169,6 +169,8 @@ window.FitnessRpgRender.renderPages = function renderPages() {
   const hasProfile = Boolean(window.FitnessRpgState.hasProfile?.());
 
   document.body.dataset.page = currentPage;
+  if (currentPage !== "training") document.querySelector("#guildMission")?.replaceChildren();
+  else document.querySelector("#planningToday")?.replaceChildren();
 
   document.querySelectorAll(".app-page").forEach((page) => {
     page.classList.toggle("hidden", page.dataset.page !== currentPage);
@@ -476,7 +478,95 @@ window.FitnessRpgRender.renderTraining = function renderTraining() {
   window.FitnessRpgRender.renderHeroPanel();
   window.FitnessRpgRender.renderCoachPanel();
   window.FitnessRpgRender.renderActiveSessionResumeCard();
-  window.FitnessRpgRender.renderTodayCard();
+  window.FitnessRpgRender.renderGuildMission();
+};
+
+// La Guilde réutilise la fiche et les actions du planning, y compris les
+// restrictions de récupération, les jours facultatifs et les variantes.
+window.FitnessRpgRender.renderGuildMission = function renderGuildMission() {
+  const render = window.FitnessRpgRender;
+  const state = window.FitnessRpgState;
+  const programs = window.FitnessRpgPrograms;
+  const mount = document.querySelector("#guildMission");
+  if (!mount) return;
+  const personalized = window.FitnessRpgHeroPlanning.isPersonalized();
+  const mode = personalized ? "Personnalisé" : "Standard";
+  const context = {};
+  const day = render.renderPlanningPage({ guild: context });
+  const previous = document.querySelector("#todayCard");
+  mount.replaceChildren();
+  previous.classList.toggle("hidden", personalized || Boolean(day));
+  if (!personalized && !day) render.renderTodayCard();
+  if (day) {
+    const top = day.querySelector(".planning-day-top");
+    if (top) {
+      top.innerHTML = '<strong>Mission du jour</strong><button type="button" data-mobile-destination="planning"></button>';
+      top.lastElementChild.textContent = "Planning · " + mode + " ›";
+    }
+    const action = day.querySelector("[data-planning-action]");
+    if (action) {
+      const { programId, source, scheduled, index } = action.dataset;
+      const item = { programId, source, index: Number(index), weekNumber: Number(action.dataset.weekNumber),
+        dayNumber: Number(action.dataset.dayNumber) };
+      const weekNumber = scheduled === "true" ? item.weekNumber : programs.getSuggestedWeekNumberForPlanItem(item);
+      const dayNumber = scheduled === "true" ? item.dayNumber : programs.getSuggestedDayNumberForPlanItem(item);
+      const program = programs.getProgram(programId);
+      const workout = dayNumber && programs.getProgramDay(programId, Number(dayNumber), Number(weekNumber));
+      const info = document.createElement("span");
+      info.className = "guild-info";
+      const duration = /\d+\s*min/i.test(workout?.difficultyLabel) ? workout.difficultyLabel : program?.duration;
+      const parts = [dayNumber && "Semaine " + weekNumber + " · Jour " + dayNumber, duration];
+      if (day.classList.contains("done")) parts.push("Validée");
+      else if (workout) {
+        const xp = workout.optional && workout.xp === 0
+          ? (state.canRewardProgramComplement(programId, weekNumber, dayNumber)
+              ? window.FitnessRpgConfig.xpRules.optionalProgramComplement : 0)
+          : window.FitnessRpgProgress.calculateProgramSessionXp(programId, dayNumber, weekNumber);
+        if (xp > 0) parts.push(xp + " XP");
+      }
+      info.textContent = parts.filter(Boolean).join(" · ");
+      if (info.textContent) action.parentElement.before(info);
+    }
+    mount.append(day);
+    // La reprise existante est prioritaire sur le démarrage d’une autre séance.
+    if (state.getActiveProgramSession()) {
+      day.querySelectorAll('#startWeeklyCatchupButton,[data-planning-action="start"],[data-hero-plan="day"],[data-weight-plan="day"]')
+        .forEach(button => { button.disabled = true; });
+    }
+  } else if (personalized) {
+    mount.innerHTML = '<button type="button" class="secondary-btn" data-mobile-destination="sport-settings">Compléter mon profil sportif</button>';
+  }
+  const id = personalized ? context.id : state.getActiveProgramId();
+  const campaign = document.querySelector("#guildCampaign");
+  campaign.hidden = true;
+  if (!id) return;
+  const progress = programs.getProgramProgressDetails(id);
+  const number = context.weekNumber || programs.getRepeatWeek(id)?.weekNumber || programs.getPlanningBossWeekNumber(id);
+  const week = progress?.weeks?.find(item => item.weekNumber === number);
+  if (!week) return;
+  const boss = week.boss;
+  const image = campaign.querySelector("img");
+  image.hidden = true;
+  const badge = window.FitnessRpgData.badges.find(entry => entry.id === boss?.data?.badgeId);
+  const art = boss?.data?.image || (badge && window.FitnessRpgProgress.getBadgeImagePath(badge));
+  image.classList.toggle("guild-medal", !boss?.data?.image);
+  if (art) {
+    image.onerror = () => { image.hidden = true; };
+    image.hidden = false;
+    image.src = art;
+  }
+  const status = programs.getRepeatWeek(id) ? "Répétition" : boss?.defeated ? "Vaincu" : boss?.active ? "En cours"
+    : boss?.unlocked ? "Débloqué" : boss?.data?.optional ? "Facultatif" : "";
+  const name = programs.getProgram(id)?.title || "Programme";
+  render.setText("#guildWeek", name + " · Semaine " + number + "/" + progress.weeks.length);
+  render.setText("#guildBoss", boss?.data?.title || "Ma progression");
+  render.setText("#guildCount", week.completedDays + "/" + week.totalDays + " séances essentielles" + (status ? " · " + status : ""));
+  campaign.title = "Progression du programme · " + progress.completed + "/" + progress.total;
+  campaign.setAttribute("aria-label", name + " · " + campaign.title + " · Voir le programme");
+  campaign.querySelector("progress").max = Math.max(1, week.totalDays);
+  campaign.querySelector("progress").value = week.completedDays;
+  campaign.dataset.programId = id;
+  campaign.hidden = false;
 };
 
 window.FitnessRpgRender.renderHeroPanel = function renderHeroPanel() {
@@ -491,39 +581,13 @@ window.FitnessRpgRender.renderHeroPanel = function renderHeroPanel() {
   const pendingLevelUp = window.FitnessRpgProgress.peekLevelUpModal?.();
   const levelUpClass = pendingLevelUp ? " level-up-pulse" : "";
 
-const heroName = window.FitnessRpgRender.escapeHtml
-  ? window.FitnessRpgRender.escapeHtml(profile.name || "Héros")
-  : String(profile.name || "Héros").replace(/[&<>"']/g, (char) => {
-      return {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-      }[char];
-    });
-
-if (heroFrame) {
-  heroFrame.innerHTML = `
-    ${window.FitnessRpgCamp?.avatar(heroName, 'id="heroImage"', `hero-image${levelUpClass}`)
-      || `<img id="heroImage" class="hero-image${levelUpClass}" src="${heroPath}" alt="${heroName}">`}
-
-    <span class="hero-level-badge">Niv. ${info.level}</span>
-
-    <div class="hero-name-banner" aria-label="Nom du héros">
-      <span class="hero-name-banner-tail left"></span>
-      <span class="hero-name-banner-text">${heroName}</span>
-      <span class="hero-name-banner-tail right"></span>
-    </div>
-  `;
-}
-
-
-/*
-  Ligne blanche redondante désactivée.
-  On garde la donnée, mais on ne l’affiche plus.
-*/
-window.FitnessRpgRender.setText("#heroIdentityLine", "");
+  const heroName = window.FitnessRpgRender.escapeHtml(profile.name || "Héros");
+  window.FitnessRpgRender.setText("#guildName", profile.name || "Héros");
+  window.FitnessRpgRender.setText("#guildGold", (profile.camp?.gold ?? 0) + " PO");
+  if (heroFrame) {
+    heroFrame.innerHTML = window.FitnessRpgCamp?.avatar(heroName, 'id="heroImage"', `hero-image${levelUpClass}`)
+      || `<img id="heroImage" class="hero-image${levelUpClass}" src="${heroPath}" alt="${heroName}">`;
+  }
 
   window.FitnessRpgRender.setText(
     "#xpTitle",
@@ -545,7 +609,7 @@ window.FitnessRpgRender.setText("#heroIdentityLine", "");
 
   window.FitnessRpgRender.setText("#streakLabel", profile.streak || 0);
   window.FitnessRpgRender.setText("#todayEntriesLabel", window.FitnessRpgState.getTodayEntries().length);
-  window.FitnessRpgRender.setText("#weeklyActiveDaysLabel", weekly.activeDays || 0);
+  window.FitnessRpgRender.setText("#weeklyActiveDaysLabel", (weekly.activeDays || 0) + "/7");
   window.FitnessRpgRender.setText("#heroWeeklyBadge", `${weekly.activeDays || 0}/7 jours`);
   window.FitnessRpgRender.setText(
     "#xpNextText",
@@ -1205,13 +1269,15 @@ window.FitnessRpgRender.renderPlanningDays = function renderPlanningDays(grid, o
   if (!optional.childElementCount) optional.textContent = "Aucune autre activité facultative prévue.";
 };
 
-window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false } = {}) {
-  const header = document.querySelector("#planningSummary");
-  const followup = document.querySelector("#planningFollowup");
-  const grid = document.querySelector("#planningWeekGrid");
+window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false, guild = false } = {}) {
+  // Pour la quête, construire hors écran sans toucher aux onglets ni au jour sélectionné.
+  const part = selector => guild ? document.createElement("div") : document.querySelector(selector);
+  const header = part("#planningSummary");
+  const followup = part("#planningFollowup");
+  const grid = part("#planningWeekGrid");
 
   if (!header || !grid || !followup) return;
-  if (resetDay) document.querySelector("#planningDayTabs").replaceChildren();
+  if (resetDay) part("#planningDayTabs").replaceChildren();
 
   const state = window.FitnessRpgState;
   const render = window.FitnessRpgRender;
@@ -1227,21 +1293,22 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ reset
       ${action("standard", "Standard", !personalized)}
       ${action("personalized", "Personnalisé", personalized)}
     </div>`;
-  document.querySelector("#planningTools").innerHTML = `${personalized
+  part("#planningTools").innerHTML = `${personalized
       ? '<button type="button" class="secondary-btn" data-hero-plan="edit-profile">Mes paramètres sportifs</button>'
       : '<button type="button" class="secondary-btn" data-mobile-destination="programs">Mon programme</button>'}
     <button type="button" class="secondary-btn" data-open-hero-challenges>Épreuves du Héros</button>`;
-  const optional = document.querySelector("[data-planning-optional]");
+  const optional = part("[data-planning-optional]");
   optional.replaceChildren();
   grid.replaceChildren();
   followup.innerHTML = render.planningEnduranceHtml();
   const summary = document.createElement("div");
 
   if (personalized) {
-    if (state.getSportProfile().lastUpdatedAt && !hero.render(summary, grid, optional)) {
-      weight.render(summary, grid, optional);
+    if (state.getSportProfile().lastUpdatedAt && !hero.render(summary, grid, optional, guild)) {
+      weight.render(summary, grid, optional, guild);
     }
     followup.appendChild(summary);
+    if (guild) return grid.children[weekKeys.indexOf(todayKey)];
     render.renderPlanningDays(grid, optional, weekKeys, todayKey);
     return;
   }
@@ -1357,6 +1424,7 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ reset
         ${
           program
             ? `${program.title} · ${program.objective}`
+            : source === "boss-locked" ? "Valide les séances essentielles restantes pour débloquer le boss."
             : "Repos ou récupération douce."
         }
       </p>
@@ -1395,6 +1463,7 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ reset
     }
     grid.appendChild(card);
   });
+  if (guild) return grid.children[weekKeys.indexOf(todayKey)];
   render.renderPlanningDays(grid, optional, weekKeys, todayKey);
 };
 

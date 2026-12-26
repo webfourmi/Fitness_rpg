@@ -423,6 +423,7 @@
       }
       Render.closeModal();
       if (choice !== "rest") retry();
+      else if (State.getPage() === "training") Render.renderGuildMission();
       else Render.renderPlanningPage();
     });
     return false;
@@ -476,7 +477,7 @@
     };
   }
 
-  function render(summary, grid, optionalSection) {
+  function render(summary, grid, optionalSection, campaign) {
     const saved = selection();
     if (!saved) return false;
     const sport = State.getSportProfile();
@@ -484,6 +485,7 @@
     const id = primaryProgramId();
     const program = Programs.getProgram(id);
     const { repeat, weekNumber, done, essential, pending } = programWeek(id);
+    if (campaign) Object.assign(campaign, { id, weekNumber });
     const boss = id && Programs.getProgramBoss(id, weekNumber);
     const bossUnlocked = boss && !repeat && Programs.isProgramBossUnlocked(id, weekNumber);
     const bossDefeated = boss && State.getAllEntries().some((entry) => entry.type === "program-boss"

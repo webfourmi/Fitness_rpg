@@ -406,7 +406,9 @@
     } else if (action === "personal-save") {
       const result = previewEditor();
       if (result?.exercises.length && saveOverride(editor.id, editor.week, editor.day, editorValues())) {
-        Render.closeModal(); Render.renderPlanningPage();
+        Render.closeModal();
+        if (State.getPage() === "training") Render.renderGuildMission();
+        else Render.renderPlanningPage();
       }
     } else previewEditor();
     return true;

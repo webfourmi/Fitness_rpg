@@ -230,12 +230,13 @@
     return amount >= (exercise.min || 1) ? { exercise, amount, seconds: Math.round(amount * rate) } : null;
   }
 
-  function render(summary, grid, optionalSection) {
+  function render(summary, grid, optionalSection, campaign) {
     if (!enabled()) return false;
     const sport = State.getSportProfile();
     const advice = window.FitnessRpgSport.getTrainingRecommendation(sport);
     const stage = currentStage();
     const week = campaignWeek(stage.id);
+    if (campaign) Object.assign(campaign, { id: stage.id, weekNumber: week });
     const program = Programs.getProgram(stage.id);
     const days = Programs.getProgramDaysForWeek(stage.id, week).filter((day) => !day.optional).slice(0, 3);
     const completed = Programs.getCompletedProgramWeekDays(stage.id, week);
