@@ -1513,8 +1513,8 @@ window.FitnessRpgRender.renderProgramProgressOverviewHtml = function renderProgr
           <span style="width: ${progress.percent}%"></span>
         </div>
         <div class="program-progress-compact-meta">
-          <span>🐉 ${bossText}</span>
-          <span>✨ ${progress.totalXp} XP</span>
+          <span>${bossText}</span>
+          <span>${progress.totalXp} XP</span>
         </div>
       </section>
     `;
@@ -1615,6 +1615,26 @@ window.FitnessRpgRender.renderProgramProgressOverviewHtml = function renderProgr
   `;
 };
 
+// Les emblèmes servent d’illustrations, indépendamment des trophées acquis.
+window.FitnessRpgRender.programEmblem = function programEmblem(program) {
+  const emblems = {
+    "eveil-heros": "heroseveille", "coeur-dragon": "coeurdudragon",
+    "ballet-sylphes": "reinedessylphes", "cavalier-route": "cavalierdelaroute",
+    "champion-arenes": "championdesarenes", "forge-guerrier": "seigneurdelaforge",
+    "rempart-heros": "rempartduheros", "bras-heros": "brasduheros",
+    "sanctuaire-voyageur": "serenitedumage", "tour-mage": "tourdumage",
+    "maitre-flux": "courantinterieur", "archimage-corps": "archimageducorps",
+    "grand-maitre-arcanes": "grandmaitredesarcanes", "marche-aventurier": "marcheurdelaventure",
+    "dragon-apprenti": "dragon_bronze", "dragon-disciple": "dragon_argent",
+    "dragon-maitre": "dragon_or", "epreuves-forge": "aciertrempe"
+  };
+  const key = emblems[program.id];
+  if (!key) return program.icon || "✦";
+  return `<img class="program-emblem" alt="" src="assets/badges/badge_${key}.webp"
+    loading="lazy" decoding="async" onerror="this.replaceWith(this.nextElementSibling.textContent)">
+    <span hidden>${program.icon || "✦"}</span>`;
+};
+
 window.FitnessRpgRender.renderProgramList = function renderProgramList() {
   const list = document.querySelector("#programList");
   const detail = document.querySelector("#programDetail");
@@ -1689,7 +1709,7 @@ window.FitnessRpgRender.renderProgramList = function renderProgramList() {
     const progress = window.FitnessRpgPrograms.getProgramProgressDetails(program.id);
     const nextStatus = forgeLocked ? "🔒 Verrouillé" : progress.action?.type === "resume"
       ? "En cours"
-      : progress.completed >= progress.total && progress.total > 0
+      : progress.campaignComplete && progress.total > 0
         ? "Terminée"
         : progress.completed > 0
           ? "En progression"
@@ -1709,7 +1729,7 @@ window.FitnessRpgRender.renderProgramList = function renderProgramList() {
 
     card.innerHTML = `
       <header class="program-card-header">
-        <div class="program-icon">${program.icon}</div>
+        <div class="program-icon" aria-hidden="true">${window.FitnessRpgRender.programEmblem(program)}</div>
         <div class="program-card-heading">
           <div class="program-card-title-line">
             <h2>${program.title}</h2>
@@ -1720,16 +1740,16 @@ window.FitnessRpgRender.renderProgramList = function renderProgramList() {
       </header>
 
       <div class="program-card-meta">
-        <span>🎚️ ${program.level}</span>
-        <span>⏱️ ${program.duration}</span>
-        <span>📅 ${program.frequency}</span>
+        <span>${program.level}</span>
+        <span>${program.duration}</span>
+        <span>${program.frequency}</span>
       </div>
 
       ${window.FitnessRpgRender.renderProgramProgressOverviewHtml(progress, { compact: true })}
 
-      ${forgeLocked ? '<p class="program-card-coach">🔒 Termine un programme débutant et son boss final pour débloquer la Forge.</p>' : ""}
+      ${forgeLocked ? '<p class="program-card-lock">Termine un programme débutant et son boss final pour débloquer la Forge.</p>' : ""}
 
-      <p class="program-card-coach">🧙 Coach conseillé : <strong>${program.coachAdvice || "Libre"}</strong></p>
+      <p class="program-card-coach">Coach conseillé · <strong>${program.coachAdvice || "Libre"}</strong></p>
 
       <div class="program-card-actions">
         <button
@@ -2113,7 +2133,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
     </div>
 
     <header class="program-detail-hero">
-      <div class="program-detail-hero-icon">${program.icon}</div>
+      <div class="program-detail-hero-icon" aria-hidden="true">${window.FitnessRpgRender.programEmblem(program)}</div>
       <div>
         <p class="eyebrow">${program.objective}</p>
         <h2>${program.title}</h2>

@@ -847,6 +847,7 @@ window.FitnessRpgNavigation.handleProgramClick = function handleProgramClick(eve
     window.FitnessRpgRender.selectedProgramTier = tier;
     window.FitnessRpgRender.renderProgramList?.();
   
+    document.querySelector(".program-level-tab.active")?.focus({ preventScroll: true });
     return true;
   }
   

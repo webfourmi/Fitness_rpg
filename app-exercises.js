@@ -292,7 +292,7 @@ window.FitnessRpgExercises.exerciseSearchPanelHtml = function exerciseSearchPane
   return `
     <section class="exercise-search-panel card" role="search" aria-labelledby="exerciseSearchLabel">
       <label id="exerciseSearchLabel" class="exercise-search-label" for="exerciseSearchInput">
-        <span aria-hidden="true">🔎</span>
+        <svg class="guild-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         Rechercher un exercice
       </label>
 
@@ -301,7 +301,7 @@ window.FitnessRpgExercises.exerciseSearchPanelHtml = function exerciseSearchPane
           id="exerciseSearchInput"
           type="search"
           value="${window.FitnessRpgExercises.escapeHtml(query)}"
-          placeholder="Nom, catégorie ou type d’effort…"
+          placeholder="Nom, catégorie, effort…"
           autocomplete="off"
           autocapitalize="none"
           enterkeyhint="search"
@@ -468,6 +468,7 @@ window.FitnessRpgExercises.renderCategories = function renderCategories() {
         ${window.FitnessRpgExercises.favoriteExercisesPanelHtml()}
         ${window.FitnessRpgExercises.customProgramsPanelHtml()}
 
+        <h2 class="guild-categories-title">Par catégorie</h2>
         <div class="exercise-category-grid">
           ${categories.map((category) => window.FitnessRpgExercises.categoryCardHtml(category)).join("")}
         </div>
@@ -486,7 +487,6 @@ window.FitnessRpgExercises.categoryCardHtml = function categoryCardHtml(category
   const description = window.FitnessRpgExercises.escapeHtml(category.description);
   const image = window.FitnessRpgExercises.resolveImage(category);
   const color = category.color || "#f0b84f";
-  const icon = category.icon || "⚔️";
   const count = window.FitnessRpgExercises
     .getExercises()
     .filter((exercise) => exercise.categoryId === category.id)
@@ -499,8 +499,7 @@ window.FitnessRpgExercises.categoryCardHtml = function categoryCardHtml(category
       data-category-id="${category.id}"
       style="--category-color:${color}"
     >
-      <span class="v3-category-icon">${icon}</span>
-      <img src="${image}" alt="${title}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/categories/default.webp'">
+      <img src="${image}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/categories/default.webp'">
       <span class="exercise-category-copy">
         <strong>${title}</strong>
         <small>${description}</small>
@@ -525,7 +524,7 @@ window.FitnessRpgExercises.favoriteExercisesPanelHtml = function favoriteExercis
   return `
     <section id="favoriteExercisesPanel" class="exercise-favorites-panel card" aria-labelledby="favoriteExercisesTitle">
       <div class="exercise-favorites-heading">
-        <h2 id="favoriteExercisesTitle" tabindex="-1">⭐ Mes exercices favoris</h2>
+        <h2 id="favoriteExercisesTitle" tabindex="-1">Mes exercices favoris</h2>
         <span class="exercise-favorites-count status-chip" role="status">${favorites.length} favori${favorites.length > 1 ? "s" : ""}</span>
       </div>
       <p class="exercise-favorites-empty muted" ${favorites.length ? "hidden" : ""}>Touche l’étoile d’un exercice pour le retrouver ici.</p>
@@ -629,7 +628,7 @@ window.FitnessRpgExercises.customProgramsPanelHtml = function customProgramsPane
     `
     : `
       <p class="muted">
-        Aucun programme personnalisé pour l’instant.
+        Crée ta première séance avec les exercices de ton choix.
       </p>
     `;
 
@@ -637,8 +636,8 @@ window.FitnessRpgExercises.customProgramsPanelHtml = function customProgramsPane
     <section class="custom-program-panel card">
       <div class="custom-program-panel-header">
         <div>
-          <p class="eyebrow">🧩 Programme perso</p>
-          <h2>Crée ton propre programme</h2>
+          <p class="eyebrow">Atelier personnel</p>
+          <h2>Mes programmes</h2>
           <p>Choisis tes exercices, règle les quantités, puis sauvegarde ta routine.</p>
         </div>
 
@@ -722,7 +721,7 @@ window.FitnessRpgExercises.renderCustomProgramBuilder = function renderCustomPro
     >
       <div class="subpage-header">
         <div>
-          <p class="eyebrow">🧩 Programme perso</p>
+          <p class="eyebrow">Atelier personnel</p>
           <h2>${existingProgram ? "Modifier le programme" : "Créer ton programme"}</h2>
           <p class="muted">Sélectionne les exercices de ta routine.</p>
         </div>
@@ -847,7 +846,7 @@ window.FitnessRpgExercises.renderCustomProgramDetail = function renderCustomProg
     <section class="custom-program-detail-page">
       <div class="subpage-header">
         <div>
-          <p class="eyebrow">🧩 Programme perso</p>
+          <p class="eyebrow">Atelier personnel</p>
           <h2>${window.FitnessRpgExercises.escapeHtml(program.title)}</h2>
           <p class="muted">${program.exercises.length} exercice${program.exercises.length > 1 ? "s" : ""}</p>
         </div>

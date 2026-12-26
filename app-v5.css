@@ -1485,7 +1485,7 @@ small {
 }
 
 
-#pageTraining, #pagePlanning {
+#pageTraining, #pagePlanning, #pagePrograms, #pageExercises {
   --font-display: "Guilde", Georgia, serif;
 }
 
@@ -3106,19 +3106,25 @@ small {
 .program-card {
   position: relative;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  gap: 9px;
-  align-items: start;
-  cursor: pointer;
-  padding: 10px;
-  border-color: rgba(244, 211, 94, 0.22);
-  background:
-    radial-gradient(circle at top left, rgba(244, 211, 94, 0.16), transparent 34%),
-    linear-gradient(180deg, rgba(31, 36, 59, 0.98), rgba(14, 18, 31, 0.98));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border-color: var(--guild-edge);
+  background: radial-gradient(ellipse at 12% 0, #263f60, transparent 62%), var(--guild-panel);
+  box-shadow: var(--guild-frame), var(--shadow-soft);
 }
 
-.program-card::before,
+.program-card.selected::before {
+  content: "";
+  position: absolute;
+  inset: 5px 25% auto;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--guild-gold), transparent);
+}
+
 .program-day-card::before,
 .program-session-card::before,
 .program-boss-card::before,
@@ -3134,7 +3140,7 @@ small {
 
 .program-card.selected {
   border-color: rgba(244, 211, 94, 0.9);
-  box-shadow: 0 0 0 1px rgba(244, 211, 94, 0.35);
+  box-shadow: var(--guild-frame), 0 0 0 1px #ffda84;
 }
 
 .program-icon {
@@ -3186,8 +3192,8 @@ small {
 /* Progression détaillée des programmes */
 .program-progress-compact {
   display: grid;
-  gap: 7px;
-  margin-top: var(--space-sm);
+  gap: 6px;
+  margin-top: auto;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
@@ -3665,121 +3671,37 @@ small {
 }
 .program-level-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-
-  width: 100%;
-  max-width: 100%;
-  margin: 10px 0 12px;
+  grid-template-columns: 1fr 1.36fr 1fr;
+  gap: 4px;
   padding: 4px;
-
-  overflow: hidden;
-
-  border-radius: 999px;
-  border: 1px solid rgba(240, 184, 79, 0.26);
-
-  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #081529ed;
 }
 
 .program-level-tab {
-  appearance: none;
-  border: 0;
-  cursor: pointer;
-
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-
-  padding: 8px 6px;
-
-  border-radius: 999px;
-
-  background: transparent;
-  color: var(--text-muted);
-
-  font-weight: 900;
-  white-space: nowrap;
-
-  transition:
-    transform 0.16s ease,
-    background 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.program-level-tab strong {
+  gap: 7px;
   min-width: 0;
-
-  font-size: clamp(0.68rem, 3.1vw, 0.86rem);
-  line-height: 1;
-
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 46px;
+  padding: 7px 4px;
+  color: #d3def0;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 9px;
+  cursor: pointer;
 }
 
+.program-level-tab strong { font-size: .88rem; white-space: normal; overflow-wrap: anywhere; }
+.program-level-tab small { font-size: .75rem; opacity: .9; color: inherit; }
 .program-level-tab.active {
-  background:
-    radial-gradient(circle at top, rgba(240, 184, 79, 0.28), transparent 58%),
-    rgba(240, 184, 79, 0.16);
-
-  color: var(--accent-strong);
-
-  box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.26),
-    inset 0 0 0 1px rgba(240, 184, 79, 0.45);
+  background: linear-gradient(#ffeab0, #eab150);
+  color: var(--text-dark);
+  border-color: var(--guild-gold);
 }
-
-.program-level-tab:not(.active):hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
-}
-@media (max-width: 520px) {
-  .program-level-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-
-    width: 100%;
-    margin-top: 8px;
-    padding: 4px;
-
-    overflow: hidden;
-  }
-
-  .program-level-tab {
-    width: 100%;
-    min-width: 0;
-    min-height: 40px;
-
-    flex: none;
-
-    padding: 7px 5px;
-    gap: 0;
-
-    justify-content: center;
-  }
-
-  .program-level-tab span,
-  .program-level-tab em {
-    display: none;
-  }
-
-  .program-level-tab strong {
-    min-width: 0;
-
-    font-size: clamp(0.66rem, 3.2vw, 0.78rem);
-    line-height: 1;
-
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
+.program-level-tab:not(.active):hover { background: var(--surface-hover); }
 
 /* ============================================================
    Exécution guidée des programmes personnalisés
@@ -4023,77 +3945,63 @@ small {
 }
 
 /* V6.0C : bibliothèque de programmes et mode séance guidée */
-.program-library-header {
+.program-library-header { --library-scene: url("assets/guilde/grimoire.webp"); }
+.exercise-library-header { --library-scene: url("assets/guilde/arsenal.webp"); }
+.page-header:is(.program-library-header, .exercise-library-header) {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  border-radius: 14px;
+  background: var(--guild-panel);
 }
-
-.exercise-library-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.program-library-header > div,
-.exercise-library-header > div {
+.program-library-header > div, .exercise-library-header > div {
+  padding: 16px 9px 16px 19px;
+  min-height: clamp(108px, 26vw, 182px);
   display: grid;
-  gap: 5px;
+  place-content: center start;
+  background: linear-gradient(90deg, #061328ec, #0b182c91 46%, transparent 76%),
+    var(--library-scene) center 55% / cover;
+  text-shadow: 0 2px 6px #030816;
+  box-shadow: var(--guild-frame);
 }
-
-.program-level-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-  flex-shrink: 0;
+.page-header p.guild-kicker {
+  margin: 0 0 4px;
+  font: 800 clamp(.62rem, 2.5vw, .76rem)/1.3 var(--font);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--guild-gold);
 }
-
-.program-level-tab {
-  display: inline-grid;
-  grid-template-columns: auto auto;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  white-space: normal;
+.page-header:where(.program-library-header, .exercise-library-header) > div h1 {
+  margin: 0;
+  font: 700 clamp(1.85rem, 7.5vw, 2.65rem)/1 var(--font-display);
+  color: #fff1d1;
 }
-
-.program-level-tab small {
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-muted);
+:is(.program-library-header,.exercise-library-header) h1 + p {
+  margin: 9px 0 0;
+  max-width: 60%;
+  line-height: 1.35;
 }
-
-.program-list {
-  grid-template-columns: 1fr;
-  gap: 14px;
-}
-
-.program-card {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  min-width: 0;
-  padding: 15px;
-}
-
+.program-list { grid-template-columns: 1fr; gap: 14px; }
 .program-card-header {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 66px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
-
-.program-card .program-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 17px;
-  font-size: 1.55rem;
+.program-card .program-icon, .program-detail-hero .program-detail-hero-icon {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: #071122;
+  border-radius: 50%;
+  border: 1px solid var(--guild-edge);
+  overflow: hidden;
 }
+.program-emblem { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.program-card-lock { font-weight: 650; color: var(--guild-gold); }
 
 .program-card-heading,
 .program-card-heading > div {
@@ -4102,6 +4010,7 @@ small {
 
 .program-card-title-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
   gap: 9px;
@@ -4109,6 +4018,8 @@ small {
 
 .program-card-title-line h2 {
   margin: 0;
+  color: var(--guild-gold);
+  font-size: 1.42rem;
   overflow-wrap: anywhere;
 }
 
@@ -4163,6 +4074,7 @@ small {
   gap: 15px;
 }
 
+#programDetail { scroll-margin-top: calc(68px + env(safe-area-inset-top, 0px)); }
 .program-detail-topbar,
 .program-browser-heading,
 .session-focus-progress-copy {
@@ -4224,6 +4136,15 @@ small {
   background: var(--accent-soft);
   border: 1px solid var(--border-strong);
   font-size: 2.1rem;
+}
+
+.exercise-category-hero .eyebrow,
+.program-detail-hero .eyebrow {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .program-detail-hero h2 {
@@ -4914,9 +4835,9 @@ small {
   gap: 5px;
   align-content: start;
 
-  border: 2px solid var(--category-color, var(--accent));
+  border: 1px solid var(--border-strong);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--guild-panel);
   color: var(--text);
   text-align: center;
   cursor: pointer;
@@ -4948,16 +4869,15 @@ small {
 .v3-category-card strong,
 #exerciseList .exercise-category-card strong,
 #exercisesContent .exercise-category-card strong {
-  font-size: 0.7rem;
-  line-height: 1.05;
+  font-size: .94rem;
+  line-height: 1.25;
 }
 
 .v3-category-card small,
 #exerciseList .exercise-category-card small,
 #exercisesContent .exercise-category-card small {
-  display: none;
-  font-size: 0.64rem;
-  line-height: 1.05;
+  font-size: .8rem;
+  line-height: 1.25;
   color: var(--text-muted);
 }
 
@@ -5250,6 +5170,11 @@ button .btn-icon {
   margin-bottom: 16px;
 }
 
+.exercise-favorites-panel, .custom-program-panel, .exercise-search-panel {
+  background: var(--guild-panel);
+  border-color: var(--border-strong);
+  border-radius: 14px;
+}
 .exercise-favorites-panel {
   display: grid;
   gap: 12px;
@@ -5264,6 +5189,7 @@ button .btn-icon {
   gap: 8px;
 }
 
+.exercise-favorites-heading h2 { color: var(--guild-gold); }
 .exercise-favorites-heading h2,
 .exercise-favorites-empty {
   margin: 0;
@@ -5601,12 +5527,11 @@ button .btn-icon {
   gap: 9px;
   margin-bottom: 14px;
   padding: 13px;
-  border-color: rgba(94, 200, 255, 0.36);
-  background:
-    linear-gradient(135deg, rgba(94, 200, 255, 0.08), transparent 56%),
-    rgba(255, 255, 255, 0.035);
+  box-shadow: var(--guild-frame);
+  border-color: var(--guild-edge);
 }
 
+.exercise-search-label svg { color: var(--guild-gold); width: 18px; }
 .exercise-search-label {
   display: flex;
   align-items: center;
@@ -5732,38 +5657,31 @@ button .btn-icon {
 #exercisesContent .exercise-category-card {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   gap: 8px 10px;
   align-items: center;
-  min-height: 112px;
-  padding: 11px;
+  min-height: 86px;
+  padding: 10px;
   text-align: left;
+  align-content: center;
 }
 
 #exerciseList .exercise-category-card img,
 #exercisesContent .exercise-category-card img {
   grid-column: 1;
   grid-row: 1 / 3;
-  width: 72px;
-  height: 72px;
-  aspect-ratio: 1 / 1;
-  padding: 4px;
-  border-radius: 13px;
+  width: 64px;
+  height: 64px;
+  aspect-ratio: 1;
   object-fit: contain;
   object-position: center;
-  background: rgba(0, 0, 0, 0.22);
+  background: transparent;
+  padding: 0;
+  clip-path: circle(43%);
 }
 
-.v3-category-icon {
-  position: absolute;
-  top: 7px;
-  left: 7px;
-  z-index: 2;
-  width: 25px;
-  height: 25px;
-  font-size: 0.82rem;
-}
+.guild-categories-title { font: 700 1.42rem var(--font-display); color: var(--guild-gold); margin: 16px 0 9px; }
 
 .exercise-category-copy {
   grid-column: 2;
@@ -5798,8 +5716,9 @@ button .btn-icon {
   min-width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--category-color) 20%, transparent);
-  color: var(--category-color);
+  background: #081329;
+  border: 1px solid var(--border-strong);
+  color: var(--guild-gold);
   font-weight: 950;
 }
 
@@ -5859,6 +5778,8 @@ button .btn-icon {
 #exercisesContent .exercise-card {
   display: flex;
   flex-direction: column;
+  background: var(--guild-panel);
+  border-color: var(--border-strong);
   gap: 9px;
   min-width: 0;
   padding: 11px;
@@ -6047,7 +5968,7 @@ button .btn-icon {
 
   #exerciseList .exercise-category-card,
   #exercisesContent .exercise-category-card {
-    min-height: 126px;
+    min-height: 116px;
   }
 }
 
@@ -6098,7 +6019,7 @@ button .btn-icon {
     font-size: 1.25rem;
   }
 
-  .exercise-action-label {
+  .exercise-action-icon {
     display: none;
   }
 
@@ -10118,7 +10039,7 @@ body[data-page="hero-setup"] .app-page {
   .v3-category-card strong,
   #exerciseList .exercise-category-card strong,
   #exercisesContent .exercise-category-card strong {
-    font-size: 0.78rem;
+    font-size: .9rem;
   }
 
   .v3-category-card small,
@@ -10642,39 +10563,11 @@ body[data-page="hero-setup"] .app-page {
    ============================================================ */
 
 @media (max-width: 699px) {
-  body[data-page="programs"] .page-header p,
-  body[data-page="exercises"] .page-header p {
-    display: none;
-  }
-
-  .program-level-tabs {
-    position: sticky;
-    top: 60px;
-    z-index: 24;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    background: rgba(10, 14, 24, 0.92);
-    backdrop-filter: blur(14px);
-  }
-
-  .program-level-tab {
-    min-height: 48px;
-    padding: 6px 4px;
-  }
-
-  .program-level-tab strong {
-    font-size: 0.72rem;
-  }
-
-  .program-card {
-    gap: 9px;
-    padding: 10px;
-  }
-
+  .program-library-header h1 + p, .exercise-library-header h1 + p { display: none; }
+  .program-level-tab { flex-direction: column; gap: 1px; padding: 4px 1px; }
+  .program-level-tab strong { font-size: clamp(.69rem, 3.2vw, .8rem); }
+  .program-level-tab small { font-size: .69rem; }
+  .program-card { gap: 9px; padding: 14px; }
   .program-card-header {
     align-items: flex-start;
   }
@@ -10684,60 +10577,35 @@ body[data-page="hero-setup"] .app-page {
     gap: 6px;
   }
 
-  .program-card-title-line h2 {
-    font-size: 1rem;
-    line-height: 1.12;
-  }
-
-  .program-card-heading > p {
-    display: -webkit-box;
-    overflow: hidden;
-    margin-top: 4px;
-    font-size: 0.76rem;
-    line-height: 1.3;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
+  .program-card-title-line h2 { font-size: 1.35rem; line-height: 1.12; }
+  .program-card-heading > p { margin: 5px 0 0; font-size: .84rem; line-height: 1.35; }
   .program-card-meta {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 5px;
   }
-
   .program-card-meta span {
     min-width: 0;
-    overflow: hidden;
-    padding: 6px 7px;
-    font-size: 0.68rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 5px 8px;
+    font-size: .74rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 8px;
   }
 
   .program-card-meta span:nth-child(3) {
     grid-column: 1 / -1;
   }
 
-  .program-card-coach {
-    display: none;
-  }
-
+  .program-card-coach { font-size: .78rem; margin: 0; }
   .program-card-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 0;
   }
-
-  .program-card-actions .choose-program-btn {
-    grid-column: 1 / -1;
-    min-height: 40px;
-  }
-
-  .program-card-actions button {
-    min-height: 46px;
-    padding: 8px;
-    font-size: 0.75rem;
-  }
+  .program-card-actions .program-primary-action-btn { grid-column: 1 / -1; }
+  .program-card-actions button { min-height: 44px; padding: 8px; font-size: .83rem; }
 
   .program-detail-hero {
     grid-template-columns: 50px minmax(0, 1fr);
@@ -10829,9 +10697,13 @@ body[data-page="hero-setup"] .app-page {
     padding: 10px;
   }
 
-  .custom-program-panel-header p {
-    display: none;
-  }
+  .custom-program-panel-header p { display: none; }
+  .custom-program-panel-header { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
+  .custom-program-panel-header .primary-btn { min-height: 44px; padding-inline: 16px; }
+  .custom-program-panel-header h2, .exercise-favorites-heading h2 { font-size: 1.23rem; }
+  .custom-program-panel > .muted, .exercise-favorites-empty { margin: 4px 0 0; color: var(--text-muted); font-size: .83rem; }
+  .exercise-favorites-panel { gap: 4px; }
+  .exercise-favorites-heading { gap: 4px; }
 
   .exercise-category-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -10855,14 +10727,6 @@ body[data-page="hero-setup"] .app-page {
     background: rgba(0, 0, 0, 0.22);
   }
 
-  .exercise-category-copy small {
-    display: none;
-  }
-
-  .exercise-category-copy strong {
-    font-size: 0.78rem;
-    line-height: 1.15;
-  }
 
   .exercise-category-count {
     min-width: 24px;
@@ -10876,8 +10740,8 @@ body[data-page="hero-setup"] .app-page {
     z-index: 22;
     padding: 8px;
     border-radius: 15px;
-    background: rgba(18, 24, 40, 0.94);
-    backdrop-filter: blur(12px);
+    background: var(--guild-panel);
+    border-color: var(--guild-edge);
   }
 
   .exercise-category-hero-copy .muted,
@@ -10901,12 +10765,12 @@ body[data-page="hero-setup"] .app-page {
     gap: 8px;
   }
 
-  .v3-exercise-card:not(.program-session-exercise) {
+  #exercisesContent .v3-exercise-card:not(.program-session-exercise) {
     display: grid;
     grid-template-columns: 104px minmax(0, 1fr);
     grid-template-areas:
       "image heading"
-      "image body";
+      "body body";
     gap: 8px 10px;
     min-height: 0;
     padding: 8px;
@@ -10914,7 +10778,8 @@ body[data-page="hero-setup"] .app-page {
 
   .v3-exercise-card:not(.program-session-exercise) .exercise-card-heading {
     grid-area: heading;
-    align-self: end;
+    align-self: center;
+    overflow-wrap: anywhere;
   }
 
   #exercisesContent .v3-exercise-card:not(.program-session-exercise) .v3-exercise-image-button {
@@ -11036,7 +10901,7 @@ body[data-page="hero-setup"] .app-page {
     grid-template-columns: 1fr;
   }
 
-  .v3-exercise-card:not(.program-session-exercise) {
+  #exercisesContent .v3-exercise-card:not(.program-session-exercise) {
     grid-template-columns: 88px minmax(0, 1fr);
   }
 

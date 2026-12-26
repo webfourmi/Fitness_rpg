@@ -98,6 +98,33 @@ async function exerciseWardrobe() {
     };
     window.FitnessRpgNavigation.goHome();
     checkNavigation("Barre mobile visible à l’accueil avec un profil");
+    window.FitnessRpgNavigation.openMobileDestination("programs");
+    const programIds = new Set();
+    for (const index of [1, 2, 0]) {
+      const tabs = () => document.querySelectorAll(".program-level-tab");
+      tabs()[index].click();
+      check(tabs()[index].getAttribute("aria-pressed") === "true" &&
+        document.activeElement === tabs()[index], "Niveau sélectionné et focus conservé");
+      const cards = document.querySelectorAll("#programList .program-card");
+      check(cards.length === Number(tabs()[index].querySelector("small").textContent), "Effectif du niveau");
+      for (const card of cards) {
+        check(card.querySelector(".program-emblem") && card.scrollWidth <= card.clientWidth + 1,
+          "Programme illustré sans débordement");
+        programIds.add(card.querySelector(".open-program-detail-btn").dataset.programId);
+      }
+    }
+    check(programIds.size === window.FitnessRpgConfig.programs.length, "Catalogue complet");
+    window.FitnessRpgNavigation.openMobileDestination("exercises");
+    const search = document.querySelector("#exerciseSearchInput");
+    search.value = "squat";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    check(document.querySelector("#exerciseSearchResults .toggle-exercise-favorite-btn"), "Favoris dans la recherche");
+    document.querySelector("#clearExerciseSearchBtn").click();
+    check(!search.value && document.querySelector(".exercise-category-card").offsetHeight, "Retour aux catégories");
+    document.querySelector("#openCustomProgramBuilderBtn").click();
+    check(document.querySelector("#customProgramNameInput"), "Création personnalisée disponible");
+    document.querySelector("#backToExerciseCategoriesBtn").click();
+    window.FitnessRpgNavigation.goHome();
     camp.resolveOvernight();
     const portraits = document.createElement("div");
     portraits.style.cssText = "position:absolute;left:0;top:0;width:180px";
