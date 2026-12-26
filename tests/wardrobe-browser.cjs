@@ -172,6 +172,16 @@ async function exerciseWardrobe() {
       }
     }
     check(programIds.size === window.FitnessRpgConfig.programs.length, "Catalogue complet");
+    check(programIds.has("phenix-ardent"), "Le Phénix ardent est accessible dans le catalogue");
+    const phenix = window.FitnessRpgData.exercises.filter(item => item.id.startsWith("phenix_"));
+    check(phenix.length === 8, "Huit nouvelles fiches de mouvement");
+    for (const exercise of phenix) {
+      const img = new Image();
+      img.src = exercise.images.female;
+      await img.decode();
+      check(img.naturalWidth === img.naturalHeight, "Illustration du Phénix carrée");
+    }
+
     window.FitnessRpgNavigation.openMobileDestination("exercises");
     const search = document.querySelector("#exerciseSearchInput");
     search.value = "squat";

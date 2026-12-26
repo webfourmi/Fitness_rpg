@@ -144,6 +144,14 @@
     ["turkish_get_up", "sequence", "advanced", "moderate", [...lower, ...upper], { equipment: ["kettlebell"], automatic: false }],
     ["forge_farmer_carry", "carry", "intermediate", "moderate", [...lower, ...upper], { equipment: ["dumbbells"], limitedSpace: false }],
     ["heavy_bag_rounds", "cardio", "advanced", "vigorous", [...lower, ...upper], { equipment: ["punching-bag"], automatic: false, muscles: ["épaules", "tronc", "membres inférieurs"] }],
+    ["phenix_treadmill_walk", "cardio", "intermediate", "moderate", legs, { equipment: ["treadmill"], balance: "moderate", variants: ["walk", "slow_walk", "march_on_spot"] }],
+    ["phenix_bulgarian_squat", "lunge", "advanced", "moderate", lower, { equipment: ["dumbbells", "bench"], balance: "high", variants: ["forge_reverse_lunge", "reverse_lunges", "assisted_reverse_lunges"] }],
+    ["phenix_hip_thrust", "hipExtension", "intermediate", "moderate", lower, { equipment: ["dumbbells", "bench"], variants: ["single_leg_bridge_alternate", "bridge"] }],
+    ["phenix_incline_press", "push", "intermediate", "moderate", upper, { equipment: ["dumbbells", "bench"], variants: ["forge_dumbbell_bench_press", "incline_pushups", "wall_pushups"] }],
+    ["phenix_hanging_knee_raise", "trunk", "advanced", "moderate", [...core, ...upper], { equipment: ["pull-up-bar"], variants: ["dead_bug", "dead_bug_simplified"] }],
+    ["phenix_renegade_row", "pull", "advanced", "moderate", [...lower, ...upper], { equipment: ["dumbbells"], supports: ["floor"], variants: ["forge_one_arm_row", "supported_row_water_bottle"] }],
+    ["phenix_single_leg_rdl", "hinge", "advanced", "moderate", lower, { equipment: ["dumbbells"], balance: "high", variants: ["forge_romanian_deadlift", "kettlebell_deadlift"] }],
+    ["phenix_pullup", "verticalPull", "advanced", "moderate", upper, { equipment: ["pull-up-bar"], variants: ["assisted_pullups"] }],
     ["bike_acceleration", "cardio", "intermediate", "vigorous", legs, { equipment: ["bicycle"], variants: ["bike", "slow_walk"], limitedSpace: false }]
   ];
   const baseCatalogue = {

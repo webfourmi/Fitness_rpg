@@ -420,7 +420,7 @@
     if (/marche/.test(id)) return "walk";
     if (/coeur|souffle|cavalier/.test(id)) return "cardio";
     if (/sanctuaire/.test(id)) return "mobility";
-    if (/forge|bras|arenes|rempart/.test(id)) return "strength";
+    if (/forge|bras|arenes|rempart|phenix/.test(id)) return "strength";
     return null;
   }
 
@@ -449,7 +449,7 @@
       const repetitions = recent.filter(entry => entry.programId === candidate.program.id &&
         Number(entry.dayNumber) === Number(candidate.day.day)).length;
       return (liked ? 5 : 0) + goals * 2 + heroMatch * 0.5 + candidate.relevance * 0.5 +
-        (candidate.primary ? 1 : 0) - candidate.tierDistance - repetitions * 2;
+        (candidate.primary ? (candidate.program.id === "phenix-ardent" ? 9 : 1) : 0) - candidate.tierDistance - repetitions * 2;
     };
     const ranked = candidates.filter(candidate => candidate.completedThisWeek || accessible(candidate.program, sport))
       .sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek) || score(b) - score(a) ||

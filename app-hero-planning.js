@@ -87,7 +87,8 @@
       // À priorité et niveau équivalents, préférer une première séance réalisable
       // avec les contraintes réelles, sans toucher aux exercices du catalogue.
       const styles = personal.preferences(sport).styles;
-      const score = program => (program.id === "cavalier-route" && !sport.equipment.includes("bicycle") ? -2 : 0)
+      const score = program => (focus === "perte-poids" && program.id === "phenix-ardent" ? 4 : 0)
+        + (program.id === "cavalier-route" && !sport.equipment.includes("bicycle") ? -2 : 0)
         + Number(styles.includes(personal.programStyle(program.id)));
       pending.sort((a,b) => score(b) - score(a));
       const compatible = pending.find(({id}) => {
@@ -99,9 +100,13 @@
     return pending[0]?.id || available.at(-1)?.id || goal?.recommendedProgramId;
   }
 
-  function saveSettings(focus, sport, { saveSport = false, activate = true } = {}) {
+  function saveSettings(focus, sport, { saveSport = false, activate = true, explicitProgram = null } = {}) {
     const profile = State.getProfile();
-    const programId = programFor(focus, sport);
+    // Seule la sélection explicite du nouveau parcours peut remplacer le parcours
+    // personnalisé en cours ; les entrées, trophées et séances sauvegardées restent intacts.
+    const chosenPhenix = explicitProgram === "phenix-ardent" && focus === "perte-poids"
+      && sport.level === "advanced" && Programs.getProgram(explicitProgram);
+    const programId = chosenPhenix ? explicitProgram : programFor(focus, sport);
     if (!programId) return false;
     const previous = profile.heroPlanning;
     const previousSettings = {

@@ -1341,6 +1341,13 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ reset
 
   followup.appendChild(summary);
   const activeId = plan.find(([, , , source]) => source === "active-program")?.[2];
+  if (activeId === "phenix-ardent") {
+    const week = programs.getPlanningBossWeekNumber(activeId);
+    const unlocked = programs.isProgramBossUnlocked(activeId, week);
+    const boss = programs.getProgramBoss(activeId, week);
+    if (boss) summary.insertAdjacentHTML("beforeend", `<p>${render.escapeHtml(boss.title)} · ${unlocked ? "Mission à programmer séparément, à la place d’un complément." : "Après les trois séances essentielles."}</p>
+      ${unlocked ? `<button class="secondary-btn planning-program-btn" type="button" data-program-id="phenix-ardent" data-source="program-boss" data-week-number="${week}">Voir la mission du boss</button>` : ""}`);
+  }
   const repeat = activeId && programs.getRepeatWeek(activeId);
   const standardWeek = activeId && (repeat?.weekNumber || programs.getSuggestedWeekNumberForPlanItem({
     programId: activeId, source: "active-program"
@@ -1628,7 +1635,7 @@ window.FitnessRpgRender.programEmblem = function programEmblem(program) {
     "maitre-flux": "courantinterieur", "archimage-corps": "archimageducorps",
     "grand-maitre-arcanes": "grandmaitredesarcanes", "marche-aventurier": "marcheurdelaventure",
     "dragon-apprenti": "dragon_bronze", "dragon-disciple": "dragon_argent",
-    "dragon-maitre": "dragon_or", "epreuves-forge": "aciertrempe"
+    "dragon-maitre": "dragon_or", "epreuves-forge": "aciertrempe", "phenix-ardent": "phenix"
   };
   const key = emblems[program.id];
   if (!key) return program.icon || "✦";

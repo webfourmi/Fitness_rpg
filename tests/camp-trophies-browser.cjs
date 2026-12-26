@@ -32,7 +32,7 @@ async function scenario(browser,url,gender){
   await click("hall-filter","won");
   assert.match(await page.locator(".astral-panel").innerText(),/Aucun combat/);
   await click("hall-clear");await select("tier","advanced");
-  assert.equal(await page.locator('[data-hall="id"] option').count(),5);
+  assert.equal(await page.locator('[data-hall="id"] option').count(),6);
   await select("id","grand-maitre-arcanes");
   assert.match(await caption(),/Djinn/);
   await click("hall-step","-1");assert.match(await caption(),/S4/);
@@ -78,7 +78,7 @@ async function scenario(browser,url,gender){
   await proof("trophees");
   assert.equal(await page.evaluate(()=>{
     const seen=new Set(), hall=FitnessRpgTrophies;
-    for(let i=0;i<84;i++){
+    for(let i=0;i<88;i++){
       const key=hall.snapshot().key;
       const row=hall.catalog().get(key);
       const stage=document.querySelector(".astral-stage");
@@ -88,7 +88,7 @@ async function scenario(browser,url,gender){
       stage.querySelector('[data-astral="hall-step"][data-value="1"]').click();
     }
     return seen.size;
-  }),84);
+  }),88);
   await click("view","camp");await click("view","trophy");
   assert.deepEqual(await profile(),initial);
   await click("pin");

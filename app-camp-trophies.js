@@ -9,7 +9,7 @@ window.FitnessRpgTrophies = (() => {
     "eveil-heros":0, "coeur-dragon":4, "ballet-sylphes":8, "cavalier-route":12,
     "champion-arenes":16, "forge-guerrier":20, "rempart-heros":24, "sanctuaire-voyageur":28,
     "tour-mage":32, "maitre-flux":36, "archimage-corps":40, "grand-maitre-arcanes":44,
-    "marche-aventurier":48, "epreuves-forge":52, "dragon-apprenti":56, "dragon-disciple":64, "dragon-maitre":72
+    "marche-aventurier":48, "epreuves-forge":52, "dragon-apprenti":56, "dragon-disciple":64, "dragon-maitre":72, "phenix-ardent":80
   };
   const metals = {"dragon-apprenti":"Bronze","dragon-disciple":"Argent","dragon-maitre":"Or"};
   const filters = {all:"Tous",won:"Obtenus",locked:"À découvrir",pinned:"Au camp"};
@@ -40,7 +40,7 @@ window.FitnessRpgTrophies = (() => {
           }
         }
         rows.set(key,{key,id,week,boss,program,tier:config.getProgramTier(program),badge,pieces,prizes,campaign,
-          art:"assets/camp/statues/"+String(image).padStart(2,"0")+".webp"});
+          art:id==="phenix-ardent"?boss.image:"assets/camp/statues/"+String(image).padStart(2,"0")+".webp"});
       }
     }
     registry=rows;
