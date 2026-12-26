@@ -88,6 +88,7 @@ async function exerciseWardrobe() {
         "Consulter la quête ne donne aucune récompense");
     };
     const revealDay = (button) => {
+      check(button, "Une séance datée reste accessible dans le calendrier");
       const panel = button.closest('[role="tabpanel"]');
       if (panel) document.getElementById(panel.getAttribute("aria-labelledby")).click();
       check(button.getBoundingClientRect().height > 0, "Bouton de séance visible");
@@ -418,6 +419,20 @@ async function exerciseWardrobe() {
     titles().querySelector("summary").click();
     check(!titles().open, "La section Titres peut être repliée");
     window.FitnessRpgNavigation.openMobileDestination("planning");
+    check(planning.querySelector("#planningToday h2").textContent === "Repos confirmé" &&
+      !planning.querySelector('#planningToday [data-weight-plan="day"]'), "Le repos enregistré ne propose aucune séance datée");
+    // Reprendre à la semaine suivante, sans annuler le repos ni ses récompenses.
+    const advanceWeek = () => {
+      const next = state.getWeekKeys().map(key => {
+        const date = new Date(key + "T12:00:00Z");
+        date.setUTCDate(date.getUTCDate() + 7);
+        return date.toISOString().slice(0,10);
+      });
+      state.getWeekKeys = () => next;
+      state.todayKey = () => next[0];
+    };
+    advanceWeek();
+    window.FitnessRpgNavigation.openMobileDestination("planning");
     const resumeWeight = planning.querySelector('.planning-day-card [data-weight-plan="day"][data-day="1"]');
     revealDay(resumeWeight);
     resumeWeight.click();
@@ -439,6 +454,7 @@ async function exerciseWardrobe() {
     check(state.getAllEntries().filter(item => item.id === guided.id).length === 1, "Une seule entrée après double validation");
     check(state.getJournal().filter(item => item.sessionId === guided.id).length === 1, "Une seule ligne de journal");
     check(state.getProfile().totalXp === earnedXp && state.getProfile().camp.gold === earnedGold, "Récompenses de séance uniques");
+    advanceWeek();
     state.todayKey = () => state.getWeekKeys()[6];
     state.setActiveProgramId("marche-aventurier");
     state.updateSportProfile({ preferredDuration: 7, sessionsPerWeek: 3, trainingProfile: { activity: "regular" } });

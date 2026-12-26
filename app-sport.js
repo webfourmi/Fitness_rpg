@@ -3146,7 +3146,8 @@
     const lines = [
       `<strong>${Render.escapeHtml(program?.title || "Semaine type")}</strong>`,
       `${slots.essentials.length === 1 ? "Essentielle" : "Essentielles"} · ${dates(slots.essentials)}`,
-      slots.extras.length ? `${slots.extras.length === 1 ? "Facultative" : "Facultatives"} · ${dates(slots.extras)}` : "",
+      slots.extras.length ? `${slots.extras.length === 1 ? "Facultative" : "Facultatives"} · ${dates(slots.extras)}` : "Aucune facultative datée",
+      `Repos · ${dates(dayNames.map((_,index) => index).filter(index => !slots.essentials.includes(index) && !slots.extras.includes(index)))}`,
       missing ? "Pas assez de jours pour toutes les essentielles. Les autres restent accessibles sans date." : "",
       remaining ? "Créneaux insuffisants pour toutes les facultatives." : "",
       !next ? "Essentielles terminées pour cette semaine." : next.restricted ? "Adaptation suspendue par le coach."
@@ -3211,7 +3212,7 @@
         <fieldset><legend>Jours disponibles</legend>
           <div class="sport-days">${Object.entries(availabilityDays).map(([id,label]) =>
             `<label><input type="checkbox" name="sportAvailableDay" aria-label="${label}" value="${id}" ${training?.availableDays.includes(id) ? "checked" : ""}><span>${label.slice(0,2)}</span></label>`).join("")}</div>
-          <p>Sans sélection, tous les jours sont possibles.</p>
+          <p>Les jours non cochés sont des jours de repos. Sans sélection, tous les jours sont possibles.</p>
         </fieldset>
         <div class="sport-preview">
           <span class="eyebrow">Semaine type</span>

@@ -1685,6 +1685,7 @@ window.FitnessRpgExercises.validateExercise = function validateExercise(exercise
     sportId: exercise.categoryId,
     sportTitle: category?.title || "Exercice",
     exerciseId: exercise.id,
+    ...(options.planningSource === "weight-optional" && { planningSource: options.planningSource }),
     title: exercise.title,
     amount,
     unit: exercise.unit,
@@ -2141,7 +2142,7 @@ window.FitnessRpgExercises.runTimer = function runTimer(options = {}) {
   const savedTimer = window.FitnessRpgState?.getActiveTimerSession?.();
   const isSameTimer = savedTimer?.exerciseId === exercise.id
     && savedTimer.durationSeconds === seconds
-    && ["kind", "programId", "sessionId", "exerciseKey", "stepIndex", "amount", "distanceKm"]
+    && ["kind", "programId", "sessionId", "exerciseKey", "stepIndex", "amount", "distanceKm", "planningSource"]
       .every((field) => (savedTimer.context?.[field] ?? null) === (context[field] ?? null));
   if (isSameTimer && document.querySelector("#exerciseTimerOverlay")?.classList.contains("hidden")) {
     window.FitnessRpgExercises.showTimerSession(savedTimer);
@@ -2276,6 +2277,7 @@ window.FitnessRpgExercises.validateActiveTimer = function validateActiveTimer() 
     amount: context.amount,
     distanceKm: context.distanceKm,
     durationSeconds: timerElapsedSeconds,
+    planningSource: context.planningSource,
     sessionId: timerSession.id
   });
   window.FitnessRpgExercises.stopTimer();
