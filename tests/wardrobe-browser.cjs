@@ -206,6 +206,11 @@ async function exerciseWardrobe() {
     window.FitnessRpgNavigation.openMobileDestination("goal");
     const goalList = document.querySelector("#goalChoiceList");
     check(goalList.textContent.includes("Tour du Mage") && goalList.textContent.includes("Prochaine étape"), "Parcours Pilates");
+    check(goalList.querySelectorAll(".goal-choice-card").length === window.FitnessRpgConfig.goals.length &&
+      goalList.querySelectorAll('.choose-goal-btn[aria-pressed="true"]').length === 1 &&
+      goalList.querySelector('.choose-goal-btn[aria-pressed="true"]').dataset.goalId === "pilates",
+      "Tous les objectifs et sélection explicite");
+
     state.profile.camp.claims[JSON.stringify(["campaign", "tour-mage"])] = true;
     render.renderGoalPage();
     check(state.getRecommendedProgram().id === "maitre-flux", "Recommandation après Tour du Mage");
@@ -214,6 +219,47 @@ async function exerciseWardrobe() {
     check(catalog.open && catalog.querySelectorAll("[data-program-id]").length === 18, "Catalogue des dix-huit programmes");
     catalog.querySelector('[data-program-id="cavalier-route"]').click();
     check(document.querySelector("#programDetail").dataset.programId === "cavalier-route", "Ouvrir un programme depuis le catalogue");
+    for (const [page, selector, card] of [
+      ["badges", "#badgeCarouselTrack", ".badge-card"],
+      ["familiars", "#familiarCarouselTrack", ".familiar-card"]
+    ]) {
+      window.FitnessRpgNavigation.openMobileDestination(page);
+      const track = document.querySelector(selector);
+      check(track && track.querySelector(card), "Collection accessible " + page);
+      check([...track.querySelectorAll(card)].every(node => node.getBoundingClientRect().width <= track.clientWidth),
+        "Fiches entièrement visibles dans leur colonne " + page);
+      if (page === "badges") {
+        check(track.querySelectorAll(card).length === window.FitnessRpgProgress.getBadgeStatusList().length &&
+          [...track.querySelectorAll(".locked")].every(node => node.disabled), "Trophées complets et verrouillage conservé");
+      } else {
+        check(document.querySelector("[data-open-refuge]"), "Accès au refuge depuis la collection");
+      }
+    }
+    window.FitnessRpgNavigation.openMobileDestination("backup");
+    const backup = window.FitnessRpgBackup;
+    const restoreButton = document.querySelector("#restoreBackupButton");
+    check(restoreButton.disabled && !document.querySelector("#exportBackupButton").disabled, "Export accessible et restauration protégée");
+    const savedRecords = JSON.stringify(backup.collectRecords());
+    const fileInput = document.querySelector("#backupFileInput");
+    const selectBackup = async (json, expected) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([json],"recette-phase7.json",{type:"application/json"}));
+      fileInput.files = transfer.files;
+      fileInput.dispatchEvent(new Event("change",{bubbles:true}));
+      for (let i=0; i<100 && backup.importStatus.type === "loading"; i++) await new Promise(resolve=>setTimeout(resolve,25));
+      check(backup.importStatus.type === expected, "Validation du fichier " + expected);
+    };
+    await selectBackup("{invalide", "error");
+    check(restoreButton.disabled, "Fichier incorrect rejeté");
+    await selectBackup(JSON.stringify(backup.buildBackup()), "success");
+    check(!restoreButton.disabled && !document.querySelector("#backupPreview").classList.contains("hidden"), "Aperçu de restauration valide");
+    document.querySelector("#clearBackupSelectionButton").click();
+    check(restoreButton.disabled && JSON.stringify(backup.collectRecords()) === savedRecords, "Annulation sans modification des données");
+    window.FitnessRpgNavigation.openMobileDestination("music");
+    check(document.querySelector("#audioFileInput").accept === "audio/*" &&
+      document.querySelector("#audioPlayer").controls &&
+      document.querySelector("#pulseMusicButton") && document.querySelector("#stopMusicButton"),
+      "Commandes audio existantes accessibles");
     window.FitnessRpgNavigation.openMobileDestination("programs");
     for (const [program, name, art] of [
       ["ballet-sylphes", "Ruban des Sylphes", "ribbon"],

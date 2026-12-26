@@ -884,14 +884,14 @@ window.FitnessRpgRender.renderTodayCard = function renderTodayCard() {
       card.dataset.goalId = goal.id;
   
       card.innerHTML = `
-        <div class="goal-icon">${goal.icon}</div>
+        <div class="goal-icon" aria-hidden="true">${program ? window.FitnessRpgRender.programEmblem(program) : goal.icon}</div>
         <div>
           <h2>${goal.title}</h2>
           <p>${goal.rhythm}</p>
           <p class="goal-program">
             ${program ? `Programme conseillé · <strong>${program.title}</strong>` : "Parcours terminés"}
           </p>
-         <button class="primary-btn choose-goal-btn" type="button" data-goal-id="${goal.id}">
+         <button class="primary-btn choose-goal-btn" type="button" data-goal-id="${goal.id}" aria-pressed="${goal.id === selectedGoalId}">
             ${goal.id === selectedGoalId ? "Objectif actuel" : "Choisir cet objectif"}
          </button>
         </div>
@@ -921,7 +921,7 @@ window.FitnessRpgRender.renderTodayCard = function renderTodayCard() {
       </li>`).join("")}</ul>
     </section>`).join("");
     const panel = document.createElement("section");
-    panel.className = "goal-choice-list";
+    panel.className = "goal-paths";
     panel.innerHTML = `<h2>Parcours pour ${escape(config.getGoalById(selectedGoalId)?.title || "ton objectif")}</h2>
       ${routes}
       <details class="card goal-route"><summary>Tous les programmes (${config.programs.length})</summary>${catalog}</details>`;
@@ -2340,8 +2340,7 @@ const unlockedBadges = badges.filter((badge) => badge.unlocked);
 
   if (summary) {
     summary.innerHTML = `
-      <p class="eyebrow">🏅 Salle des trophées</p>
-      <h2>${unlockedCount}/${totalCount} badge${totalCount > 1 ? "s" : ""} débloqué${unlockedCount > 1 ? "s" : ""}</h2>
+      <h2>${unlockedCount}/${totalCount} badge${totalCount > 1 ? "s" : ""} débloqué${totalCount > 1 ? "s" : ""}</h2>
       <p>
         Les badges gagnés apparaissent ici sous forme d’images.
         Touche un badge débloqué pour le voir en grand.
@@ -2396,7 +2395,7 @@ const unlockedBadges = badges.filter((badge) => badge.unlocked);
                 />
               `
               : `
-                <span class="badge-locked-sigil">🔒</span>
+                <span class="badge-locked-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v4"/></svg></span>
               `
           }
         </div>
@@ -3924,9 +3923,8 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
     : null;
 
   summary.innerHTML = `
-    <p class="eyebrow">🐾 Ménagerie du héros</p>
-    <button class="secondary-btn" data-open-refuge="" type="button">Le Refuge des familiers</button>
     <h2>${unlockedCount} / ${totalCount} familiers découverts</h2>
+    <button class="secondary-btn" data-open-refuge="" type="button">Le Refuge des familiers</button>
     ${activeFamiliar ? `
       <div class="familiar-active-summary">
         ${window.FitnessRpgCampRefuge?.supports(activeFamiliar.id)

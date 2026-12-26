@@ -6101,34 +6101,47 @@ button .btn-icon {
 
 .goal-choice-card {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 9px;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
-  cursor: pointer;
-  padding: 10px;
+  padding: 13px;
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
 }
-
+.goal-choice-card h2, .goal-paths h2, .goal-route h3 {
+  font-family: Guilde, serif;
+  color: var(--guild-gold);
+}
+.goal-choice-card h2 { font-size: 1.24rem; line-height: 1.15; margin: 0 0 5px; }
+.goal-choice-card p { margin: 4px 0; }
 .goal-choice-card.selected {
-  border-color: var(--accent);
-  background:
-    linear-gradient(180deg, var(--accent-soft), rgba(18, 22, 40, 0.92));
+  border-color: var(--guild-gold);
+  background: linear-gradient(145deg, #332c25, #101c30 70%);
+  box-shadow: inset 0 0 0 1px #e6b96b55, var(--guild-frame);
 }
-
+.goal-choice-card.selected .choose-goal-btn { color: #ffe2a5; background: #31291c; border-color: #bd9856; }
+.goal-paths { display: grid; gap: 10px; grid-column: 1 / -1; min-width: 0; }
+.goal-paths h2 { margin: 12px 0 0; }
 .goal-route { min-width: 0; }
+.goal-route.card { border-color: var(--guild-edge); background: var(--guild-panel); box-shadow: var(--guild-frame); }
 .goal-route summary { cursor: pointer; padding-block: .6rem; }
 .goal-route li { margin-block: .65rem; }
 .goal-route li small { display: block; margin-top: .2rem; }
 .goal-route button { text-align: left; min-height: 44px; }
 
 .goal-icon {
-  width: 44px;
-  height: 44px;
+  width: 66px;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid var(--guild-edge);
+  border-radius: 12px;
   background: var(--accent-soft);
   font-size: 1.3rem;
 }
+.goal-icon .program-emblem { width: 100%; height: 100%; object-fit: cover; }
 
 .goal-program {
   margin-top: var(--space-sm);
@@ -6137,6 +6150,8 @@ button .btn-icon {
 
 .choose-goal-btn {
   margin-top: var(--space-sm);
+  min-height: 44px;
+  width: 100%;
 }
 
 .planning-header,
@@ -6717,6 +6732,28 @@ button .btn-icon {
 .progression-banner { --chronicle-art: url("assets/guilde/salle.webp"); }
 .statistics-banner { --chronicle-art: url("assets/camp/victoire.webp"); }
 .weight-banner { --chronicle-art: url("assets/guilde/grimoire.webp"); background-position: center, right 68%; }
+.hero-banner { --chronicle-art: url("assets/guilde/salle.webp"); }
+.goal-banner { --chronicle-art: url("assets/camp/victoire.webp"); }
+.sport-banner { --chronicle-art: url("assets/guilde/arsenal.webp"); }
+.trophy-banner { --chronicle-art: url("assets/camp/victoire.webp"); background-position: center, left 46%; }
+.familiar-banner { --chronicle-art: url("assets/camp/atelier.webp"); background-position: center, right 62%; }
+.backup-banner { --chronicle-art: url("assets/guilde/grimoire.webp"); }
+.music-banner { --chronicle-art: url("assets/camp/camp.webp"); }
+:is(.hero-menu-card,.music-panel,.badge-collection-summary,.familiar-collection-summary,.backup-current-card,.backup-import-card,.backup-safety-card) {
+  border-color: var(--guild-edge);
+  background: var(--guild-panel);
+  box-shadow: var(--guild-frame);
+}
+.hero-menu-card h2, .backup-card-heading h2, .backup-summary-heading h2 { font-family: Guilde, serif; color: var(--guild-gold); }
+.hero-menu-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 9px; }
+.hero-menu-actions button { min-height: 48px; }
+.hero-menu-warning { margin: 10px 0 0; font-size: .79rem; }
+.music-panel { display: grid; gap: 12px; }
+.music-panel label { font-weight: 750; color: var(--guild-gold); }
+.music-panel :is(input,audio) { width: 100%; min-width: 0; }
+.music-panel input { color: var(--text); font-size: .85rem; }
+.music-actions button { flex: 1 1 100px; min-height: 44px; }
+.music-panel #musicStatus { margin: 0; }
 .chronicle-banner-copy { max-width: 88%; min-width: 0; text-shadow: 0 2px 6px #000; }
 .page-header .chronicle-header h1, .page-header.chronicle-header h1 { font: 700 clamp(1.7rem, 6vw, 2.45rem)/1.08 Guilde, serif; color: #fff1d1; margin: 4px 0; }
 .chronicle-header .chronicle-banner-copy > p:not(.guild-kicker) { color: #e4e9f1; font-size: .82rem; margin: 0; }
@@ -7432,6 +7469,7 @@ audio {
   gap: 8px;
 }
 
+.backup-file-picker:focus-within { outline: 2px solid var(--guild-gold); outline-offset: 3px; }
 .backup-file-picker input {
   position: absolute;
   width: 1px;
@@ -7614,7 +7652,7 @@ audio {
   appearance: none;
   border: 0;
 
-  flex: 0 0 min(74vw, 250px);
+  flex: 0 0 min(100%, 250px);
   scroll-snap-align: center;
 
   display: grid;
@@ -7626,7 +7664,7 @@ audio {
 
   background:
     radial-gradient(circle at top, rgba(240, 184, 79, 0.18), transparent 48%),
-    rgba(20, 16, 12, 0.92);
+    #101b2c;
 
   color: var(--text);
   text-align: center;
@@ -7652,9 +7690,12 @@ audio {
 }
 
 .badge-card.locked {
-  opacity: 0.58;
+  opacity: 1;
+  background: #101b2c;
   cursor: default;
 }
+.badge-card.locked strong { color: #d7dce5; }
+.badge-card.locked .badge-card-status { color: #d7dce5; }
 
 .badge-card:disabled {
   pointer-events: none;
@@ -7709,6 +7750,7 @@ audio {
   font-size: 2.4rem;
 }
 
+.badge-locked-sigil svg { width: 38%; max-width: 64px; }
 .badge-card strong {
   color: var(--accent-strong);
   font-size: 0.82rem;
@@ -7881,19 +7923,25 @@ audio {
 
 @media (max-width: 420px) {
   .badge-carousel-shell {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px 12px;
   }
 
+  .badge-carousel-track { grid-row: 2; grid-column: 1 / -1; }
   .badge-carousel-btn {
-    width: 34px;
-    min-width: 34px;
-    height: 52px;
+    grid-row: 1;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
     font-size: 1.7rem;
   }
+  .badge-carousel-btn[data-direction="-1"] { grid-column: 1; }
+  .badge-carousel-btn[data-direction="1"] { grid-column: 2; }
+
+  .badge-image-frame { max-width: 220px; justify-self: center; }
 
   .badge-card {
-    flex-basis: min(78vw, 245px);
+    flex-basis: min(100%, 290px);
     padding: 7px;
     border-radius: 16px;
   }
@@ -8737,7 +8785,7 @@ body.level-up-active .hero-image-frame {
   border: 0;
   cursor: pointer;
 
-  flex: 0 0 min(74vw, 250px);
+  flex: 0 0 min(100%, 250px);
   scroll-snap-align: center;
 
   display: grid;
@@ -8749,7 +8797,7 @@ body.level-up-active .hero-image-frame {
 
   background:
     radial-gradient(circle at top, rgba(240, 184, 79, 0.18), transparent 48%),
-    rgba(20, 16, 12, 0.92);
+    #101b2c;
 
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.28),
@@ -8822,19 +8870,25 @@ body.level-up-active .hero-image-frame {
 
 @media (max-width: 420px) {
   .familiar-carousel-shell {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px 12px;
   }
 
+  .familiar-carousel-track { grid-row: 2; grid-column: 1 / -1; }
   .familiar-carousel-btn {
-    width: 34px;
-    min-width: 34px;
-    height: 52px;
+    grid-row: 1;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
     font-size: 1.7rem;
   }
+  .familiar-carousel-btn[data-direction="-1"] { grid-column: 1; }
+  .familiar-carousel-btn[data-direction="1"] { grid-column: 2; }
+
+  .familiar-image-frame { max-width: 220px; justify-self: center; }
 
   .familiar-card {
-    flex-basis: min(78vw, 245px);
+    flex-basis: min(100%, 290px);
     padding: 7px;
     border-radius: 16px;
   }
@@ -10945,9 +10999,9 @@ body[data-page="hero-setup"] .app-page {
   .statistics-chart { min-width:520px; }
   .statistics-scroll-note { display:block; }
   .statistics-compact-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .backup-summary-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-  .backup-summary-grid li { padding:7px 4px; text-align:center; }
-  .backup-summary-grid span { font-size:.58rem; }
+  .backup-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .backup-summary-grid li { padding:9px 7px; text-align:center; }
+  .backup-summary-grid span { font-size:.75rem; }
   .backup-summary-grid strong { font-size:.82rem; }
   .backup-current-card .primary-btn,.backup-file-picker,.backup-restore-actions button { min-height:50px; }
 }

@@ -3187,9 +3187,12 @@
     const detail = (title, hint, body, id = "") => `<details class="sport-equipment-details" ${id ? `id="${id}"` : ""}>
       <summary>${title}${hint ? `<span id="${hint}"></span>` : ""}</summary><div class="sport-detail-body">${body}</div></details>`;
     panel.innerHTML = `
-      <div class="sport-profile-heading">
-        <h1 id="sportSettingsTitle">Mon entraînement</h1>
-        <button type="button" class="ghost-btn" data-mobile-destination="${active ? "planning" : "hero-menu"}">${active ? "Retour au planning" : "Retour au héros"}</button>
+      <div class="sport-profile-heading chronicle-header sport-banner">
+        <div class="chronicle-banner-copy">
+          <p class="guild-kicker">La voie du héros</p>
+          <h1 id="sportSettingsTitle">Mon entraînement</h1>
+        </div>
+        <button type="button" class="secondary-btn" data-mobile-destination="${active ? "planning" : "hero-menu"}">${active ? "Retour au planning" : "Retour au héros"}</button>
       </div>
       ${active ? "" : `<label class="sport-check"><input type="checkbox" id="sportUsePlan">Activer le planning personnalisé</label>`}
       <div class="sport-profile-grid sport-basics">
