@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le Camp des Légendes • Fitness RPG</title>
+<link rel="stylesheet" href="camp.css">
+</head>
+<body>
+<main id="stage">
+  <header>
+    <div class="top">
+      <button id="back" data-act="about" aria-label="Mode d’emploi">?</button>
+      <span class="demo">Fitness RPG · Démo</span>
+      <button id="purse" data-go="shop" aria-label="Boutique"><span class="coin">◆</span> <span id="gold"></span> PO</button>
+    </div>
+    <h1 id="title" tabindex="-1">Le Camp des Légendes</h1>
+    <div class="flourish" aria-hidden="true">◆</div>
+  </header>
+  <div id="view"></div>
+  <nav aria-label="Lieux du campement"></nav>
+</main>
+<dialog id="dialog" aria-labelledby="question">
+  <h2 id="question"></h2>
+  <div id="detail"></div>
+  <div class="actions"><button data-act="cancel">Fermer</button><button class="primary" id="accept" data-act="accept">Confirmer</button></div>
+</dialog>
+<div id="notice" role="status"></div>
+<noscript>Ouvre ce fichier dans un navigateur avec JavaScript activé.</noscript>
+<script src="portrait.js"></script>
+<script src="rules.js"></script>
+<script src="camp.js"></script>
+</body></html>
