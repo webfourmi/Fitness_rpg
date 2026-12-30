@@ -234,127 +234,15 @@
     return amount >= (exercise.min || 1) ? { exercise, amount, seconds: Math.round(amount * rate) } : null;
   }
 
-  function render(summary, grid, optionalSection, campaign) {
+  // Older weight-loss profiles retain their campaign and adapter, but share
+  // the exact same calendar and card renderer as all other programs.
+  function render(summary,grid,optionalSection,campaign) {
     if (!enabled()) return false;
-    const sport = State.getSportProfile();
-    const advice = window.FitnessRpgSport.getTrainingRecommendation(sport);
-    const stage = currentStage();
-    const week = campaignWeek(stage.id);
-    if (campaign) Object.assign(campaign, { id: stage.id, weekNumber: week });
-    const program = Programs.getProgram(stage.id);
-    const days = Programs.getProgramDaysForWeek(stage.id, week).filter((day) => !day.optional).slice(0, 3);
-    const completed = Programs.getCompletedProgramWeekDays(stage.id, week);
-    const repeat = Programs.getRepeatWeek(stage.id);
-    const boss = Programs.getProgramBoss(stage.id, week);
-    const bossDone = Programs.getProgramProgressDetails(stage.id).weeks
-      .find((item) => item.weekNumber === week)?.boss?.defeated;
-    const coachAdjustment = window.FitnessRpgAdaptiveCoach?.adjustment();
-    const blocked = advice?.mode === "professional-review" || coachAdjustment?.blocked;
-    const minutes = advice?.initialMinutes ?? sport.preferredDuration;
-    const hero = window.FitnessRpgHeroPlanning;
-    const optionalTarget = window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2;
-    const weeklyCapacity = minutes * (Math.min(3, sport.sessionsPerWeek || 3) + optionalTarget);
-    const campaignComplete = Programs.getProgramProgressDetails(stage.id).campaignComplete;
-    const target = campaignComplete ? Math.min(300, Math.max(150, weeklyCapacity))
-      : stage.minutes[Math.min(week - 1, 3)];
-    const goalMinutes = Math.min(target, weeklyCapacity);
-    const keys = State.getWeekKeys();
-    const history = hero.weeklyHistory(keys);
-    const restToday = hero.declaredRest(State.todayKey());
-    const completedByDay = new Map();
-    const recordedOptional = new Map();
-    for (const entry of State.getAllEntries()) {
-      const index = keys.indexOf(State.getEntryDateKey(entry));
-      if (index < 0) continue;
-      if (entry.type === "program" && entry.programId === stage.id) {
-        const pos = Programs.getProgramEntryPosition(entry);
-        const day = days.find(day => Number(day.day) === pos.dayNumber);
-        if (pos.weekNumber === week && day) completedByDay.set(index, day);
-      }
-      if (entry.type === "exercise" && ["weight-optional", "hero-optional"].includes(entry.planningSource)) {
-        recordedOptional.set(index, [...(recordedOptional.get(index) || []), entry]);
-      }
-    }
-    const pending = days.filter(day => repeat ? Number(day.day) >= Number(repeat.nextDay) : !completed.has(Number(day.day)));
-    const optionalDoneIds = new Set([...recordedOptional.values()].flat().map(entry => entry.exerciseId));
-    const optional = ["slow_walk", "hip_circles"].filter(id => !optionalDoneIds.has(id))
-      .map(id => complement(id, sport)).filter(Boolean);
-    const optionalUsed = [...history.optional, ...history.boss];
-    const essentialTarget = Math.min(3, sport.sessionsPerWeek || 3);
-    const essentialRemaining = Math.max(0, essentialTarget - history.essential.length);
-    const forecast = blocked ? [] : hero.upcomingEssentials(stage.id, week, essentialRemaining - pending.length);
-    const expectedOptional = Math.max(0, optionalTarget - optionalUsed.length);
-    const availableOptional = optional.slice(0, expectedOptional);
-    const slots = hero.sessionSlots(sport, {
-      essentialCount: blocked ? 0 : pending.length + forecast.length,
-      optionalCount: availableOptional.length,
-      essentialUsed: history.essential,
-      optionalUsed,
-      used: history.used,
-      blocked: hero.calendarBlocked(keys)
-    });
-    const optionalButton = ({ exercise, seconds }) => `<button type="button" class="secondary-btn"
-      data-weight-plan="complement" data-exercise="${exercise.id}" ${restToday ? "disabled" : ""}>Démarrer ${Render.escapeHtml(exercise.title)} ·
-      ${(seconds / 60).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} min</button>`;
-    if (optionalSection) {
-      optionalSection.innerHTML = availableOptional.slice(0, slots.extras.length).map((item, index) =>
-        `<div data-optional-date="${keys[slots.extras[index]]}">${optionalButton(item)}</div>`).join("");
-    }
-    const essentialCard = day => {
-      const dose = adaptWorkout(stage.id, day, { dayNumber: Number(day.day), sport });
-      const strength = dose.exercises.some(item => ["squat", "push"].includes(Adaptation.getMetadata(item.exerciseId)?.family));
-      const canStart = dose.exercises.length && !restToday && (repeat ? Number(day.day) === repeat.nextDay : !completed.has(Number(day.day)));
-      return `<h2>${day.title}</h2><p>Essentielle · ${dose.exercises.length
-        ? `jusqu’à ${Math.round(dose.minutes * 10) / 10} min, fractionnables${strength ? " · renforcement" : ""}` : "à adapter"}.</p>
-        ${Render.planningActionsHtml(action => `data-weight-plan="${action === "start" ? "day" : action}" data-day="${day.day}"`, { canStart })}`;
-    };
-    const withoutSlot = pending.slice(slots.essentials.length).map(essentialCard).join("")
-      + availableOptional.slice(slots.extras.length).map(item => `<p>Facultatif · ${Render.escapeHtml(item.exercise.title)}</p>${optionalButton(item)}`).join("");
-    const unlocked = boss && !blocked && !repeat && Programs.isProgramBossUnlocked(stage.id, week);
-
-    summary.innerHTML = `
-      <div class="planning-compact-header">
-        <span class="eyebrow">Objectif Perte de poids</span>
-        <strong>${stage.label} · ${program.title} · Semaine ${week}</strong>
-      </div>
-       ${hero.weekQuotaHtml({ history, slots, essentialTarget, optionalTarget, sport, weekKeys: keys, program, blocked })}
-      ${!blocked && pending.length + forecast.length < essentialRemaining
-        ? "<p>Le programme ne contient plus assez de séances essentielles non validées à cette étape. Termine le boss requis ou choisis de recommencer la semaine.</p>" : ""}
-      <details id="weightPlanningInfo" ${blocked || coachAdjustment?.paused.length || summary.querySelector?.("#weightPlanningInfo")?.open ? "open" : ""}>
-        <summary>Informations et conseils</summary>
-        ${window.FitnessRpgSport.trainingRecommendationHtml(sport)}
-        ${window.FitnessRpgAdaptiveCoach?.planningHtml() || ""}
-        <p>${recordedMinutes()} min d’endurance cette semaine${blocked ? "" : ` · repère souple ${goalMinutes} min`}. Le repère à long terme est de 150 à 300 min d’endurance modérée par semaine, selon ta tolérance. Les minutes des séances guidées sont estimées.</p>
-        <p>Les trois séances essentielles peuvent s’étaler sur plusieurs semaines. Les compléments et le total de minutes restent facultatifs.</p>
-        <button class="secondary-btn" type="button" data-mobile-destination="hero-menu">Ouvrir le profil sportif</button>
-      </details>
-      ${window.FitnessRpgWeightDashboard?.measuresHtml() || ""}
-      ${window.FitnessRpgWeightDashboard?.html() || ""}
-      ${!blocked && availableOptional.length < expectedOptional ? "<p>Pas assez de compléments compatibles pour atteindre ton quota cette semaine.</p>" : ""}
-      ${withoutSlot ? `<details><summary>Séances sans créneau</summary><p>Elles restent accessibles pour une prochaine semaine.</p>${withoutSlot}</details>` : ""}
-      ${boss ? `<p>${Render.escapeHtml(boss.title)} · ${bossDone ? "Boss vaincu" : unlocked ? "Boss débloqué" : "Boss après les trois séances essentielles"}. Mission sans créneau imposé.</p>` : ""}
-      ${unlocked && !bossDone ? '<button class="secondary-btn" type="button" data-weight-plan="boss">Choisir la mission</button>' : ""}
-
-      ${!blocked && !repeat && days.every((day) => completed.has(Number(day.day)))
-        ? '<button class="secondary-btn" type="button" data-weight-plan="repeat">Recommencer cette semaine</button>' : ""}
-      <details><summary>Saisir une activité extérieure</summary>${activityFormHtml()}</details>
-    `;
-
-    grid.innerHTML = labels.map((label, index) => {
-      const position = slots.essentials.indexOf(index);
-      const day = pending[position];
-      const next = position >= pending.length ? forecast[position - pending.length] : null;
-      const extra = availableOptional[slots.extras.indexOf(index)];
-      const done = completedByDay.get(index);
-      const content = [
-        done ? `<h2>${Render.escapeHtml(done.title)}</h2><p>Essentielle · Séance validée</p>` : "",
-        day ? essentialCard(day) : "",
-        next ? hero.upcomingEssentialHtml(next) : "",
-        extra ? `<h2>${Render.escapeHtml(extra.exercise.title)}</h2><p>Facultatif · Complément</p>${optionalButton(extra)}` : "",
-        ...(recordedOptional.get(index) || []).map(entry => `<h2>${Render.escapeHtml(entry.title)}</h2><p>Facultatif · Séance validée</p>`)
-      ].join("") || hero.emptyDayHtml(keys[index], index, history, sport, keys, blocked);
-      return `<article class="planning-day-card card${keys[index] === State.todayKey() ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong></div>${content}</article>`;
-    }).join("");
+    const model = Programs.getPlanningCalendar({personalized:true});
+    if (campaign) Object.assign(campaign,{id:model.programId,weekNumber:model.weekNumber});
+    const optional = optionalSection || {};
+    Render.renderSharedPlanning(summary,grid,optional,model);
+    if (!optionalSection) summary.innerHTML = Render.planningEnduranceHtml() + optional.innerHTML + summary.innerHTML;
     return true;
   }
 
