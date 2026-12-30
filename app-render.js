@@ -1304,11 +1304,15 @@ window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ reset
   grid.replaceChildren();
   followup.innerHTML = render.planningEnduranceHtml();
   const summary = document.createElement("div");
+  const quota = guild ? null : document.querySelector("#planningWeekQuota");
+  if (quota) { quota.replaceChildren(); quota.hidden = true; }
 
   if (personalized) {
     if (state.getSportProfile().lastUpdatedAt && !hero.render(summary, grid, optional, guild)) {
       weight.render(summary, grid, optional, guild);
     }
+    const weeklyQuota = summary.querySelector("[data-planning-week-quota]");
+    if (quota && weeklyQuota) { quota.appendChild(weeklyQuota); quota.hidden = false; }
     followup.appendChild(summary);
     if (guild) return grid.children[weekKeys.indexOf(todayKey)];
     render.renderPlanningDays(grid, optional, weekKeys, todayKey);
