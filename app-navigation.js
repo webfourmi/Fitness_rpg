@@ -1109,11 +1109,11 @@ window.FitnessRpgNavigation.handlePlanningClick = function handlePlanningClick(e
   const sessionButton = target.closest("[data-planning-action]");
   if (sessionButton) {
     window.FitnessRpgNavigation.stopEvent(event);
-    const { programId, source, weekNumber, dayNumber, dateKey, index, planningAction, scheduled } = sessionButton.dataset;
+    const { programId, source, weekNumber, dayNumber, dateKey, index, planningAction, scheduled, forecast } = sessionButton.dataset;
     window.FitnessRpgPrograms.openPlanningProgram({
       programId, weekNumber: Number(weekNumber), dayNumber: Number(dayNumber),
       planningDateKey: dateKey, planningSource: source, planningIndex: Number(index),
-      start: planningAction === "start", scheduled: scheduled === "true"
+      start: planningAction === "start", scheduled: scheduled === "true", forecast: forecast === "true"
     });
     return true;
   }
