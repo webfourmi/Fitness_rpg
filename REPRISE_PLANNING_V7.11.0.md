@@ -24,3 +24,6 @@ Le test Chrome compare les identités réelles et les dates en passant de person
 
 ### Recette GitHub, phase 1
 PR #87 brouillon, tête `12d4af361dac916a601071f68ef7fbb080f1fb04` ; run [52858482507](https://github.com/webfourmi/Fitness_rpg/actions/runs/52858482507) : syntaxe OK, 305/306 tests Node OK (images comprises). Le test Cœur du Dragon pilotait l'ancien `getTodayPlanIndex` : il simule désormais des dates réelles, vérifie les identités exactes des deux compléments, le boss débloqué hors calendrier et leur navigation. Test ciblé local réussi. Relancer la CI complète sur la nouvelle tête avant fusion.
+
+### Recette GitHub, phase 2
+Tête `f04f85e1b338962666852d4f6caf5cff10c5a72d`, run [52858729557](https://github.com/webfourmi/Fitness_rpg/actions/runs/52858729557) : **306/306 tests Node réussis**, syntaxe OK. Le premier scénario Chrome signalait les sélecteurs de l'ancien mode Perte de poids, puis l'inspection a révélé l'absence du panneau d'informations et conseils historique. Restauré en suivi séparé (conseil, adaptation, endurance, mesures, suivi et activités extérieures), sans deuxième moteur de planning. Les tests de vestiaire utilisent maintenant les actions communes, vérifient les séances facultatives nommées des deux modes, l'aperçu dans la fiche programme et le démarrage après récupération. 70 tests ciblés réussis après restauration.
