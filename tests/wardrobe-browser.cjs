@@ -373,12 +373,13 @@ async function exerciseWardrobe() {
       "Le parcours Perte de poids existant reste accessible");
     checkCalendar();
     checkGuild();
-    check(planning.querySelectorAll('[data-weight-plan="day"]').length === 3, "Trois séances essentielles ouvertes");
+    check(planning.querySelectorAll('[data-planning-action="start"][data-source="active-program"]').length === 3, "Trois séances essentielles ouvertes");
     document.querySelector("#weightActivityMinutes").value = "12";
     document.querySelector('[data-weight-plan="log"]').click();
     check(document.querySelector("#planningFollowup").textContent.includes("12 min d’endurance"), "Minutes externes reportées");
-    const weightStart = planning.querySelector('.planning-day-card [data-weight-plan="day"][data-day="1"]');
+    const weightStart = planning.querySelector('.planning-day-card [data-planning-action="start"][data-source="active-program"][data-day-number="1"]');
     revealDay(weightStart);
+    window.FitnessRpgHeroPlanning.saveRecovery("ready");
     weightStart.click();
     check(state.getActiveProgramSession()?.weightPlanningWorkout, "Ouverture d’une séance adaptée du planning");
     check(state.loadActiveProgramSession()?.adaptedExercises.length, "Séance adaptée conservée à la reprise");
@@ -431,7 +432,7 @@ async function exerciseWardrobe() {
     check(!titles().open, "La section Titres peut être repliée");
     window.FitnessRpgNavigation.openMobileDestination("planning");
     check(planning.querySelector("#planningToday h2").textContent === "Repos confirmé" &&
-      !planning.querySelector('#planningToday [data-weight-plan="day"]'), "Le repos enregistré ne propose aucune séance datée");
+      !planning.querySelector('#planningToday [data-planning-action="start"][data-source="active-program"]'), "Le repos enregistré ne propose aucune séance datée");
     // Reprendre à la semaine suivante, sans annuler le repos ni ses récompenses.
     const advanceWeek = () => {
       const next = state.getWeekKeys().map(key => {
@@ -444,8 +445,9 @@ async function exerciseWardrobe() {
     };
     advanceWeek();
     window.FitnessRpgNavigation.openMobileDestination("planning");
-    const resumeWeight = planning.querySelector('.planning-day-card [data-weight-plan="day"][data-day="1"]');
+    const resumeWeight = planning.querySelector('.planning-day-card [data-planning-action="start"][data-source="active-program"][data-day-number="1"]');
     revealDay(resumeWeight);
+    window.FitnessRpgHeroPlanning.saveRecovery("ready");
     resumeWeight.click();
     const guided = state.getActiveProgramSession();
     checkNavigation("Barre mobile visible pendant la séance guidée");
@@ -474,7 +476,7 @@ async function exerciseWardrobe() {
     check(state.getPage() === "sport-settings", "Les paramètres s’ouvrent sur une page dédiée");
     document.querySelector("#heroPlanningFocus").value = "endurance";
     document.querySelector("#saveSportProfileButton").click();
-    check(document.querySelector("#planningFollowup").textContent.includes("Marche de l’aventurier"), "Programme principal préservé");
+    check(document.querySelector("#planningWeekQuota").textContent.includes("Marche de l’aventurier"), "Programme principal préservé");
     const originalGoal = state.getGoalId();
     document.querySelector('[data-hero-plan="edit-profile"]').click();
     const priority = document.querySelector("#heroPlanningFocus");
@@ -506,7 +508,12 @@ async function exerciseWardrobe() {
     const options = [...planning.querySelectorAll('.planning-day-card [data-hero-plan="day"][data-optional-program]')];
     check(options.length === 2, "Deux séances facultatives du catalogue dans le calendrier");
     check(options.every(button => programs.getProgramDay(button.dataset.optionalProgram, Number(button.dataset.day),
-      Number(button.dataset.week)).optional), "Les séances facultatives existent dans leur programme source");
+      Number(button.dataset.weekNumber))?.exercises.length), "Les séances facultatives existent dans leur programme source");
+    const regular = programs.getPlanningCalendar({personalized:false});
+    check(JSON.stringify(regular.optional.map(s=>[s.programId,s.weekNumber,s.dayNumber])) ===
+      JSON.stringify(options.map(button=>[button.dataset.optionalProgram,Number(button.dataset.weekNumber),Number(button.dataset.day)])
+        .sort((a,b)=>regular.optional.findIndex(s=>s.programId===a[0]&&s.weekNumber===a[1]&&s.dayNumber===a[2])-regular.optional.findIndex(s=>s.programId===b[0]&&s.weekNumber===b[1]&&s.dayNumber===b[2]))),
+      "Les facultatives sont les mêmes qu'en standard");
     if (mobile) {
       const rightEdge = document.documentElement.clientWidth;
       const overflowing = [...document.querySelectorAll("#pagePlanning *, #appHeader, #mobilePrimaryNav")]
@@ -524,8 +531,8 @@ async function exerciseWardrobe() {
     const totals = document.querySelector("#planningEnduranceTotals");
     check(totals.textContent.includes("Endurance aujourd’hui · 8 min") &&
       totals.textContent.includes("Endurance cette semaine · 8 min"), "Le planning reprend automatiquement les minutes du journal");
-    const complement = document.querySelector('[aria-label="Activités facultatives"] [data-hero-plan="start-complement"]');
-    check(complement?.textContent.includes(" min"), "Le planning indique la durée du complément en haut de page");
+    const complement = document.querySelector('#planningFollowup [data-hero-plan="start-complement"]');
+    check(complement?.textContent.includes(" min"), "Le complément libre indique sa durée hors calendrier");
     complement.click();
     const timer = state.getActiveTimerSession();
     check(timer?.exerciseId === complement.dataset.exercise && timer.durationSeconds > 0 && timer.durationSeconds <= 7 * 60,
@@ -536,7 +543,8 @@ async function exerciseWardrobe() {
     revealDay(optionalStart);
     const sourceId = optionalStart.dataset.optionalProgram;
     const sourceDay = Number(optionalStart.dataset.day);
-    const sourceWeek = Number(optionalStart.dataset.week);
+    const sourceWeek = Number(optionalStart.dataset.weekNumber);
+    const sourceDate = optionalStart.dataset.dateKey;
     const originalWorkout = JSON.stringify(programs.getProgramDay(sourceId, sourceDay, sourceWeek));
     optionalStart.click();
     const optionalSession = state.getActiveProgramSession();
@@ -556,22 +564,23 @@ async function exerciseWardrobe() {
     check(!programs.isProgramBossUnlocked("marche-aventurier", 1), "Le complément ne valide pas les séances essentielles");
     check(state.getActiveProgramId() === "marche-aventurier", "Le complément ne change pas le programme principal");
     window.FitnessRpgNavigation.openPlanning();
-    check([...planning.querySelectorAll("#planningToday .planning-day-card.today p")].some(node =>
+    check([...planning.querySelectorAll(`.planning-day-card[data-date="${sourceDate}"] p`)].some(node =>
       node.textContent.includes("Complément facultatif") && node.textContent.includes("Séance validée")),
-      "Le complément validé apparaît à sa date réelle");
+      "Le complément validé apparaît à la date enregistrée");
 
     const sessionPreview = planning.querySelector('.planning-day-card [data-hero-plan="preview"]:not([data-optional-program])');
     const sessionStart = planning.querySelector('.planning-day-card [data-hero-plan="day"]:not([data-optional-program])');
     revealDay(sessionPreview);
     check(sessionPreview.getBoundingClientRect().top === sessionStart.getBoundingClientRect().top, "Les deux boutons sont sur la même ligne");
     sessionPreview.click();
-    const previewItem = document.querySelector("#rpgModalMessage .program-cycle-preview li");
+    const previewItem = document.querySelector("#programDetail .program-cycle-preview li");
     check(previewItem?.querySelector("span")?.textContent.trim()
       && /\d/.test(previewItem.querySelector("strong")?.textContent || ""), "L’aperçu affiche les exercices et leurs quantités");
     check(!state.getActiveProgramSession(), "Voir la séance ne démarre pas de séance");
-    document.querySelector("#rpgModalOkButton").click();
-    check(document.activeElement === sessionPreview, "Retour au bouton d’aperçu");
-    sessionStart.click();
+    window.FitnessRpgNavigation.openPlanning();
+    const startAfterPreview = planning.querySelector('.planning-day-card [data-hero-plan="day"]:not([data-optional-program])');
+    revealDay(startAfterPreview);
+    startAfterPreview.click();
     const heroSession = state.getActiveProgramSession();
     check(heroSession?.heroPlanningWorkout && heroSession.adaptedExercises.length, "Séance lancée depuis La Voie du Héros");
     check(state.loadActiveProgramSession().heroPlanningWorkout, "Séance personnalisée conservée après rechargement");
