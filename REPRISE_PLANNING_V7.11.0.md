@@ -27,3 +27,15 @@ PR #87 brouillon, tête `12d4af361dac916a601071f68ef7fbb080f1fb04` ; run [528584
 
 ### Recette GitHub, phase 2
 Tête `f04f85e1b338962666852d4f6caf5cff10c5a72d`, run [52858729557](https://github.com/webfourmi/Fitness_rpg/actions/runs/52858729557) : **306/306 tests Node réussis**, syntaxe OK. Le premier scénario Chrome signalait les sélecteurs de l'ancien mode Perte de poids, puis l'inspection a révélé l'absence du panneau d'informations et conseils historique. Restauré en suivi séparé (conseil, adaptation, endurance, mesures, suivi et activités extérieures), sans deuxième moteur de planning. Les tests de vestiaire utilisent maintenant les actions communes, vérifient les séances facultatives nommées des deux modes, l'aperçu dans la fiche programme et le démarrage après récupération. 70 tests ciblés réussis après restauration.
+
+### Recette GitHub finale — réussie
+Tête de code testée : `d031aa9eaf38c89e18ad86cbaf1d5a047135f3a1`.
+[Run 52859144209](https://github.com/webfourmi/Fitness_rpg/actions/runs/52859144209) : succès de toutes les étapes.
+- Syntaxe JavaScript : OK.
+- **306/306 tests Node**, zéro échec.
+- Chrome 360 et 1280 px : vestiaire, trophées, historique, planning, récupération et commandes OK.
+- Chrome 390 et 1280 px : mêmes cinq identifiants et dates en Standard/Personnalisé, aperçu et démarrage personnalisés, profil, reprise, bilan.
+- Installation PWA réelle en mode autonome V7.11.0, bouton de mise à jour, sauvegarde ancienne préservée, report de mise à jour en séance active : OK.
+- Incrément de version : OK.
+
+**Prochaine action : attendre l'autorisation explicite de Webfourmi pour fusionner la PR #87.** Le commit de documentation qui enregistre ce résultat ne modifie aucun fichier d'application. Après fusion, vérifier Pages, puis faire la recette du téléphone existant comme décrite plus haut. Ne jamais réinitialiser ses données.
