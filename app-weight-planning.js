@@ -234,6 +234,29 @@
     return amount >= (exercise.min || 1) ? { exercise, amount, seconds: Math.round(amount * rate) } : null;
   }
 
+  // Preserve the established advice, safety state and dashboard outside the
+  // shared calendar. These controls do not select or schedule sessions.
+  function followupHtml(model) {
+    const sport = State.getSportProfile(), stage = currentStage();
+    const advice = window.FitnessRpgSport.getTrainingRecommendation(sport);
+    const coach = window.FitnessRpgAdaptiveCoach?.adjustment();
+    const blocked = advice?.mode === "professional-review" || coach?.blocked;
+    const capacity = (advice?.initialMinutes ?? sport.preferredDuration) * (model.targets.essential + model.targets.optional);
+    const target = model.campaignComplete ? Math.min(300, Math.max(150, capacity))
+      : stage.minutes[Math.min(model.weekNumber - 1, 3)];
+    return `<details id="weightPlanningInfo" ${blocked || coach?.paused.length || document.querySelector("#weightPlanningInfo")?.open ? "open" : ""}>
+      <summary>Informations et conseils</summary>
+      ${window.FitnessRpgSport.trainingRecommendationHtml(sport)}
+      ${window.FitnessRpgAdaptiveCoach?.planningHtml() || ""}
+      <p>${recordedMinutes()} min d’endurance cette semaine${blocked ? "" : ` · repère souple ${Math.min(target, capacity)} min`}. Les minutes des séances guidées sont estimées.</p>
+      <p>Les séances peuvent être réparties sur plusieurs semaines. Les compléments et le total de minutes restent facultatifs.</p>
+      <button class="secondary-btn" type="button" data-mobile-destination="sport-settings">Mes paramètres sportifs</button>
+    </details>
+    ${window.FitnessRpgWeightDashboard?.measuresHtml() || ""}
+    ${window.FitnessRpgWeightDashboard?.html() || ""}
+    <details><summary>Saisir une activité extérieure</summary>${activityFormHtml()}</details>`;
+  }
+
   // Older weight-loss profiles retain their campaign and adapter, but share
   // the exact same calendar and card renderer as all other programs.
   function render(summary,grid,optionalSection,campaign) {
@@ -312,5 +335,5 @@
     }
   }
 
-  window.FitnessRpgWeightPlanning = { enabled, currentStage, adaptWorkout, allowWorkout, fitWorkout, secondsPerUnit, activityFormHtml, handleActivityForm, enduranceByActivity, recordedDays, recordedMinutes, hasStrength, saveActivity, render, handleClick };
+  window.FitnessRpgWeightPlanning = { enabled, currentStage, adaptWorkout, allowWorkout, fitWorkout, secondsPerUnit, activityFormHtml, handleActivityForm, enduranceByActivity, recordedDays, recordedMinutes, hasStrength, saveActivity, followupHtml, render, handleClick };
 })();
