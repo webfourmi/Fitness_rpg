@@ -271,7 +271,7 @@
         const day = days.find(day => Number(day.day) === pos.dayNumber);
         if (pos.weekNumber === week && day) completedByDay.set(index, day);
       }
-      if (entry.type === "exercise" && entry.planningSource === "weight-optional") {
+      if (entry.type === "exercise" && ["weight-optional", "hero-optional"].includes(entry.planningSource)) {
         recordedOptional.set(index, [...(recordedOptional.get(index) || []), entry]);
       }
     }
@@ -279,11 +279,14 @@
     const optionalDoneIds = new Set([...recordedOptional.values()].flat().map(entry => entry.exerciseId));
     const optional = ["slow_walk", "hip_circles"].filter(id => !optionalDoneIds.has(id))
       .map(id => complement(id, sport)).filter(Boolean);
-    const optionalUsed = history.optional;
+    const optionalUsed = [...history.optional, ...history.boss];
+    const essentialTarget = Math.min(3, sport.sessionsPerWeek || 3);
+    const essentialRemaining = Math.max(0, essentialTarget - history.essential.length);
+    const forecast = blocked ? [] : hero.upcomingEssentials(stage.id, week, essentialRemaining - pending.length);
     const expectedOptional = Math.max(0, optionalTarget - optionalUsed.length);
     const availableOptional = optional.slice(0, expectedOptional);
     const slots = hero.sessionSlots(sport, {
-      essentialCount: blocked ? 0 : pending.length,
+      essentialCount: blocked ? 0 : pending.length + forecast.length,
       optionalCount: availableOptional.length,
       essentialUsed: history.essential,
       optionalUsed,
@@ -314,6 +317,10 @@
         <span class="eyebrow">Objectif Perte de poids</span>
         <strong>${stage.label} · ${program.title} · Semaine ${week}</strong>
       </div>
+      <p>Cette semaine · ${history.essential.length} réalisées + ${slots.essentials.length} prévues / ${essentialTarget} essentielles ·
+        ${history.optional.length} réalisées + ${slots.extras.length} prévues / ${optionalTarget} facultatives${history.boss.length ? ` · ${history.boss.length} boss réalisé(s), à la place d’un complément si possible` : ""}.</p>
+      ${!blocked && pending.length + forecast.length < essentialRemaining
+        ? "<p>Le programme ne contient plus assez de séances essentielles non validées à cette étape. Termine le boss requis ou choisis de recommencer la semaine.</p>" : ""}
       <details id="weightPlanningInfo" ${blocked || coachAdjustment?.paused.length || summary.querySelector?.("#weightPlanningInfo")?.open ? "open" : ""}>
         <summary>Informations et conseils</summary>
         ${window.FitnessRpgSport.trainingRecommendationHtml(sport)}
@@ -335,12 +342,15 @@
     `;
 
     grid.innerHTML = labels.map((label, index) => {
-      const day = pending[slots.essentials.indexOf(index)];
+      const position = slots.essentials.indexOf(index);
+      const day = pending[position];
+      const next = position >= pending.length ? forecast[position - pending.length] : null;
       const extra = availableOptional[slots.extras.indexOf(index)];
       const done = completedByDay.get(index);
       const content = [
         done ? `<h2>${Render.escapeHtml(done.title)}</h2><p>Essentielle · Séance validée</p>` : "",
         day ? essentialCard(day) : "",
+        next ? hero.upcomingEssentialHtml(next) : "",
         extra ? `<h2>${Render.escapeHtml(extra.exercise.title)}</h2><p>Facultatif · Complément</p>${optionalButton(extra)}` : "",
         ...(recordedOptional.get(index) || []).map(entry => `<h2>${Render.escapeHtml(entry.title)}</h2><p>Facultatif · Séance validée</p>`)
       ].join("") || (history.used.includes(index) ? "<h2>Activité réalisée</h2>" : hero.declaredRest(keys[index]) ? "<h2>Repos confirmé</h2>" : "<h2>Repos</h2><p>Récupération.</p>");
@@ -386,11 +396,18 @@
       handleActivityForm();
       return;
     }
-    if (window.FitnessRpgHeroPlanning.declaredRest(State.todayKey()) && ["day","repeat","complement"].includes(action)) {
+    if (window.FitnessRpgHeroPlanning.declaredRest(State.todayKey()) && ["day","boss","repeat","complement"].includes(action)) {
       Programs.showMessage({ title: "Repos confirmé", message: "Tes séances restent accessibles un autre jour.", okText: "Compris" });
       return;
     }
     if (action === "complement") {
+      const sport = State.getSportProfile();
+      const keys = State.getWeekKeys(), history = window.FitnessRpgHeroPlanning.weeklyHistory(keys);
+      const quota = window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2;
+      if (State.getActiveProgramSession() || history.optional.length + history.boss.length >= quota
+        || State.getAllEntries().some(entry => entry.type === "exercise"
+          && ["weight-optional", "hero-optional"].includes(entry.planningSource)
+          && entry.exerciseId === button.dataset.exercise && keys.includes(State.getEntryDateKey(entry)))) return;
       const item = complement(button.dataset.exercise, State.getSportProfile());
       if (item) window.FitnessRpgExercises.runTimer({ ...item, context: { kind: "free", amount: item.amount, planningSource: "weight-optional" } });
       return;

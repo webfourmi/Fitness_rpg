@@ -505,3 +505,24 @@ test("un complément du parcours historique utilise une place réelle et reste c
   assert.equal((grid.innerHTML.match(/Facultatif · Séance validée/g)||[]).length,1);
   assert.equal((optional.innerHTML.match(/data-optional-date=/g)||[]).length,1);
 });
+
+test("le parcours historique prévoit les essentielles suivantes sans contourner le boss",()=>{
+  const {state,plan,programs}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[0];
+  const old=new Date(keys[0]+"T12:00:00Z");old.setUTCDate(old.getUTCDate()-1);
+  const date=old.toISOString().slice(0,10);
+  for(const day of programs.getProgramDaysForWeek("eveil-heros",1).filter(day=>!day.optional)) {
+    state.addTrainingEntry({id:"historic-old-"+day.day,type:"program",programId:"eveil-heros",weekNumber:1,dayNumber:day.day,date,xp:0});
+  }
+  assert.equal(programs.getProgramProgressDetails("eveil-heros").nextItem.type,"boss");
+  const summary={},grid={},optional={};
+  plan.render(summary,grid,optional);
+  assert.equal((grid.innerHTML.match(/Essentielle · Prévision semaine 2/g)||[]).length,3);
+  assert.match(summary.innerHTML,/Boss débloqué/);
+  state.addTrainingEntry({id:"historic-boss",type:"program-boss",programId:"eveil-heros",weekNumber:1,date:keys[0],xp:0});
+  plan.render(summary,grid,optional);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g)||[]).length,3);
+  assert.doesNotMatch(grid.innerHTML,/Prévision semaine/);
+  assert.equal((grid.innerHTML.match(/Facultatif · Complément/g)||[]).length,1);
+  assert.match(summary.innerHTML,/1 boss réalisé/);
+});

@@ -1685,7 +1685,7 @@ window.FitnessRpgExercises.validateExercise = function validateExercise(exercise
     sportId: exercise.categoryId,
     sportTitle: category?.title || "Exercice",
     exerciseId: exercise.id,
-    ...(options.planningSource === "weight-optional" && { planningSource: options.planningSource }),
+    ...(["weight-optional", "hero-optional"].includes(options.planningSource) && { planningSource: options.planningSource }),
     title: exercise.title,
     amount,
     unit: exercise.unit,
