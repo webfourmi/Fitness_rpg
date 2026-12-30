@@ -1333,7 +1333,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
     return `<article class="${classes}" data-program-id="${esc(day.sessions[0]?.programId || "")}">
       <div class="planning-day-top"><strong>${day.label}</strong><span>${done ? "Fait" : day.dateKey < model.today ? "Passé" : "À venir"}</span></div>
       ${day.sessions.length ? day.sessions.map(session=>section(session,day)).join("") : `<h2>${restTitle}</h2><p>${restText}</p><span class="rest-label">Repos</span>`}
-      ${entries.length ? `<details><summary>${entries.length} activité${entries.length > 1 ? "s" : ""} réalisée${entries.length > 1 ? "s" : ""} ce jour</summary>${entries.map(entry=>`<p>✓ ${esc(entry.title || entry.programTitle || "Activité")}</p>`).join("")}</details>` : ""}
+      ${entries.length ? `<details aria-label="Activités réalisées"><summary>${entries.length} activité${entries.length > 1 ? "s" : ""} réalisée${entries.length > 1 ? "s" : ""} ce jour</summary>${entries.map(entry=>`<p>✓ ${esc(entry.title || entry.programTitle || "Activité")}</p>`).join("")}</details>` : ""}
       ${model.personalized && day.dateKey===model.today && day.rest ? '<button type="button" class="secondary-btn" data-hero-plan="review-recovery">Revoir ma récupération</button>' : ""}
     </article>`;
   }).join("");
@@ -1349,10 +1349,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
     ${model.unplaced.length ? `<details><summary>Séances sans créneau</summary><p>Elles restent dans le programme, sans être transformées en repos.</p>
       ${model.unplaced.map(s=>`<p>${esc(s.title)} · ${s.source === "active-program" ? "Essentielle" : "Facultative"} · Sans créneau</p>`).join("")}</details>` : ""}
     ${model.campaignComplete ? "<p>Programme terminé. Tu peux reprendre une semaine ou choisir un autre programme.</p>" : ""}
-    ${model.personalized ? hero.followupHtml(model) || (weight.enabled() ? `
-      ${window.FitnessRpgWeightDashboard?.measuresHtml() || ""}
-      ${window.FitnessRpgWeightDashboard?.html() || ""}
-      <details><summary>Saisir une activité extérieure</summary>${weight.activityFormHtml()}</details>` : "") : ""}`;
+    ${model.personalized ? hero.followupHtml(model) || (weight.enabled() ? weight.followupHtml(model) : "") : ""}`;
 };
 
 window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false, guild = false } = {}) {
