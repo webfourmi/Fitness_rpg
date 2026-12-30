@@ -21,3 +21,6 @@ Le test Chrome compare les identités réelles et les dates en passant de person
 2. Examiner les résultats GitHub Actions et corriger toute régression éventuelle, consigner le SHA de tête et le lien du run.
 3. Demander l'autorisation de fusion (jamais automatique).
 4. Une fois fusionnée, vérifier déploiement Pages et installation de V7.11.0 sans réinitialiser la PWA. Sur le téléphone existant, sélectionner Disciple, intermédiaire, dynamique, 30 min, 3+2, sept jours disponibles ; comparer titres et cartes dans les deux modes, les deux jours libres, puis ouvrir et démarrer une séance adaptée. Contrôler les anciennes validations et XP.
+
+### Recette GitHub, phase 1
+PR #87 brouillon, tête `12d4af361dac916a601071f68ef7fbb080f1fb04` ; run [52858482507](https://github.com/webfourmi/Fitness_rpg/actions/runs/52858482507) : syntaxe OK, 305/306 tests Node OK (images comprises). Le test Cœur du Dragon pilotait l'ancien `getTodayPlanIndex` : il simule désormais des dates réelles, vérifie les identités exactes des deux compléments, le boss débloqué hors calendrier et leur navigation. Test ciblé local réussi. Relancer la CI complète sur la nouvelle tête avant fusion.
