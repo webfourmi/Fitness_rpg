@@ -451,7 +451,11 @@
       return (liked ? 5 : 0) + goals * 2 + heroMatch * 0.5 + candidate.relevance * 0.5 +
         (candidate.primary ? (candidate.program.id === "phenix-ardent" ? 9 : 1) : 0) - candidate.tierDistance - repetitions * 2;
     };
-    const ranked = candidates.filter(candidate => candidate.completedThisWeek || accessible(candidate.program, sport))
+    // The personalized primary Dragon tier is chosen by technical level, not by
+    // awarding or completing lower campaigns. Other campaign access stays unchanged.
+    const primaryDragon = candidate => candidate.primary && window.FitnessRpgDragon?.levels.includes(candidate.program.id)
+      && window.FitnessRpgConfig.getProgramTier(candidate.program) === sport.level;
+    const ranked = candidates.filter(candidate => candidate.completedThisWeek || primaryDragon(candidate) || accessible(candidate.program, sport))
       .sort((a, b) => Number(b.completedThisWeek) - Number(a.completedThisWeek) || score(b) - score(a) ||
         a.program.id.localeCompare(b.program.id) || a.day.day - b.day.day);
     const completed = ranked.filter(candidate => candidate.completedThisWeek);

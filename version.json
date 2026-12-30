@@ -1,5 +1,5 @@
 {
-  "version": "7.10.1",
+  "version": "7.10.2",
   "date": "2026-12-30",
-  "notes": "Planning personnalisé : respect des quotas, prévisions de campagne, compléments libres compatibles et repos."
+  "notes": "Planning personnalisé : respect du niveau technique, bilan hebdomadaire visible et distinction des repos, jours passés et séances réalisées."
 }
