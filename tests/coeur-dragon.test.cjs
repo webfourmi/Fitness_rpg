@@ -94,21 +94,25 @@ test('les 20 séances et 8 variantes gardent leurs références et des durées e
 
 test('planning et navigation distinguent les deux compléments de la semaine du boss', () => {
   const { state, programs, navigation } = boot();
+  const keys = state.getWeekKeys();
   for (const dayNumber of [1, 2, 3]) state.addTrainingEntry({
-    type: 'program', programId: id, weekNumber: 1, dayNumber
+    type: 'program', programId: id, weekNumber: 1, dayNumber, date: keys[(dayNumber - 1) * 2]
   });
   assert.equal(programs.getPlanningBossWeekNumber(id), 1);
-  const plan = programs.getCombinedWeeklyPlan('reprise-douce');
-  assert.equal(plan[5][3], 'program-boss');
+  const model = programs.getPlanningCalendar();
+  assert.equal(model.boss.weekNumber, 1);
+  assert.equal(model.boss.unlocked, true);
+  assert.equal(model.days[5].sessions.length, 0);
+  assert.equal(model.optional.map(s=>s.dayNumber).join(','), '4,5');
   for (const [index, dayNumber] of [[1, 4], [3, 5]]) {
-    programs.getTodayPlanIndex = () => index;
+    state.todayKey = () => keys[index];
     const quest = programs.getTodayPlanningQuest();
     assert.equal(quest.day.day, dayNumber);
     assert.equal(quest.weekNumber, 1);
-    const [, , programId, source, week] = plan[index];
+    const { programId, source, weekNumber: week } = model.days[index].sessions[0];
     let selection;
     programs.openProgramDetail = (_, options) => { selection = options; };
-    const button = { dataset: { programId, source, weekNumber: String(week), dayNumber: String(dayNumber) } };
+    const button = { dataset: { programId, source, weekNumber: String(week), dayNumber: String(dayNumber), scheduled: 'true', dateKey: keys[index], index: String(index) } };
     navigation.handlePlanningClick({ preventDefault() {}, stopPropagation() {} }, {
       closest: (selector) => selector === '.planning-program-btn' ? button : null
     });
