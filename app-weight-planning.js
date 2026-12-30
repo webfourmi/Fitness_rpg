@@ -317,8 +317,7 @@
         <span class="eyebrow">Objectif Perte de poids</span>
         <strong>${stage.label} · ${program.title} · Semaine ${week}</strong>
       </div>
-      <p>Cette semaine · ${history.essential.length} réalisées + ${slots.essentials.length} prévues / ${essentialTarget} essentielles ·
-        ${history.optional.length} réalisées + ${slots.extras.length} prévues / ${optionalTarget} facultatives${history.boss.length ? ` · ${history.boss.length} boss réalisé(s), à la place d’un complément si possible` : ""}.</p>
+       ${hero.weekQuotaHtml({ history, slots, essentialTarget, optionalTarget, sport, weekKeys: keys, program, blocked })}
       ${!blocked && pending.length + forecast.length < essentialRemaining
         ? "<p>Le programme ne contient plus assez de séances essentielles non validées à cette étape. Termine le boss requis ou choisis de recommencer la semaine.</p>" : ""}
       <details id="weightPlanningInfo" ${blocked || coachAdjustment?.paused.length || summary.querySelector?.("#weightPlanningInfo")?.open ? "open" : ""}>
@@ -353,7 +352,7 @@
         next ? hero.upcomingEssentialHtml(next) : "",
         extra ? `<h2>${Render.escapeHtml(extra.exercise.title)}</h2><p>Facultatif · Complément</p>${optionalButton(extra)}` : "",
         ...(recordedOptional.get(index) || []).map(entry => `<h2>${Render.escapeHtml(entry.title)}</h2><p>Facultatif · Séance validée</p>`)
-      ].join("") || (history.used.includes(index) ? "<h2>Activité réalisée</h2>" : hero.declaredRest(keys[index]) ? "<h2>Repos confirmé</h2>" : "<h2>Repos</h2><p>Récupération.</p>");
+      ].join("") || hero.emptyDayHtml(keys[index], index, history, sport, keys, blocked);
       return `<article class="planning-day-card card${keys[index] === State.todayKey() ? " today" : ""}"><div class="planning-day-top"><strong>${label}</strong></div>${content}</article>`;
     }).join("");
     return true;
