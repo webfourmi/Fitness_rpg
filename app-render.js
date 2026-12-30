@@ -538,7 +538,7 @@ window.FitnessRpgRender.renderGuildMission = function renderGuildMission() {
   } else if (personalized) {
     mount.innerHTML = '<button type="button" class="secondary-btn" data-mobile-destination="sport-settings">Compléter mon profil sportif</button>';
   }
-  const id = personalized ? context.id : state.getActiveProgramId();
+  const id = context.id || state.getActiveProgramId();
   const campaign = document.querySelector("#guildCampaign");
   campaign.hidden = true;
   if (!id) return;
@@ -1271,213 +1271,126 @@ window.FitnessRpgRender.renderPlanningDays = function renderPlanningDays(grid, o
   if (!optional.childElementCount) optional.textContent = "Aucune autre activité facultative prévue.";
 };
 
-window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false, guild = false } = {}) {
-  // Pour la quête, construire hors écran sans toucher aux onglets ni au jour sélectionné.
-  const part = selector => guild ? document.createElement("div") : document.querySelector(selector);
-  const header = part("#planningSummary");
-  const followup = part("#planningFollowup");
-  const grid = part("#planningWeekGrid");
+// A single card template for both modes; only dates, adapted dose and
+// personalization controls depend on the profile. The source session never changes.
+window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(summary, grid, optional, model) {
+  const R = window.FitnessRpgRender, state = window.FitnessRpgState, programs = window.FitnessRpgPrograms;
+  const hero = window.FitnessRpgHeroPlanning, weight = window.FitnessRpgWeightPlanning;
+  const esc = R.escapeHtml;
+  const format = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const sessionPresentation = new Map();
+  const view = (session) => {
+    if (sessionPresentation.has(session)) return sessionPresentation.get(session);
+    const program = programs.getProgram(session.programId);
+    const adapted = model.personalized && session.workout && !session.completedThisWeek
+      ? hero.adaptWorkout(session.programId, session.workout, { weekNumber:session.weekNumber, planningSource:session.source })
+        || weight.adaptWorkout(session.programId, session.workout, { dayNumber:session.dayNumber, weekNumber:session.weekNumber })
+      : null;
+    const sourceDuration = session.workout?.difficultyLabel;
+    const duration = adapted ? (adapted.exercises?.length ? format(adapted.actualMinutes ?? adapted.minutes) + " min" : "À adapter")
+      : /\d+\s*min/i.test(sourceDuration) ? sourceDuration : program?.duration || "";
+    const result = { program, adapted, duration };
+    sessionPresentation.set(session,result);
+    return result;
+  };
+  const actions = (session, day) => {
+    const { adapted } = view(session);
+    const canStart = !session.completed && !session.forecast && !day.rest && !day.unavailable
+      && (!adapted || adapted.exercises?.length > 0) && !hero.declaredRest(model.today);
+    const attrs = (action) => `data-planning-action="${action}" data-program-id="${esc(session.programId)}"
+      data-source="${session.source}" data-week-number="${session.weekNumber}" data-day-number="${session.dayNumber}"
+      data-scheduled="true" data-date-key="${day.dateKey}" data-index="${day.index}"
+      data-forecast="${Boolean(session.forecast)}"${model.personalized ? ` data-hero-plan="${action === "start" ? "day" : action}" data-day="${session.dayNumber}"${session.source !== "active-program" ? ` data-optional-program="${session.programId}"` : ""}` : ""}`;
+    return R.planningActionsHtml(attrs,{canStart}) + (model.personalized && !session.completed && !session.forecast && window.FitnessRpgPersonalization && hero.savedSelection()
+      ? `<button type="button" class="ghost-btn" data-hero-plan="customize" data-day="${session.dayNumber}"
+        data-calendar-program="${esc(session.programId)}" data-calendar-week="${session.weekNumber}" data-calendar-source="${session.source}">Personnaliser cette séance</button>` : "");
+  };
+  const section = (session,day) => {
+    const v = view(session), done = session.completed, essential = session.source === "active-program";
+    const status = done ? (session.completedThisWeek ? "Séance validée" : session.repeat ? "Révision effectuée" : "Déjà validée")
+      : session.forecast ? "Prévision semaine " + session.weekNumber + " · après la progression requise" : day.dateKey < model.today ? "À rattraper" : v.duration;
+    return `<h2>${esc(session.title)}</h2>
+      <p>${esc(v.program?.title || "")} · ${essential ? "Essentielle" : "Complément facultatif"} · ${esc(status)}</p>
+      ${done && session.actualDate ? `<small>Validée le ${new Date(session.actualDate+"T12:00:00").toLocaleDateString("fr-FR")}</small>` : ""}
+      ${v.adapted && !v.adapted.exercises?.length ? "<p>Séance conservée : aucun mouvement compatible actuellement. Vérifie tes réglages.</p>" : ""}
+      ${actions(session,day)}`;
+  };
+  const optionalHtml = [];
+  grid.innerHTML = model.days.map(day => {
+    const done = day.sessions.length && day.sessions.every(s => s.completed);
+    const classes = ["planning-day-card","card",day.dateKey===model.today?"today":"",
+      done?"done":"",day.sessions.length?"":"rest-day",
+      day.sessions.some(s=>s.source==="active-program")?"active-program-day":"",
+      day.sessions.some(s=>s.source==="goal")?"goal-day":""].filter(Boolean).join(" ");
+    for (const session of day.sessions.filter(s=>s.source!=="active-program")) {
+      optionalHtml.push(`<details data-optional-date="${day.dateKey}">
+        <summary>${esc(session.title)} <small>${session.completed ? "Validée" : esc(view(session).duration)}</small></summary>${actions(session,day)}</details>`);
+    }
+    const entries = state.getEntriesForDate(day.dateKey);
+    const pastBlocked = !day.unavailable && day.dateKey < model.today && hero.calendarBlocked(state.getWeekKeys()).includes(day.index);
+    const restTitle = day.rest ? "Repos confirmé" : pastBlocked ? "Jour passé" : "Repos";
+    const restText = day.rest ? "Récupération prévue." : day.unavailable ? "Jour non disponible." : pastBlocked ? "Séances redistribuées sur les jours restants." : "Repos ou récupération douce.";
+    return `<article class="${classes}" data-program-id="${esc(day.sessions[0]?.programId || "")}">
+      <div class="planning-day-top"><strong>${day.label}</strong><span>${done ? "Fait" : day.dateKey < model.today ? "Passé" : "À venir"}</span></div>
+      ${day.sessions.length ? day.sessions.map(session=>section(session,day)).join("") : `<h2>${restTitle}</h2><p>${restText}</p><span class="rest-label">Repos</span>`}
+      ${entries.length ? `<details><summary>${entries.length} activité${entries.length > 1 ? "s" : ""} réalisée${entries.length > 1 ? "s" : ""} ce jour</summary>${entries.map(entry=>`<p>✓ ${esc(entry.title || entry.programTitle || "Activité")}</p>`).join("")}</details>` : ""}
+      ${model.personalized && day.dateKey===model.today && day.rest ? '<button type="button" class="secondary-btn" data-hero-plan="review-recovery">Revoir ma récupération</button>' : ""}
+    </article>`;
+  }).join("");
+  optional.innerHTML = optionalHtml.join("");
+  const stats = state.getWeeklyActivityStats(), bonus = window.FitnessRpgProgress?.getWeeklyPlanningBonusStatus() || {earned:false,activeDays:0,target:3,xp:0};
+  summary.innerHTML = `<section class="planning-week-progress">
+    <div><strong>${stats.activeDays}/7</strong><span>jours actifs</span></div>
+    <div><strong>${stats.totalEntries}</strong><span>entrées cette semaine</span></div>
+    <div><strong>${bonus.earned ? "OK" : `${Math.min(bonus.activeDays,bonus.target)}/${bonus.target}`}</strong><span>${bonus.earned ? "bonus obtenu" : `bonus +${bonus.xp} XP`}</span></div>
+    </section>
+    ${model.boss ? `<p>${esc(model.boss.title)} · ${model.boss.defeated ? "Vaincu" : model.boss.unlocked ? "Débloqué" : "Après les séances essentielles"}. Mission sans créneau imposé.</p>
+      ${model.boss.unlocked && !model.boss.defeated && !model.repeat ? `<button class="secondary-btn planning-program-btn" type="button" data-program-id="${model.programId}" data-source="program-boss" data-week-number="${model.boss.weekNumber}">Voir la mission du boss</button>` : ""}` : ""}
+    ${model.unplaced.length ? `<details><summary>Séances sans créneau</summary><p>Elles restent dans le programme, sans être transformées en repos.</p>
+      ${model.unplaced.map(s=>`<p>${esc(s.title)} · ${s.source === "active-program" ? "Essentielle" : "Facultative"} · Sans créneau</p>`).join("")}</details>` : ""}
+    ${model.campaignComplete ? "<p>Programme terminé. Tu peux reprendre une semaine ou choisir un autre programme.</p>" : ""}
+    ${model.personalized ? hero.followupHtml(model) || (weight.enabled() ? `
+      ${window.FitnessRpgWeightDashboard?.measuresHtml() || ""}
+      ${window.FitnessRpgWeightDashboard?.html() || ""}
+      <details><summary>Saisir une activité extérieure</summary>${weight.activityFormHtml()}</details>` : "") : ""}`;
+};
 
+window.FitnessRpgRender.renderPlanningPage = function renderPlanningPage({ resetDay = false, guild = false } = {}) {
+  const part = selector => guild ? document.createElement("div") : document.querySelector(selector);
+  const header = part("#planningSummary"), followup = part("#planningFollowup"), grid = part("#planningWeekGrid");
   if (!header || !grid || !followup) return;
   if (resetDay) part("#planningDayTabs").replaceChildren();
-
-  const state = window.FitnessRpgState;
-  const render = window.FitnessRpgRender;
-  const hero = window.FitnessRpgHeroPlanning;
-  const weight = window.FitnessRpgWeightPlanning;
+  const state = window.FitnessRpgState, render = window.FitnessRpgRender, hero = window.FitnessRpgHeroPlanning;
+  const programs = window.FitnessRpgPrograms;
   const personalized = hero.isPersonalized();
-  const weekKeys = state.getWeekKeys();
-  const todayKey = state.todayKey();
-  const action = (mode, label, pressed) =>
-    `<button type="button" data-hero-plan="mode-${mode}" aria-pressed="${pressed}">${label}</button>`;
-  header.innerHTML = `<h1>Planning</h1>
-    <div class="planning-modes" role="group" aria-label="Mode du planning">
-      ${action("standard", "Standard", !personalized)}
-      ${action("personalized", "Personnalisé", personalized)}
-    </div>`;
-  part("#planningTools").innerHTML = `${personalized
-      ? '<button type="button" class="secondary-btn" data-hero-plan="edit-profile">Mes paramètres sportifs</button>'
-      : '<button type="button" class="secondary-btn" data-mobile-destination="programs">Mon programme</button>'}
+  const action = (mode,label,pressed) => `<button type="button" data-hero-plan="mode-${mode}" aria-pressed="${pressed}">${label}</button>`;
+  header.innerHTML = `<h1>Planning</h1><div class="planning-modes" role="group" aria-label="Mode du planning">
+    ${action("standard","Standard",!personalized)}${action("personalized","Personnalisé",personalized)}</div>`;
+  part("#planningTools").innerHTML = `${personalized ? '<button type="button" class="secondary-btn" data-hero-plan="edit-profile">Mes paramètres sportifs</button>'
+    : '<button type="button" class="secondary-btn" data-mobile-destination="programs">Mon programme</button>'}
     <button type="button" class="secondary-btn" data-open-hero-challenges>Épreuves du Héros</button>`;
   const optional = part("[data-planning-optional]");
-  optional.replaceChildren();
-  grid.replaceChildren();
+  optional.replaceChildren(); grid.replaceChildren();
   followup.innerHTML = render.planningEnduranceHtml();
-  const summary = document.createElement("div");
   const quota = guild ? null : document.querySelector("#planningWeekQuota");
   if (quota) { quota.replaceChildren(); quota.hidden = true; }
-
-  if (personalized) {
-    if (state.getSportProfile().lastUpdatedAt && !hero.render(summary, grid, optional, guild)) {
-      weight.render(summary, grid, optional, guild);
+  const summary = document.createElement("div");
+  if (!personalized || state.getSportProfile().lastUpdatedAt) {
+    const model = programs.getPlanningCalendar({ personalized });
+    if (guild) Object.assign(guild, { id:model.programId, weekNumber:model.weekNumber });
+    render.renderSharedPlanning(summary,grid,optional,model);
+    if (quota) {
+      const title = programs.getProgram(model.programId)?.title || "";
+      const essential = model.days.flatMap(d=>d.sessions).filter(s=>s.source==="active-program");
+      const extras = model.days.flatMap(d=>d.sessions).filter(s=>s.source!=="active-program");
+      quota.innerHTML = `<p><strong>${render.escapeHtml(title)} · Semaine ${model.weekNumber}</strong><br>${essential.length}/${model.targets.essential} essentielles · ${extras.length}/${model.targets.optional} facultatives</p>`;
+      quota.hidden = false;
     }
-    const weeklyQuota = summary.querySelector("[data-planning-week-quota]");
-    if (quota && weeklyQuota) { quota.appendChild(weeklyQuota); quota.hidden = false; }
-    followup.appendChild(summary);
-    if (guild) return grid.children[weekKeys.indexOf(todayKey)];
-    render.renderPlanningDays(grid, optional, weekKeys, todayKey);
-    return;
   }
-
-  const programs = window.FitnessRpgPrograms;
-  const goalId = state.getGoalId() || "reprise-douce";
-  const plan = programs.getCombinedWeeklyPlan(goalId);
-  const stats = state.getWeeklyActivityStats();
-  const bonus = window.FitnessRpgProgress.getWeeklyPlanningBonusStatus();
-  const firstMissing = plan[weekKeys.indexOf(todayKey)]?.[3] === "boss-locked" && programs.getMissingMainSessionsThisWeek()?.[0];
-
-  summary.innerHTML = `
-  <section class="planning-week-progress">
-    <div>
-      <strong>${stats.activeDays}/7</strong>
-      <span>jours actifs</span>
-    </div>
-    <div>
-      <strong>${stats.totalEntries}</strong>
-      <span>entrées cette semaine</span>
-    </div>
-    <div>
-      <strong>${bonus.earned ? "OK" : `${Math.min(bonus.activeDays, bonus.target)}/${bonus.target}`}</strong>
-      <span>${bonus.earned ? "bonus obtenu" : `bonus +${bonus.xp} XP`}</span>
-    </div>
-  </section>
-`;
-
   followup.appendChild(summary);
-  const activeId = plan.find(([, , , source]) => source === "active-program")?.[2];
-  if (activeId === "phenix-ardent") {
-    const week = programs.getPlanningBossWeekNumber(activeId);
-    const unlocked = programs.isProgramBossUnlocked(activeId, week);
-    const boss = programs.getProgramBoss(activeId, week);
-    if (boss) summary.insertAdjacentHTML("beforeend", `<p>${render.escapeHtml(boss.title)} · ${unlocked ? "Mission à programmer séparément, à la place d’un complément." : "Après les trois séances essentielles."}</p>
-      ${unlocked ? `<button class="secondary-btn planning-program-btn" type="button" data-program-id="phenix-ardent" data-source="program-boss" data-week-number="${week}">Voir la mission du boss</button>` : ""}`);
-  }
-  const repeat = activeId && programs.getRepeatWeek(activeId);
-  const standardWeek = activeId && (repeat?.weekNumber || programs.getSuggestedWeekNumberForPlanItem({
-    programId: activeId, source: "active-program"
-  }));
-  const essential = activeId ? programs.getProgramDaysForWeek(activeId, standardWeek).filter((day) => !day.optional) : [];
-  const validated = activeId ? programs.getCompletedProgramWeekDays(activeId, standardWeek) : new Set();
-  const pending = essential.filter((day) => repeat ? Number(day.day) >= repeat.nextDay : !validated.has(Number(day.day)));
-  let pendingIndex = 0;
-
-  plan.forEach(([dayLabel, title, programId, source, bossWeekNumber, dayNumber], index) => {
-    const dateKey = weekKeys[index];
-    const entries = window.FitnessRpgState.getEntriesForDate(dateKey);
-    const program = programId ? window.FitnessRpgConfig.getProgramById(programId) : null;
-
-    const isToday = dateKey === todayKey;
-    const done = source === "program-optional" && dayNumber
-  ? Boolean(window.FitnessRpgState.getProgramComplementCompletion(programId, bossWeekNumber, dayNumber))
-  : source === "program-boss"
-  ? entries.some((entry) => {
-      return entry.type === "program-boss"
-        && entry.programId === programId
-        && Number(entry.weekNumber || 1) === Number(bossWeekNumber || 1);
-    })
-  : program
-    ? program.id === "tour-mage" && (source === "active-program" || source === "program-optional")
-      ? entries.some((entry) => entry.type === "program" && entry.programId === program.id
-        && (Number(entry.dayNumber) === 4) === (source === "program-optional"))
-      : window.FitnessRpgState.hasDoneProgramOnDate(program.id, dateKey)
-    : entries.length > 0;
-    const card = document.createElement("article");
-
-    card.className = [
-      "planning-day-card",
-      "card",
-      isToday ? "today" : "",
-      done ? "done" : "",
-      source === "rest" ? "rest-day" : "",
-      source === "boss-locked" ? "boss-locked" : "",
-      (source === "boss" || source === "program-boss") ? "boss-day" : "",
-      source === "active-program" ? "active-program-day" : "",
-      source === "goal" ? "goal-day" : ""
-    ].filter(Boolean).join(" ");
-
-    card.dataset.programId = programId || "";
-
-    const scheduled = source === "active-program"
-      ? (done
-        ? entries.find((entry) => entry.type === "program" && entry.programId === programId)
-        : pending[pendingIndex++])
-      : null;
-    const scheduledTitle = scheduled?.type
-      ? programs.getProgramDay(programId, scheduled.dayNumber, scheduled.weekNumber || 1)?.title
-      : scheduled?.title;
-    const current = scheduled?.type
-      ? { week: scheduled.weekNumber || 1, day: scheduled.dayNumber }
-      : scheduled ? { week: standardWeek, day: scheduled.day } : null;
-    const session = render.planningActionsHtml((action) => `data-planning-action="${action}"
-      data-program-id="${programId || ""}" data-source="${source || "planning"}"
-      data-week-number="${current?.week || bossWeekNumber || 1}" data-day-number="${current?.day || dayNumber || ""}"
-      data-scheduled="${Boolean(current)}" data-date-key="${dateKey}" data-index="${index}"`, {
-      canStart: !done && (source !== "active-program" || !repeat || Number(current?.day) === repeat.nextDay)
-    });
-
-    if (program && (source === "program-optional" || source === "goal")) {
-      const complement = document.createElement("details");
-      complement.dataset.optionalDate = dateKey;
-      const estimate = dayNumber && programs.getProgramDay(programId, dayNumber, bossWeekNumber)?.difficultyLabel;
-      const duration = /\d+\s*min/i.test(estimate) ? estimate : program.duration;
-      complement.innerHTML = `<summary>${render.escapeHtml(title.replace(/ · facultatif$/, ""))}
-        <small>${done ? "Validée" : render.escapeHtml(duration)}</small></summary>${session}`;
-      optional.appendChild(complement);
-    }
-
-    card.innerHTML = `
-      <div class="planning-day-top">
-        <strong>${dayLabel}</strong>
-        <span>${done ? "Fait" : dateKey < todayKey ? "Passé" : "À venir"}</span>
-      </div>
-
-      <h2>${scheduledTitle || title}</h2>
-
-      <p>
-        ${
-          program
-            ? `${program.title} · ${program.objective}`
-            : source === "boss-locked" ? "Valide les séances essentielles restantes pour débloquer le boss."
-            : "Repos ou récupération douce."
-        }
-      </p>
-
-      ${entries.length ? `<small>${entries.length} entrée${entries.length > 1 ? "s" : ""} ce jour</small>` : ""}
-
-      ${
-        
-          program && source !== "program-boss" && source !== "boss" ? session
-          : program
-          ? `<button
-              class="secondary-btn planning-program-btn"
-              type="button"
-              data-program-id="${program.id}"
-              data-source="${source || "planning"}"
-              data-week-number="${bossWeekNumber || 1}"
-              data-day-number="${dayNumber || ""}"
-              data-date-key="${dateKey}"
-            >
-              ${
-                source === "program-boss"
-                  ? done ? "Boss vaincu" : "Choisir la mission"
-                  : done ? "Revoir" : "Ouvrir"
-              }
-            </button>`
-          : source === "boss-locked"
-            ? `<span class="rest-label">Boss verrouillé</span>`
-            : `<span class="rest-label">Repos</span>`
-      }
-    `;
-
-    if (isToday && firstMissing) {
-      card.insertAdjacentHTML("beforeend", `<button id="startWeeklyCatchupButton" class="secondary-btn" type="button">
-        Rattraper · ${firstMissing.dayLabel} · ${render.escapeHtml(firstMissing.title)}
-      </button>`);
-    }
-    grid.appendChild(card);
-  });
+  const weekKeys = state.getWeekKeys(), todayKey = state.todayKey();
   if (guild) return grid.children[weekKeys.indexOf(todayKey)];
-  render.renderPlanningDays(grid, optional, weekKeys, todayKey);
+  render.renderPlanningDays(grid,optional,weekKeys,todayKey);
 };
 
 // ============================================================
@@ -1667,7 +1580,7 @@ window.FitnessRpgRender.renderProgramList = function renderProgramList() {
   list.innerHTML = "";
 
   const programs = window.FitnessRpgConfig.programs || [];
-  const activeProgramId = window.FitnessRpgState.getActiveProgramId?.();
+  const activeProgramId = window.FitnessRpgHeroPlanning?.primaryProgramId?.() || window.FitnessRpgState.getActiveProgramId?.();
 
   const tiers = [
     { id: "beginner", label: "Débutant" },
@@ -2074,7 +1987,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
   );
   const day = window.FitnessRpgPrograms.getSelectedProgramDay(programId);
 
-  const activeProgramId = window.FitnessRpgState.getActiveProgramId?.();
+  const activeProgramId = window.FitnessRpgHeroPlanning?.primaryProgramId?.() || window.FitnessRpgState.getActiveProgramId?.();
   const isActiveProgram = activeProgramId === programId;
   const progress = window.FitnessRpgPrograms.getProgramProgressDetails(programId);
   const selectedWeekProgress = progress.weeks.find((item) => {
@@ -2123,8 +2036,18 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
   const previousDayDisabled = dayIndex <= 0 ? "disabled" : "";
   const nextDayDisabled = dayIndex >= days.length - 1 ? "disabled" : "";
 
+  const hero = window.FitnessRpgHeroPlanning;
+  const session = window.FitnessRpgState.getActiveProgramSession();
+  const matchingSession = session && session.type !== "program-boss" && session.programId === programId
+    && Number(session.weekNumber) === Number(selection.weekNumber) && Number(session.dayNumber) === Number(day.day);
+  const adaptedPreview = !matchingSession && hero?.isPersonalized?.()
+    ? hero.adaptWorkout(programId, day, { weekNumber: selection.weekNumber, planningSource: selection.planningSource })
+      || window.FitnessRpgWeightPlanning?.adaptWorkout(programId, day, { dayNumber: day.day, weekNumber: selection.weekNumber })
+    : null;
+  const previewExercises = matchingSession ? window.FitnessRpgPrograms.getActiveProgramWorkout(session)?.exercises || day.exercises
+    : adaptedPreview ? adaptedPreview.exercises : day.exercises;
   const exercisesHtml = window.FitnessRpgRender.renderProgramExerciseBlocksHtml
-    ? window.FitnessRpgRender.renderProgramExerciseBlocksHtml(day.exercises || [])
+    ? window.FitnessRpgRender.renderProgramExerciseBlocksHtml(previewExercises || [])
     : "";
 
   const progressionHtml = (programDetail.progression || [])
@@ -2133,7 +2056,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
   const weekNote = week?.progression
     ? `<p class="program-week-note">${week.progression}</p>`
     : "";
-  const exerciseCount = Array.isArray(day.exercises) ? day.exercises.length : 0;
+  const exerciseCount = Array.isArray(previewExercises) ? previewExercises.length : 0;
 
   detail.innerHTML = `
     <div class="program-detail-topbar">
@@ -2219,7 +2142,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
 
             <div class="selected-program-day-meta">
               <span>🧩 ${exerciseCount} exercice${exerciseCount > 1 ? "s" : ""}</span>
-              <span>⏱️ ${hasSpecificInstructions ? day.difficultyLabel : program.duration}</span>
+              <span>⏱️ ${adaptedPreview?.exercises?.length ? Number(adaptedPreview.actualMinutes ?? adaptedPreview.minutes).toLocaleString("fr-FR",{maximumFractionDigits:1}) + " min adaptées" : hasSpecificInstructions ? day.difficultyLabel : program.duration}</span>
               <span>${isComplement
                 ? (window.FitnessRpgState.canRewardProgramComplement(program.id, selection.weekNumber, day.day) && !isRepeatDay
                     ? `✨ ${window.FitnessRpgConfig.xpRules.optionalProgramComplement} XP et 5 PO` : "Sans récompense supplémentaire")
@@ -2236,7 +2159,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
               type="button"
               data-program-id="${programId}"
               data-week="${selection.weekNumber}"
-              data-day="${day.day}"
+              data-day="${day.day}" ${adaptedPreview && !adaptedPreview.exercises?.length ? "disabled" : ""}
             >
               ${selectedDayButtonLabel}
             </button>
