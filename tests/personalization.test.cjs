@@ -386,7 +386,8 @@ test("l’aperçu du programme est sans effet et un changement de niveau corrige
   assert.equal(window.FitnessRpgConfig.getProgramTier(window.FitnessRpgConfig.getProgramById(id)), next.level);
   assert.notEqual(id, first);
   state.addTrainingEntry({ id: "déjà-fait", type: "program", date: state.todayKey(), programId: first, weekNumber: 1, dayNumber: 1 });
-  assert.equal(hero.programFor("endurance", next), first);
+  assert.equal(hero.programFor("endurance", next), id);
+  assert.ok(state.getAllEntries().some(entry=>entry.id==="déjà-fait"));
 });
 
 test("une priorité ne compte jamais aussi comme objectif secondaire", () => {
@@ -654,4 +655,92 @@ test("un repos déclaré interdit aussi l'ouverture du boss depuis le planning",
   programs.showMessage=(args)=>{message=args};
   hero.handle({dataset:{heroPlan:"boss"}});
   assert.equal(message?.title,"Repos confirmé");
+});
+
+test("capture V7.10.1 : l'affinement intermédiaire ouvre le Disciple, avec 3 essentielles et 2 facultatives", () => {
+  const { state, hero, programs, window, records } = boot();
+  const keys=state.getWeekKeys(); state.todayKey=()=>keys[2];
+  const sport=state.updateSportProfile({level:"intermediate",preferredDuration:30,sessionsPerWeek:3,
+    trainingProfile:{activity:"regular",availableDays:["mon","tue","wed","thu","fri","sat","sun"]},
+    personalization:{intensity:"dynamic",optionalCount:2}});
+  // Le niveau était auparavant débutant ; l'ancienne sélection subsiste dans la sauvegarde.
+  assert.equal(state.getProfile().heroPlanning.programId,"dragon-apprenti");
+  state.loadProfile();
+  const before=plain(state.getProfile()), storage=[...records];
+  const summary={},grid={},optional={},campaign={};
+  hero.render(summary,grid,optional,campaign);
+  assert.equal(campaign.id,"dragon-disciple");
+  assert.equal(hero.previewSettings("affinement-silhouette",sport).title,programs.getProgram("dragon-disciple").title);
+  assert.equal((grid.innerHTML.match(/Essentielle ·/g)||[]).length,3);
+  assert.equal((grid.innerHTML.match(/Complément facultatif/g)||[]).length,2);
+  assert.equal((grid.innerHTML.match(/<h2>Repos<\/h2>/g)||[]).length,2);
+  assert.match(summary.innerHTML,/0 réalisées \+ 3 prévues \/ 3 essentielles/);
+  assert.match(summary.innerHTML,/0 réalisées \+ 2 prévues \/ 2 facultatives/);
+  assert.doesNotMatch(summary.innerHTML,/Quota non atteint/);
+  assert.deepEqual(plain(state.getProfile()),before);
+  assert.deepEqual([...records],storage);
+  assert.equal(hero.saveSettings("affinement-silhouette",sport,{saveSport:true}),true);
+  state.loadProfile();
+  assert.equal(state.getProfile().heroPlanning.programId,"dragon-disciple");
+  assert.equal(state.getSportProfile().level,"intermediate");
+  assert.equal(state.isGoalProgramComplete("dragon-apprenti"),false);
+});
+
+test("toutes les priorités sélectionnent un programme du niveau demandé et planifient 3 + 2", () => {
+  const {state,hero,window}=boot();
+  const config=window.FitnessRpgConfig;
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[2];
+  let count=0;
+  for(const focus of window.FitnessRpgGoalRules.goalIds) for(const level of ["beginner","intermediate","advanced"]) {
+    const sport=state.updateSportProfile({level,preferredDuration:30,sessionsPerWeek:3,
+      equipment:window.FitnessRpgSport.equipmentOptions.map(([id])=>id),
+      personalization:{optionalCount:2,physicalLevel:level,intensity:"dynamic"},
+      trainingProfile:{activity:"regular",availableDays:["mon","tue","wed","thu","fri","sat","sun"]}});
+    assert.ok(hero.saveSettings(focus,sport,{saveSport:true}),focus+"/"+level);
+    state.loadProfile();
+    const id=state.getProfile().heroPlanning.programId;
+    assert.equal(config.getProgramTier(config.getProgramById(id)),level,focus+"/"+level);
+    const summary={},grid={},campaign={};
+    hero.render(summary,grid,{},campaign);
+    assert.equal(campaign.id,id);
+    assert.match(summary.innerHTML,/0 réalisées \+ 3 prévues \/ 3 essentielles/,focus+"/"+level);
+    assert.match(summary.innerHTML,/0 réalisées \+ 2 prévues \/ 2 facultatives/,focus+"/"+level);
+    count++;
+  }
+  assert.equal(count,30);
+});
+
+test("un calendrier à 1 + 1 explique les 2 essentielles et 1 facultative déjà réalisées",()=>{
+  const {state,hero}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[2];
+  for(let day=1;day<=2;day++) state.addTrainingEntry({id:"old-level-"+day,type:"program",
+    programId:"dragon-apprenti",weekNumber:1,dayNumber:day,date:keys[0],xp:0});
+  state.addTrainingEntry({id:"old-extra",type:"exercise",exerciseId:"walk",planningSource:"hero-optional",date:keys[1],xp:0});
+  const sport=state.updateSportProfile({level:"intermediate",preferredDuration:30,sessionsPerWeek:3,
+    personalization:{optionalCount:2,intensity:"dynamic"}});
+  hero.saveSettings("affinement-silhouette",sport);
+  state.loadProfile();
+  const summary={},grid={};
+  hero.render(summary,grid,{});
+  assert.match(summary.innerHTML,/2 réalisées \+ 1 prévues \/ 3 essentielles/);
+  assert.match(summary.innerHTML,/1 réalisées \+ 1 prévues \/ 2 facultatives/);
+  assert.match(summary.innerHTML,/même dans un autre programme ou en mode standard/);
+  assert.match(grid.innerHTML,/Activité réalisée<\/h2><p>Essentielle · Séance validée/);
+  assert.match(grid.innerHTML,/Activité réalisée<\/h2><p>Facultatif · Séance validée/);
+  assert.doesNotMatch(summary.innerHTML,/Quota non atteint/);
+  assert.equal(state.getAllEntries().length,3);
+});
+
+test("un report explique le quota impossible et ne présente pas les jours passés comme des repos déclarés",()=>{
+  const {state,hero}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[4];
+  state.updateSportProfile({sessionsPerWeek:3,personalization:{optionalCount:2}});
+  hero.saveRecovery("rest");
+  const summary={},grid={};
+  hero.render(summary,grid,{});
+  assert.match(summary.innerHTML,/Quota non atteint/);
+  assert.match(summary.innerHTML,/Un repos a été confirmé/);
+  assert.equal((grid.innerHTML.match(/<h2>Jour passé<\/h2>/g)||[]).length,4);
+  assert.equal((grid.innerHTML.match(/<h2>Repos confirmé<\/h2>/g)||[]).length,1);
+  assert.match(summary.innerHTML,/0 réalisées \+ 2 prévues \/ 3 essentielles/);
 });
