@@ -14,7 +14,7 @@ Le cas précis de 1 + 1 sur le téléphone ne peut pas être confirmé sans le j
 - Régression capture exacte mercredi, ancienne sauvegarde débutant et intermédiaire demandé, rechargement, absence de crédits des étapes non faites.
 - Régression historique 2 + 1 effectuées, 1 + 1 restant ; récupération tardive et quota impossible ; boss et progression, sauvegardes, répétitions, version PWA.
 - `git diff --check` : OK.
-- CI GitHub : à contrôler sur la PR avant fusion. Les tests locaux ne simulent pas la sauvegarde réelle du téléphone ni une installation physique.
+- Première CI GitHub (52828135830) : 300/301 tests Node réussis ; un ancien test Dragon exigeait Apprenti en mode personnalisé malgré un niveau intermédiaire. Test mis en cohérence avec le niveau choisi, en conservant explicitement la recommandation standard Apprenti et l'absence de crédit préalable. Le test modifié passe localement (1/1). Relancer la CI complète sur le nouveau commit. Les tests locaux ne simulent pas la sauvegarde réelle du téléphone ni une installation physique.
 
 ## Prochain point de reprise
 1. Consulter la CI de la PR ; ne fusionner qu'après accord de Webfourmi.
