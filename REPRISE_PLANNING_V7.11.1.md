@@ -18,3 +18,10 @@ Test Chrome de recette ajouté : carte du samedi, état du verrouillage, ouvertu
 
 ## Reprise
 Créer la PR brouillon, attendre la CI complète Node/Chrome/PWA et consigner son résultat. Ne fusionner qu'après accord de Webfourmi. Après fusion, vérifier GitHub Pages et installer la V7.11.1 sur le téléphone existant, sans réinitialiser les données. Tester le samedi dans les deux modes, puis le déblocage après trois essentielles.
+
+## Recette GitHub — validée
+PR #88 en brouillon. Tête applicative testée : `5abe1a695ec9bf4bcd1d131494bce926777ef322`.
+[Run 52903700529](https://github.com/webfourmi/Fitness_rpg/actions/runs/52903700529) : syntaxe OK, **308/308 tests Node réussis**, les deux scénarios Chrome réussis. Le rappel a été vérifié en navigateur : verrouillage, déblocage, accès direct sans démarrer une séance, quotas identiques. Installation réelle de la PWA V7.11.1 et incrément de version validés.
+Le commit enregistrant ces résultats ne change aucun fichier applicatif.
+
+**Prochaine action :** attendre l'autorisation de fusion, vérifier la CI de tête, fusionner PR #88, confirmer la publication de la V7.11.1 et faire la recette du téléphone existant, comme indiqué ci-dessus.
