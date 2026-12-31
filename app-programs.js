@@ -1146,6 +1146,13 @@ window.FitnessRpgPrograms.startProgramBossSession = function startProgramBossSes
 
   const existing = window.FitnessRpgState.getActiveProgramSession?.();
   const resuming = window.FitnessRpgPrograms.isSameActiveProgramSession(existing, { type: "program-boss", programId, weekNumber, bossVariant: variant.id || variantId });
+  const hero = window.FitnessRpgHeroPlanning;
+  if (!resuming && hero?.primaryProgramId?.() === programId && hero?.declaredRest?.(window.FitnessRpgState.todayKey())) {
+    window.FitnessRpgPrograms.showMessage({ title: "Repos prévu", message: "Le boss reste disponible un autre jour.", okText: "Compris" });
+    return;
+  }
+  if (!resuming && hero?.isPersonalized?.() && hero?.savedSelection?.()
+      && !hero.requestRecovery(() => window.FitnessRpgPrograms.startProgramBossSession(programId, weekNumber, variantId))) return;
   if (!resuming && window.FitnessRpgWeightPlanning?.allowWorkout(programId, variant, { boss: true }) === false) return;
   if (!resuming && window.FitnessRpgHeroPlanning?.allowWorkout(programId, variant, { boss: true }) === false) return;
 
@@ -1629,7 +1636,12 @@ window.FitnessRpgPrograms.chooseProgram = function chooseProgram(programId) {
     window.FitnessRpgPrograms.showMessage({ title: "Programme non sélectionné", message: "Vérifie le stockage disponible avant de réessayer.", okText: "Compris" });
     return;
   }
-  state.setActiveProgramId(programId);
+  if (hero?.savedSelection?.()) {
+    if (!hero.selectSharedProgram(programId)) {
+      window.FitnessRpgPrograms.showMessage({ title: "Programme non sélectionné", message: "Vérifie le stockage disponible avant de réessayer.", okText: "Compris" });
+      return;
+    }
+  } else state.setActiveProgramId(programId);
   window.FitnessRpgPrograms.setCoachMessage(
     `Programme actuel : ${program.title}. Le planning est recalculé.`
   );
@@ -1730,9 +1742,9 @@ window.FitnessRpgPrograms.getObjectiveProgramIds = function getObjectiveProgramI
 
 window.FitnessRpgPrograms.getObjectiveProgramForSlot = function getObjectiveProgramForSlot(
   goalId,
-  slotIndex
+  slotIndex,
+  activeProgramId = window.FitnessRpgHeroPlanning?.primaryProgramId?.() || window.FitnessRpgState?.getActiveProgramId?.()
 ) {
-  const activeProgramId = window.FitnessRpgState?.getActiveProgramId?.();
   const objectiveIds = window.FitnessRpgPrograms.getObjectiveProgramIds(goalId);
   const ids = objectiveIds.filter((programId) => {
     return programId && programId !== activeProgramId;
@@ -1742,9 +1754,9 @@ window.FitnessRpgPrograms.getObjectiveProgramForSlot = function getObjectiveProg
   return safeIds[slotIndex % safeIds.length] || "eveil-heros";
 };
 
-window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan(goalId) {
+window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan(goalId, { programId, weekNumber } = {}) {
   const activeProgramId =
-    window.FitnessRpgState?.getActiveProgramId?.()
+    programId || window.FitnessRpgHeroPlanning?.primaryProgramId?.() || window.FitnessRpgState?.getActiveProgramId?.()
     || window.FitnessRpgConfig?.getGoalById?.(goalId)?.recommendedProgramId
     || "eveil-heros";
 
@@ -1776,20 +1788,20 @@ window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan
   const objectiveProgram1Id = isForgeGuerrier
     ? forgeComplements[0]
     : isCavalier ? cavalierComplements[0]
-    : window.FitnessRpgPrograms.getObjectiveProgramForSlot(goalId, 0);
+    : window.FitnessRpgPrograms.getObjectiveProgramForSlot(goalId, 0, activeProgramId);
   const objectiveProgram2Id = isForgeGuerrier
     ? forgeComplements[1]
     : isCavalier ? cavalierComplements[1]
-    : window.FitnessRpgPrograms.getObjectiveProgramForSlot(goalId, 1);
+    : window.FitnessRpgPrograms.getObjectiveProgramForSlot(goalId, 1, activeProgramId);
   const mage = activeProgramId === "tour-mage";
   const objectiveProgram1 = window.FitnessRpgConfig?.getProgramById?.(objectiveProgram1Id);
   const objectiveProgram2 = window.FitnessRpgConfig?.getProgramById?.(objectiveProgram2Id);
   const completedMainSessions = window.FitnessRpgPrograms.getCompletedMainSessionsThisWeek();
   const bossWeekNumber = window.FitnessRpgPrograms.getPlanningBossWeekNumber(activeProgramId);
   // Bras du héros suit sa semaine d'entraînement, indépendamment du défi boss générique.
-  const complementWeekNumber = activeProgramId === "bras-heros"
+  const complementWeekNumber = weekNumber || (activeProgramId === "bras-heros"
     ? window.FitnessRpgPrograms.getSuggestedProgramPosition(activeProgramId).weekNumber
-    : bossWeekNumber;
+    : bossWeekNumber);
   const programComplements = window.FitnessRpgPrograms.getProgramDaysForWeek(activeProgramId, complementWeekNumber)
     .filter((day) => day.optional).slice(0, 2);
   const optionalSlot = (dayLabel, day) => [
@@ -1846,27 +1858,145 @@ window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan
   ];
 };
 
-window.FitnessRpgPrograms.getTodayPlanningItem = function getTodayPlanningItem() {
-  const goalId = window.FitnessRpgState?.getGoalId?.() || "reprise-douce";
-  const plan = window.FitnessRpgPrograms.getCombinedWeeklyPlan(goalId);
-  const todayIndex = window.FitnessRpgPrograms.getTodayPlanIndex();
-  const item = plan[todayIndex] || plan[0] || [];
+// One calendar prescription for Standard and Personnalisé. Program/week/day
+// identity is independent from the adaptation and from unrelated journal entries.
+window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
+  personalized = Boolean(window.FitnessRpgHeroPlanning?.isPersonalized?.())
+} = {}) {
+  const P = window.FitnessRpgPrograms, state = window.FitnessRpgState, hero = window.FitnessRpgHeroPlanning;
+  const goalId = state.getGoalId() || "reprise-douce";
+  const id = hero?.primaryProgramId?.() || state.getActiveProgramId()
+    || window.FitnessRpgConfig.getGoalById(goalId)?.recommendedProgramId || "eveil-heros";
+  const keys = state.getWeekKeys(), today = state.todayKey();
+  const labels = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+  const dayIds = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const sport = state.getSportProfile?.() || {};
+  const targets = { essential: personalized ? Math.min(3, sport.sessionsPerWeek || 3) : 3,
+    optional: personalized ? (window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2) : 2 };
+  const progress = P.getProgramProgressDetails(id);
+  const repeat = P.getRepeatWeek(id);
+  const week = repeat?.weekNumber || P.getSuggestedProgramPosition(id).weekNumber;
+  const essentialDays = progress.weeks.flatMap(w => w.days.filter(d => !d.day.optional));
+  const keyOf = item => `${item.programId}:${item.weekNumber}:${item.dayNumber}`;
+  function item(programId, day, source, additional = {}) {
+    const actualDate = day.completedEntry && state.getEntryDateKey(day.completedEntry);
+    return { programId, weekNumber: day.weekNumber, dayNumber: day.dayNumber,
+      title: day.day.title, source, workout: P.getProgramDay(programId, day.dayNumber, day.weekNumber),
+      completed: Boolean(day.completed), completedThisWeek: Boolean(day.completed && keys.includes(actualDate)),
+      actualDate, ...additional };
+  }
+  const essential = [];
+  if (repeat) {
+    for (const day of essentialDays.filter(d => d.weekNumber === week)) {
+      essential.push(item(id, day, "active-program", { completed: day.dayNumber < repeat.nextDay,
+        completedThisWeek: false, actualDate: null, forecast: day.dayNumber > repeat.nextDay, repeat: true }));
+    }
+  } else {
+    // Keep the actual sessions completed in this calendar week visible, even
+    // after progression moves to another campaign week.
+    const done = essentialDays.filter(d => d.completedEntry && keys.includes(state.getEntryDateKey(d.completedEntry)));
+    essential.push(...done.slice(0, 3).map(d => item(id, d, "active-program")));
+    for (const d of essentialDays.filter(d => !d.completed && d.weekNumber >= week)) {
+      if (essential.length >= 3) break;
+      essential.push(item(id, d, "active-program", { forecast: d.weekNumber > week }));
+    }
+    // A completed campaign remains visible and reviewable; never invent sessions.
+    if (!essential.length) essential.push(...essentialDays.filter(d => d.weekNumber === week).slice(0, 3)
+      .map(d => item(id, d, "active-program")));
+  }
+  essential.sort((a,b) => a.weekNumber-b.weekNumber || a.dayNumber-b.dayNumber);
+  const anchor = Math.min(essential[0]?.weekNumber || week, week);
+  const template = P.getCombinedWeeklyPlan(goalId, { programId: id, weekNumber: anchor });
+  const selected = new Set(essential.map(keyOf)), optional = [];
+  for (const index of [1,3]) {
+    const row = template[index];
+    let programId = row[2], source = row[3];
+    let details;
+    if (source === "program-optional" && row[5]) {
+      details = progress.weeks.find(w => w.weekNumber === Number(row[4]))?.days.find(d => d.dayNumber === Number(row[5]));
+    } else {
+      // The standard objective complement, not a separately ranked session.
+      // Choose a real, distinct session if the two slots point to one program.
+      source = "goal";
+      const preferred = programId && programId !== id ? programId : P.getObjectiveProgramForSlot(goalId, index === 1 ? 0 : 1, id);
+      const alternatives = [...new Set([preferred, ...P.getObjectiveProgramIds(goalId), "marche-aventurier", "tour-mage"])]
+        .filter(p => p && p !== id && P.getProgram(p) && (p !== "epreuves-forge" || P.isForgeAccessible()));
+      for (const candidate of alternatives) {
+        const candidateProgress = P.getProgramProgressDetails(candidate);
+        const suggested = P.getSuggestedProgramPosition(candidate);
+        const all = candidateProgress.weeks.flatMap(w => w.days);
+        const recorded = all.find(d => d.completedEntry && d.completedEntry.planningSource === "goal"
+          && keys.includes(state.getEntryDateKey(d.completedEntry))
+          && !selected.has(`${candidate}:${d.weekNumber}:${d.dayNumber}`));
+        details = recorded || all.find(d => !d.completed && d.weekNumber === suggested.weekNumber
+          && !d.day.optional && !selected.has(`${candidate}:${d.weekNumber}:${d.dayNumber}`))
+          || all.find(d => d.weekNumber === suggested.weekNumber && !selected.has(`${candidate}:${d.weekNumber}:${d.dayNumber}`));
+        if (details) { programId = candidate; break; }
+      }
+    }
+    if (details) {
+      const session = item(programId, details, source, { templateIndex: index });
+      if (!selected.has(keyOf(session))) { selected.add(keyOf(session)); optional.push(session); }
+    }
+  }
 
-  return {
-    index: todayIndex,
-    dayLabel: item[0] || "Lun",
-    title: item[1] || "Séance",
-    programId: item[2] || null,
-    source: item[3] || "goal",
-    bossWeekNumber: Number(item[4] || 1),
-    weekNumber: item[5] ? Number(item[4]) : null,
-    dayNumber: item[5] ? Number(item[5]) : null,
-    plan
-  };
+  // Completed sessions stay on their actual date (even if availability changed).
+  // Other sessions are assigned to a compatible slot, never erased by unrelated activities.
+  const days = keys.map((dateKey,index) => ({ index, dateKey, label: labels[index], sessions: [],
+    rest: Boolean(hero?.declaredRest?.(dateKey)),
+    unavailable: personalized && Boolean(sport.trainingProfile?.availableDays?.length)
+      && !sport.trainingProfile.availableDays.includes(dayIds[index]) }));
+  const completedEssentials = [], completedOptionals = [];
+  for (const [list, positions] of [[essential,completedEssentials],[optional,completedOptionals]]) {
+    for (const session of list.filter(s => s.completedThisWeek)) {
+      const index = keys.indexOf(session.actualDate);
+      days[index].sessions.push(session);
+      positions.push(index);
+    }
+  }
+  const pendingEssential = essential.filter(s => !s.completedThisWeek);
+  const pendingOptional = optional.filter(s => !s.completedThisWeek);
+  const used = [...new Set([...completedEssentials,...completedOptionals])];
+  // Standard defaults to the same 3/2 Mon–Fri calendar, while personalized
+  // may change the dates/counts. Declared recovery days are respected in both.
+  const blocked = hero?.calendarBlocked?.(keys) || [];
+  const slotSport = { ...sport, sessionsPerWeek: targets.essential,
+    trainingProfile: personalized ? sport.trainingProfile : { availableDays: [] },
+    personalization: { ...sport.personalization, optionalCount: targets.optional } };
+  const slots = hero?.sessionSlots?.(slotSport, { essentialCount: pendingEssential.length,
+    optionalCount: pendingOptional.length, used, essentialUsed: completedEssentials,
+    optionalUsed: completedOptionals, blocked }) || { essentials: [0,2,4], extras: [1,3] };
+  const unplaced = [];
+  for (const [list, positions] of [[pendingEssential, slots.essentials], [pendingOptional, slots.extras]]) {
+    list.forEach((session,index) => {
+      if (positions[index] !== undefined) days[positions[index]].sessions.push(session);
+      else unplaced.push(session);
+    });
+  }
+  const bossWeek = P.getPlanningBossWeekNumber(id);
+  const bossData = P.getProgramBoss(id, bossWeek);
+  const boss = bossData && { programId:id, weekNumber:bossWeek, title:bossData.title,
+    optional:bossData.optional, unlocked:P.isProgramBossUnlocked(id,bossWeek),
+    defeated:Boolean(progress.weeks.find(w => w.weekNumber===bossWeek)?.boss?.defeated) };
+  return { programId:id, weekNumber:anchor, days, essential, optional, unplaced, targets, boss, repeat,
+    today, personalized, sport, campaignComplete:progress.campaignComplete };
+};
+
+window.FitnessRpgPrograms.getTodayPlanningItem = function getTodayPlanningItem() {
+  const P = window.FitnessRpgPrograms, state = window.FitnessRpgState;
+  const model = P.getPlanningCalendar();
+  const day = model.days.find(d => d.dateKey === state.todayKey()) || model.days[0];
+  const session = day.sessions.find(s => !s.completed) || day.sessions[0];
+  return { index:day.index, dayLabel:day.label, title:session?.title || "Repos",
+    programId:session?.programId || null, source:session?.source || "rest",
+    bossWeekNumber:model.boss?.weekNumber || 1, weekNumber:session?.weekNumber || null,
+    dayNumber:session?.dayNumber || null, scheduled:Boolean(session), forecast:Boolean(session?.forecast),
+    dateKey:day.dateKey, plan:model.days };
 };
 
 window.FitnessRpgPrograms.getSuggestedDayNumberForPlanItem = function getSuggestedDayNumberForPlanItem(item) {
   if (!item?.programId) return 1;
+  if (item.scheduled && item.dayNumber) return item.dayNumber;
   if (item.source === "program-optional") return item.dayNumber || 4;
   if (item.programId === "tour-mage") {
     return window.FitnessRpgPrograms.getRepeatWeek(item.programId)?.nextDay
@@ -1877,6 +2007,7 @@ window.FitnessRpgPrograms.getSuggestedDayNumberForPlanItem = function getSuggest
 
 window.FitnessRpgPrograms.getSuggestedWeekNumberForPlanItem = function getSuggestedWeekNumberForPlanItem(item) {
   if (!item?.programId) return 1;
+  if (item.scheduled && item.weekNumber) return item.weekNumber;
   if (item.source === "program-optional" && item.weekNumber) return item.weekNumber;
   if (item.programId === "tour-mage") {
     const next = window.FitnessRpgPrograms.getNextProgramSession(item.programId);
@@ -2075,6 +2206,19 @@ window.FitnessRpgPrograms.getNextGoalSession = function getNextGoalSession() {
 window.FitnessRpgPrograms.openPlanningProgram = function openPlanningProgram(options = {}) {
   const programId = options.programId;
   if (!programId) return;
+  const hero = window.FitnessRpgHeroPlanning;
+  if (options.forecast) {
+    const workout = window.FitnessRpgPrograms.getProgramDay(programId, options.dayNumber, options.weekNumber);
+    if (!workout) return;
+    const render = window.FitnessRpgRender;
+    const adapted = hero?.isPersonalized?.() ? hero.adaptWorkout(programId,workout,{weekNumber:options.weekNumber,planningSource:options.planningSource}) : null;
+    render.showModal({ title:workout.title, message:"Prévision : cette séance sera accessible après la progression requise du programme.",okText:"Fermer" });
+    const mount = document.querySelector("#rpgModalMessage");
+    if (mount) mount.insertAdjacentHTML("beforeend",render.renderProgramExerciseBlocksHtml(adapted ? adapted.exercises : workout.exercises));
+    return;
+  }
+  if (options.start && hero?.isPersonalized?.() && (hero.savedSelection?.() || window.FitnessRpgWeightPlanning?.enabled?.())
+      && !hero.requestRecovery(() => window.FitnessRpgPrograms.openPlanningProgram(options))) return;
 
   const item = {
     index: Number(options.planningIndex || 0),
@@ -2101,7 +2245,9 @@ window.FitnessRpgPrograms.openPlanningProgram = function openPlanningProgram(opt
     planningTitle: item.title,
     planningSource: item.source
   });
-  if (options.start) window.FitnessRpgPrograms.validateProgramDay(programId, dayNumber, weekNumber);
+  if (options.start) window.FitnessRpgPrograms.validateProgramDay(programId, dayNumber, weekNumber, {
+    planningDateKey:item.dateKey, planningIndex:item.index, planningSource:item.source
+  });
 };
 
 window.FitnessRpgPrograms.startTodayPlanningSession = function startTodayPlanningSession() {
@@ -2152,48 +2298,15 @@ window.FitnessRpgPrograms.startTodayPlanningSession = function startTodayPlannin
     return;
   }
 
-  window.FitnessRpgPrograms.openProgramDetail(quest.programId, {
-    weekNumber: quest.weekNumber || 1,
-    dayNumber: quest.dayNumber || 1
-  });
-
-  window.setTimeout(() => {
-    window.FitnessRpgPrograms.validateProgramDay(
-      quest.programId,
-      quest.dayNumber || 1,
-      quest.weekNumber || 1
-    );
-  }, 120);
+  window.FitnessRpgPrograms.openPlanningProgram({programId:quest.programId, weekNumber:quest.weekNumber,
+    dayNumber:quest.dayNumber, scheduled:true, forecast:quest.forecast, start:true,
+    planningDateKey:quest.dateKey, planningIndex:quest.index, planningSource:quest.source});
 };
 
 window.FitnessRpgPrograms.getMissingMainSessionsThisWeek = function getMissingMainSessionsThisWeek() {
-  const goalId = window.FitnessRpgState?.getGoalId?.() || "reprise-douce";
-  const plan = window.FitnessRpgPrograms.getCombinedWeeklyPlan(goalId);
-  const weekKeys = window.FitnessRpgState?.getWeekKeys?.() || [];
-
-  return plan.slice(0, 5).map((item, index) => {
-    const [dayLabel, title, programId, source] = item;
-    const dateKey = weekKeys[index];
-    const entries = window.FitnessRpgState?.getEntriesForDate?.(dateKey) || [];
-
-    const done = programId
-      ? entries.some((entry) => {
-          return entry.type === "program" && entry.programId === programId
-            && !window.FitnessRpgPrograms.getProgramDay(programId, entry.dayNumber, entry.weekNumber)?.optional;
-        })
-      : false;
-
-    return {
-      index,
-      dayLabel,
-      title,
-      programId,
-      source,
-      dateKey,
-      plan,
-      done
-    };
-  }).filter((item) => item.source === "active-program" && item.programId && !item.done);
+  const model = window.FitnessRpgPrograms.getPlanningCalendar();
+  return model.days.flatMap(day => day.sessions.filter(s => s.source === "active-program" && !s.completed && !s.forecast)
+    .map(s => ({ ...s, index:day.index, dayLabel:day.label, dateKey:day.dateKey, scheduled:true, done:false })));
 };
 
 window.FitnessRpgPrograms.startWeeklyCatchupSession = function startWeeklyCatchupSession() {
@@ -2360,9 +2473,18 @@ window.FitnessRpgPrograms.validateProgramDay = function validateProgramDay(
 
   const existing = window.FitnessRpgState.getActiveProgramSession?.();
   const resuming = window.FitnessRpgPrograms.isSameActiveProgramSession(existing, { type: "program", programId, weekNumber, dayNumber });
+  const hero = window.FitnessRpgHeroPlanning;
+  if (!resuming && ["active-program","program-optional","goal","catchup-active-program"].includes(planningContext.planningSource)
+      && hero?.declaredRest?.(window.FitnessRpgState.todayKey())) {
+    window.FitnessRpgPrograms.showMessage({title:"Repos confirmé",message:"Revois ta récupération avant de démarrer."});
+    return;
+  }
+  if (!resuming && ["active-program","program-optional","goal","catchup-active-program"].includes(planningContext.planningSource)
+      && hero?.isPersonalized?.() && (hero.savedSelection?.() || window.FitnessRpgWeightPlanning?.enabled?.())
+      && !hero.requestRecovery(() => window.FitnessRpgPrograms.validateProgramDay(programId,dayNumber,weekNumber,options))) return;
   if (!resuming && window.FitnessRpgWeightPlanning?.allowWorkout(programId, day, { dayNumber: Number(dayNumber) }) === false) return;
   if (!resuming && window.FitnessRpgHeroPlanning?.allowWorkout(programId, day, {
-    dayNumber: Number(dayNumber), planningSource: planningContext.planningSource
+    dayNumber: Number(dayNumber), weekNumber: Number(weekNumber), planningSource: planningContext.planningSource
   }) === false) return;
 
   const startDecision = window.FitnessRpgPrograms.prepareProgramSessionStart({

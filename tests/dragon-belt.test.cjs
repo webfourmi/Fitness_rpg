@@ -230,7 +230,8 @@ test("l’affinement suit les trois niveaux, respecte temps, repos et restrictio
   assert.equal(state.getRecommendedProgram().id, "dragon-apprenti"); // Progression standard : inchangée.
   assert.equal(state.isGoalProgramComplete("dragon-apprenti"), false);
   hero.saveSettings("perte-poids", sport);
-  assert.ok(!app.FitnessRpgDragon.levels.includes(state.profile.heroPlanning.programId));
+  assert.equal(state.profile.heroPlanning.programId, "dragon-disciple");
+  assert.equal(state.getActiveProgramId(), "dragon-disciple");
   state.setActiveProgramId("dragon-apprenti");
   hero.saveSettings("perte-poids", sport);
   assert.equal(state.profile.heroPlanning.programId, "dragon-disciple");

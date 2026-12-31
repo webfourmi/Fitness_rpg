@@ -992,6 +992,13 @@
       return session;
     }
 
+    // A standard calendar session uses the original prescription, not the
+    // generic coach's volume/equipment transforms. Already adapted sessions
+    // were returned above and are never recomputed on mode change or reload.
+    if ((["active-program","program-optional","goal","catchup-active-program"].includes(session.planningSource)
+        || (session.type === "program-boss" && window.FitnessRpgHeroPlanning?.primaryProgramId?.() === session.programId
+            && window.FitnessRpgHeroPlanning?.savedSelection?.()))
+        && !window.FitnessRpgHeroPlanning?.isPersonalized?.()) return session;
     if (window.FitnessRpgDragon?.levels.includes(session.programId)) return session;
 
     const context = Sport.getHeroTrainingContext(session, sourceWorkout);

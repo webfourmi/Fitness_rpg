@@ -177,13 +177,22 @@ async function main() {
     await run(`(() => {
       const state = window.FitnessRpgState, hero = window.FitnessRpgHeroPlanning;
       state.setGoal("affinement-silhouette");
-      const today = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date().getDay()];
       const sport = state.updateSportProfile({ level: "beginner", preferredDuration: 10, sessionsPerWeek: 3,
-        trainingProfile: { noImpact: true, activity: "occasional", availableDays: [today] } });
+        trainingProfile: { noImpact: true, activity: "occasional", availableDays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } });
       hero.saveSettings("affinement-silhouette", sport);
       hero.saveRecovery("ready");
       window.FitnessRpgNavigation.openPlanning();
     })()`);
+    // Même calendrier, mêmes séances et dates dans les deux modes.
+    const calendar = () => run(`[...document.querySelectorAll('#pagePlanning .planning-day-card [data-planning-action="preview"]')].map(e => [e.dataset.programId,e.dataset.weekNumber,e.dataset.dayNumber,e.dataset.source,e.dataset.dateKey])`);
+    const personalCalendar = await calendar();
+    assert.equal(personalCalendar.length, 5);
+    assert.match(await run('document.querySelector("#planningWeekQuota").textContent'), /3\/3 essentielles · 2\/2 facultatives/);
+    await click('[data-hero-plan="mode-standard"]');
+    assert.deepEqual(await calendar(), personalCalendar);
+    await click('[data-hero-plan="mode-personalized"]');
+    assert.deepEqual(await calendar(), personalCalendar);
+    console.log("Planning unifié : 3 essentielles, 2 facultatives, mêmes identités et dates dans les deux modes.");
     assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Complément facultatif/);
     assert.equal(await run('document.querySelectorAll(`#pagePlanning [data-hero-plan="preview"][data-optional-program]`).length >= 2'), true);
     assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
@@ -220,8 +229,7 @@ async function main() {
     assert.equal(await run(`document.querySelector('#heroComplement0 option[value="dragon_mermaid"]') !== null`), true);
     console.log("Carnet et planning personnalisé vérifiés. Choix et démarrage d'une fiche Dragon, accès depuis un autre parcours et navigation à 390 et 1 280 px.");
     await click('[data-hero-plan="preview"][data-day="1"]');
-    assert.match(await run('document.querySelector("#rpgModalMessage").textContent'), /Échauffement[\s\S]*Cycle 1[\s\S]*Retour au calme/);
-    await click("#rpgModalOkButton");
+    assert.match(await run('document.querySelector("#programDetail").textContent'), /Échauffement[\s\S]*Cycle 1[\s\S]*Retour au calme/);
     await run(`(() => {
       const state = window.FitnessRpgState;
       state.updateSportProfile({ preferredDuration: 15, equipment: ["mat", "wall"] });

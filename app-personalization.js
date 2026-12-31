@@ -348,7 +348,8 @@
   }
 
   function openEditor(id, week, day, planningSource) {
-    const workout = Programs.getProgramDay(id, day, week);
+    const sourceWorkout = Programs.getProgramDay(id, day, week);
+    const workout = sourceWorkout && planningSource === "hero-optional" ? { ...sourceWorkout, optional:true } : sourceWorkout;
     if (!workout || State.getActiveProgramSession()) {
       Programs.showMessage({ title: "Séance en cours", message: "Termine ou quitte la séance en cours avant de préparer la suivante." });
       return;
