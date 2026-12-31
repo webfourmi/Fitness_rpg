@@ -1294,6 +1294,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
     return result;
   };
   const actions = (session, day) => {
+    if (session.source === "boss-optional") return "";
     const { adapted } = view(session);
     const canStart = !session.completed && !session.forecast && !day.rest && !day.unavailable
       && (!adapted || adapted.exercises?.length > 0) && !hero.declaredRest(model.today);
@@ -1306,6 +1307,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
         data-calendar-program="${esc(session.programId)}" data-calendar-week="${session.weekNumber}" data-calendar-source="${session.source}">Personnaliser cette séance</button>` : "");
   };
   const section = (session,day) => {
+    if (session.source === "boss-optional") return `<h2>${esc(session.title)}</h2><p>Boss vaincu · Complément facultatif · Séance validée</p>`;
     const v = view(session), done = session.completed, essential = session.source === "active-program";
     const status = done ? (session.completedThisWeek ? "Séance validée" : session.repeat ? "Révision effectuée" : "Déjà validée")
       : session.forecast ? "Prévision semaine " + session.weekNumber + " · après la progression requise" : day.dateKey < model.today ? "À rattraper" : v.duration;
@@ -1315,6 +1317,10 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
       ${v.adapted && !v.adapted.exercises?.length ? "<p>Séance conservée : aucun mouvement compatible actuellement. Vérifie tes réglages.</p>" : ""}
       ${actions(session,day)}`;
   };
+  const bossButton = boss => `<button class="secondary-btn planning-program-btn" type="button" data-program-id="${esc(boss.programId)}" data-source="program-boss" data-week-number="${boss.weekNumber}">Voir la mission du boss</button>`;
+  const bossReminderHtml = boss => `<h2>Boss ou repos</h2>
+    <p>${esc(boss.title)} · ${boss.unlocked ? "Boss débloqué. Si tu as suffisamment récupéré, tu peux le faire ; sinon repose-toi." : "Boss verrouillé : valide les trois séances essentielles pour le débloquer."}</p>
+    ${boss.unlocked ? bossButton(boss) : ""}`;
   const optionalHtml = [];
   grid.innerHTML = model.days.map(day => {
     const done = day.sessions.length && day.sessions.every(s => s.completed);
@@ -1324,15 +1330,18 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
       day.sessions.some(s=>s.source==="goal")?"goal-day":""].filter(Boolean).join(" ");
     for (const session of day.sessions.filter(s=>s.source!=="active-program")) {
       optionalHtml.push(`<details data-optional-date="${day.dateKey}">
-        <summary>${esc(session.title)} <small>${session.completed ? "Validée" : esc(view(session).duration)}</small></summary>${actions(session,day)}</details>`);
+        <summary>${esc(session.title)} <small>${session.completed ? "Validée" : esc(view(session).duration)}</small></summary>${actions(session,day)}
+        ${day.bossChoice && !session.completed ? `<p>Ou affronter le boss à la place</p>${bossButton(day.bossChoice)}` : ""}</details>`);
     }
+    const bossChoice = day.bossChoice ? `<div data-boss-choice="true"><p>Au choix : cette séance facultative ou le boss. Le boss terminé occupe une place facultative.</p>${bossButton(day.bossChoice)}</div>` : "";
     const entries = state.getEntriesForDate(day.dateKey);
     const pastBlocked = !day.unavailable && day.dateKey < model.today && hero.calendarBlocked(state.getWeekKeys()).includes(day.index);
     const restTitle = day.rest ? "Repos confirmé" : pastBlocked ? "Jour passé" : "Repos";
     const restText = day.rest ? "Récupération prévue." : day.unavailable ? "Jour non disponible." : pastBlocked ? "Séances redistribuées sur les jours restants." : "Repos ou récupération douce.";
-    return `<article class="${classes}" data-program-id="${esc(day.sessions[0]?.programId || "")}">
+    return `<article class="${classes}" data-program-id="${esc(day.sessions[0]?.programId || "")}"${day.bossReminder ? ' data-boss-reminder="true"' : ""}>
       <div class="planning-day-top"><strong>${day.label}</strong><span>${done ? "Fait" : day.dateKey < model.today ? "Passé" : "À venir"}</span></div>
-      ${day.sessions.length ? day.sessions.map(session=>section(session,day)).join("") : `<h2>${restTitle}</h2><p>${restText}</p><span class="rest-label">Repos</span>`}
+      ${day.sessions.length ? day.sessions.map(session=>section(session,day)).join("") : day.bossReminder ? bossReminderHtml(day.bossReminder) : `<h2>${restTitle}</h2><p>${restText}</p><span class="rest-label">Repos</span>`}
+      ${bossChoice}
       ${entries.length ? `<details aria-label="Activités réalisées"><summary>${entries.length} activité${entries.length > 1 ? "s" : ""} réalisée${entries.length > 1 ? "s" : ""} ce jour</summary>${entries.map(entry=>`<p>✓ ${esc(entry.title || entry.programTitle || "Activité")}</p>`).join("")}</details>` : ""}
       ${model.personalized && day.dateKey===model.today && day.rest ? '<button type="button" class="secondary-btn" data-hero-plan="review-recovery">Revoir ma récupération</button>' : ""}
     </article>`;
@@ -1344,10 +1353,12 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
     <div><strong>${stats.totalEntries}</strong><span>entrées cette semaine</span></div>
     <div><strong>${bonus.earned ? "OK" : `${Math.min(bonus.activeDays,bonus.target)}/${bonus.target}`}</strong><span>${bonus.earned ? "bonus obtenu" : `bonus +${bonus.xp} XP`}</span></div>
     </section>
-    ${model.boss ? `<p>${esc(model.boss.title)} · ${model.boss.defeated ? "Vaincu" : model.boss.unlocked ? "Débloqué" : "Après les séances essentielles"}. Mission sans créneau imposé.</p>
-      ${model.boss.unlocked && !model.boss.defeated && !model.repeat ? `<button class="secondary-btn planning-program-btn" type="button" data-program-id="${model.programId}" data-source="program-boss" data-week-number="${model.boss.weekNumber}">Voir la mission du boss</button>` : ""}` : ""}
+    ${model.boss ? `<p>${esc(model.boss.title)} · ${model.boss.defeated ? "Vaincu" : model.boss.unlocked ? "Débloqué" : "Après les séances essentielles"}. Mission sans créneau imposé.${model.boss.unlocked && !model.boss.defeated && model.optionalRemaining > 0 && !model.repeat ? " Le boss peut remplacer une facultative restante." : ""}</p>
+      ${model.boss.unlocked && !model.boss.defeated && !model.repeat ? bossButton(model.boss) : ""}` : ""}
     ${model.unplaced.length ? `<details><summary>Séances sans créneau</summary><p>Elles restent dans le programme, sans être transformées en repos.</p>
       ${model.unplaced.map(s=>`<p>${esc(s.title)} · ${s.source === "active-program" ? "Essentielle" : "Facultative"} · Sans créneau</p>`).join("")}</details>` : ""}
+    ${model.nextVoluntary ? `<section><h3>Prochaine séance · à ton rythme</h3><p>${esc(model.nextVoluntary.title)} · Semaine ${model.nextVoluntary.weekNumber}</p>
+      ${actions(model.nextVoluntary,{dateKey:model.today,index:model.days.find(d=>d.dateKey===model.today)?.index,rest:hero.declaredRest(model.today),unavailable:model.days.find(d=>d.dateKey===model.today)?.unavailable})}</section>` : ""}
     ${model.campaignComplete ? "<p>Programme terminé. Tu peux reprendre une semaine ou choisir un autre programme.</p>" : ""}
     ${model.personalized ? hero.followupHtml(model) || (weight.enabled() ? weight.followupHtml(model) : "") : ""}`;
 };

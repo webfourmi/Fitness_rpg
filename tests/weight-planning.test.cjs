@@ -28,13 +28,15 @@ function boot() {
 }
 
 test("le parcours historique utilise le calendrier commun de trois essentielles, deux compléments et deux repos", () => {
-  const {plan,programs}=boot();
+  const {plan,programs,state}=boot();
+  state.todayKey=()=>state.getWeekKeys()[0];
   const summary={},grid={};
   assert.equal(plan.render(summary,grid),true);
   assert.equal((grid.innerHTML.match(/Essentielle ·/g)||[]).length,3);
   assert.equal((grid.innerHTML.match(/Complément facultatif ·/g)||[]).length,2);
   assert.match(summary.innerHTML,/Après les séances essentielles/);
-  assert.equal((grid.innerHTML.match(/<h2>Repos<\/h2>/g)||[]).length,2);
+  assert.equal((grid.innerHTML.match(/<h2>Repos<\/h2>/g)||[]).length,1);
+  assert.equal((grid.innerHTML.match(/<h2>Boss ou repos<\/h2>/g)||[]).length,1);
   const identity=m=>JSON.stringify(m.days.map(d=>d.sessions.map(s=>[s.programId,s.weekNumber,s.dayNumber,s.source])));
   assert.equal(identity(programs.getPlanningCalendar({personalized:true})),identity(programs.getPlanningCalendar({personalized:false})));
 });

@@ -565,6 +565,8 @@ window.FitnessRpgState.addTrainingEntry = function addTrainingEntry(entry = {}, 
     planningDayLabel: entry.planningDayLabel || null,
     planningTitle: entry.planningTitle || null,
     planningSource: entry.planningSource || null,
+    ...(entry.type === "program-boss" && entry.planningSource === "boss-optional"
+      && typeof entry.planningReplacedOptional === "string" && { planningReplacedOptional:entry.planningReplacedOptional }),
     
     title: entry.title || "Séance",
     amount: Number(entry.amount || 0),
