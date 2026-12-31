@@ -1860,13 +1860,19 @@ window.FitnessRpgPrograms.getCombinedWeeklyPlan = function getCombinedWeeklyPlan
 
 // One calendar prescription for Standard and Personnalisé. Program/week/day
 // identity is independent from the adaptation and from unrelated journal entries.
+window.FitnessRpgPrograms.getPlanningProgramId = function getPlanningProgramId() {
+  const state = window.FitnessRpgState;
+  const goalId = state.getGoalId() || "reprise-douce";
+  return window.FitnessRpgHeroPlanning?.primaryProgramId?.() || state.getActiveProgramId()
+    || window.FitnessRpgConfig.getGoalById(goalId)?.recommendedProgramId || "eveil-heros";
+};
+
 window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   personalized = Boolean(window.FitnessRpgHeroPlanning?.isPersonalized?.())
 } = {}) {
   const P = window.FitnessRpgPrograms, state = window.FitnessRpgState, hero = window.FitnessRpgHeroPlanning;
   const goalId = state.getGoalId() || "reprise-douce";
-  const id = hero?.primaryProgramId?.() || state.getActiveProgramId()
-    || window.FitnessRpgConfig.getGoalById(goalId)?.recommendedProgramId || "eveil-heros";
+  const id = P.getPlanningProgramId();
   const keys = state.getWeekKeys(), today = state.todayKey();
   const labels = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
   const dayIds = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -3110,8 +3116,11 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
   const weekNumber = Number(session.weekNumber || 1);
   const title = `${program.title} · Semaine ${weekNumber} · ${boss.title} · ${safeVariant.label || safeVariant.title}`;
 
-  const calendar = window.FitnessRpgPrograms.getPlanningCalendar();
-  const replacement = calendar.programId === session.programId && calendar.optionalRemaining > 0
+  // Victories outside the selected planning program must not invoke or change its calendar.
+  const P = window.FitnessRpgPrograms;
+  const calendar = P.getPlanningProgramId() === session.programId
+    && P.isProgramBossUnlocked(session.programId, weekNumber) ? P.getPlanningCalendar() : null;
+  const replacement = calendar?.boss?.weekNumber === weekNumber && calendar.optionalRemaining > 0
     ? calendar.days.find(day=>day.bossChoice)?.sessions.find(s=>s.source!=="active-program" && !s.completed)
       || calendar.optional.find(s=>!s.completedThisWeek) : null;
   let completion;
