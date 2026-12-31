@@ -213,8 +213,8 @@ async function main() {
         });
         state.todayKey=()=>keys[5];
         render.renderPlanningPage();
-        const unlocked=reminder(), button=unlocked?.querySelector('button[data-source="program-boss"]');
-        if (!unlocked?.closest("#planningToday") || !unlocked.textContent.includes("Boss débloqué") ||
+        const unlocked=document.querySelector('#pagePlanning .planning-day-card [data-boss-choice="true"]'), button=unlocked?.querySelector('button[data-source="program-boss"]');
+        if (!unlocked?.closest("#planningToday") || !unlocked.textContent.includes("séance facultative ou le boss") ||
             !button || button.dataset.programId!==id || button.dataset.weekNumber!=="1" ||
             !document.querySelector("#planningWeekQuota").textContent.includes("3/3 essentielles · 2/2 facultatives")) return false;
         button.click();
@@ -225,7 +225,7 @@ async function main() {
         state.setProfile(snapshot);state.saveProfile();nav.openPlanning();
       }
     })()`), true);
-    console.log("Rappel Boss ou repos vérifié dans Chrome : aucun quota consommé, verrouillage, déblocage, accès direct sans démarrage.");
+    console.log("Rappel et choix du boss vérifiés dans Chrome : quotas préservés, verrouillage, déblocage, choix sur une facultative, accès direct.");
     assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Complément facultatif/);
     assert.equal(await run('document.querySelectorAll(`#pagePlanning [data-hero-plan="preview"][data-optional-program]`).length >= 2'), true);
     assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
