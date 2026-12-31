@@ -864,8 +864,8 @@ test("le rappel du samedi est le même dans les deux modes, reste verrouillé av
   state.todayKey=()=>keys[5];
   for(const personalized of [true,false]){
     const model=programs.getPlanningCalendar({personalized}), cards=render(model);
-    assert.equal(model.days[5].bossReminder.unlocked,true);
-    assert.match(cards[5],/Boss débloqué/);
+    assert.equal(model.days[5].bossChoice.unlocked,true);
+    assert.match(cards[5],/Au choix : cette séance facultative ou le boss/);
     assert.match(cards[5],/data-source="program-boss" data-week-number="1"/);
     assert.equal(model.days.flatMap(day=>day.sessions).length,5);
     assert.equal(model.optional.filter(session=>session.completed).length,0);
@@ -900,4 +900,109 @@ test("le rappel se replie sur dimanche sans déplacer de séance ni enfreindre u
   state.getProfile().heroPlanningRest={};
   state.todayKey=()=>keys[6];
   assert.equal(reminder()?.index,6);
+});
+
+test("une victoire réellement enregistrée remplace une seule facultative, sans fausse validation, et la prochaine séance reste accessible",()=>{
+  const {state,programs,hero,window}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[0];
+  const id=programs.getPlanningCalendar().programId;
+  window.FitnessRpgRender.renderAll=window.FitnessRpgRender.renderProgramDetail=()=>{};
+  window.FitnessRpgRender.showModal=()=>{};
+  programs.showMessage=()=>{};
+  for (const [index,day] of programs.getProgramDaysForWeek(id,1).filter(d=>!d.optional).entries()) {
+    state.todayKey=()=>keys[index*2];hero.saveRecovery("ready");
+    const session=state.startProgramSession(id,day.day,1);
+    programs.getActiveProgramWorkout(session).exercises.forEach((move,i)=>state.completeProgramSessionExercise(i+"-"+move.exerciseId));
+    programs.finishProgramSession();
+    assert.equal(state.getAllEntries().filter(e=>e.type==="program"&&e.programId===id).length,index+1);
+    const model=programs.getPlanningCalendar();
+    assert.equal(model.essential.filter(s=>s.completedThisWeek).length,index+1);
+    if(index<2)assert.equal(model.essential.find(s=>!s.completed)?.dayNumber,day.day+1);
+  }
+  state.todayKey=()=>keys[5];hero.saveRecovery("ready");
+  let model=programs.getPlanningCalendar();
+  assert.ok(model.days.some(d=>d.bossChoice));
+  const choice=model.days.find(d=>d.bossChoice).sessions.find(s=>s.source!=="active-program"&&!s.completed);
+  const replacedKey=[choice.programId,choice.weekNumber,choice.dayNumber].join(":");
+  const variant=Object.keys(programs.getProgramBoss(id,1).variants)[0];
+  const session=state.startProgramBossSession(id,1,variant);
+  programs.getActiveProgramWorkout(session).exercises.forEach((move,i)=>state.completeProgramSessionExercise(i+"-"+move.exerciseId));
+  programs.finishProgramBossSession();
+  const victory=state.getAllEntries().find(e=>e.id===session.id);
+  assert.equal(victory?.planningSource,"boss-optional");
+  assert.equal(victory?.planningReplacedOptional,replacedKey);
+  const xp=state.getProfile().totalXp;
+  programs.finishProgramBossSession();state.loadProfile();
+  assert.equal(state.getProfile().totalXp,xp);
+  assert.equal(state.getAllEntries().filter(e=>e.type==="program-boss").length,1);
+  for(const personalized of [true,false]){
+    model=programs.getPlanningCalendar({personalized});
+    assert.equal(model.optional.length,2);
+    assert.equal(model.optional.filter(s=>s.source==="boss-optional"&&s.completedThisWeek).length,1);
+    assert.equal(model.optional.filter(s=>!s.completed).length,1);
+    assert.ok(!model.optional.some(s=>[s.programId,s.weekNumber,s.dayNumber].join(":")===replacedKey));
+    assert.equal(model.days.flatMap(d=>d.sessions).length,5);
+    assert.equal(model.nextVoluntary.weekNumber,2);
+    assert.equal(model.nextVoluntary.dayNumber,1);
+  }
+  assert.equal(Object.keys(state.getProfile().programComplements?.[id]||{}).length,0);
+  // A fourth essential started independently is recorded and shown, not hidden.
+  state.todayKey=()=>keys[6];hero.saveRecovery("ready");
+  const extra=state.startProgramSession(id,1,2);
+  programs.getActiveProgramWorkout(extra).exercises.forEach((move,i)=>state.completeProgramSessionExercise(i+"-"+move.exerciseId));
+  programs.finishProgramSession();
+  state.loadProfile();
+  model=programs.getPlanningCalendar();
+  assert.equal(model.essential.filter(s=>s.completedThisWeek).length,4);
+  assert.equal(model.days[6].sessions.some(s=>s.source==="active-program"&&s.weekNumber===2&&s.dayNumber===1),true);
+  assert.equal(model.nextVoluntary.dayNumber,2);
+  assert.equal(model.nextVoluntary.weekNumber,2);
+  assert.equal(state.getAllEntries().filter(e=>e.type==="program"&&e.programId===id).length,4);
+});
+
+test("si les deux facultatives sont déjà validées, le boss demeure un choix de repos hors quota",()=>{
+  const {state,programs,hero}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[0];
+  const id=programs.getPlanningCalendar().programId;
+  programs.getProgramDaysForWeek(id,1).filter(d=>!d.optional).forEach((day,index)=>state.addTrainingEntry({
+    id:"main-boss-"+index,type:"program",date:keys[index*2],programId:id,weekNumber:1,dayNumber:day.day,xp:0
+  }));
+  programs.getProgramDaysForWeek(id,1).filter(d=>d.optional).forEach((day,index)=>{
+    state.todayKey=()=>keys[index*2+1]; state.completeProgramComplement(id,1,day.day,day.title);
+  });
+  state.todayKey=()=>keys[5];
+  const model=programs.getPlanningCalendar();
+  assert.equal(model.optionalRemaining,0);
+  assert.equal(model.days.some(d=>d.bossChoice),false);
+  assert.equal(model.days[5].bossReminder?.unlocked,true);
+});
+
+test("chaque programme conserve les validations manuelles et propose la suite ou le boss sans franchir un verrou",()=>{
+  const {window,state,programs,hero}=boot();
+  const keys=state.getWeekKeys();state.todayKey=()=>keys[0];
+  const config=window.FitnessRpgConfig;
+  let count=0;
+  for(const program of config.programs){
+    const level=config.getProgramTier(program);
+    state.updateSportProfile({level,preferredDuration:30,sessionsPerWeek:3,
+      personalization:{optionalCount:2},trainingProfile:{availableDays:["mon","tue","wed","thu","fri","sat","sun"]}});
+    state.getProfile().heroPlanning={goalId:state.getGoalId(),focus:"entretien",programId:program.id};
+    const essentials=programs.getProgramDaysForWeek(program.id,1).filter(d=>!d.optional);
+    for(const [index,day] of essentials.entries()){
+      state.addTrainingEntry({id:"manual-"+program.id+"-"+day.day,type:"program",date:keys[index*2],
+        programId:program.id,weekNumber:1,dayNumber:day.day,xp:0});
+      const model=programs.getPlanningCalendar();
+      assert.equal(model.essential.filter(s=>s.completedThisWeek).length,index+1,program.id);
+      if(index+1<essentials.length)assert.equal(model.essential.find(s=>!s.completed)?.dayNumber,essentials[index+1].day,program.id);
+    }
+    const model=programs.getPlanningCalendar();
+    if(model.boss?.unlocked && !model.boss.defeated){
+      assert.ok(model.days.some(d=>d.bossChoice)||model.optionalRemaining===0,program.id);
+      if(!model.boss.optional)assert.equal(model.nextVoluntary,null,program.id);
+    }
+    const standard=programs.getPlanningCalendar({personalized:false});
+    assert.deepEqual(plain(model.essential.map(s=>[s.programId,s.weekNumber,s.dayNumber,s.completed])),plain(standard.essential.map(s=>[s.programId,s.weekNumber,s.dayNumber,s.completed])),program.id);
+    count++;
+  }
+  assert.equal(count,config.programs.length);
 });
