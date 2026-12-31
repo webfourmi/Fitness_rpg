@@ -158,11 +158,12 @@ window.FitnessRpgCamp = (() => {
     const item = campaignTrophy(programId);
     if (!item) return "";
     const owned = state().getProfile()?.camp?.owned.includes(item.id);
+    if (!owned) return "";
     const dragon = dragonRewards[programId];
     return `<aside class="program-trophy" aria-label="Trophée du programme">
       ${itemArtwork(item)}
       <div><strong>${item.name}</strong>
-        <p>${owned ? "Dans ton vestiaire" : "Termine les séances et les boss obligatoires du programme."}</p>
+        <p>Dans ton vestiaire</p>
         ${dragon ? `<p>${dragon.belt} · ${dragon.title}</p>` : ""}
       </div>
     </aside>`;
@@ -765,7 +766,7 @@ window.FitnessRpgCamp = (() => {
       ...Object.keys(dragonRewards).map((id) => ({ id, name: window.FitnessRpgPrograms.getProgram(id).title }))];
     const titles = titleSources.flatMap((challenge) => {
       const title = titleStatus(challenge.id, camp);
-      if (!title) return [];
+      if (!title || (Object.hasOwn(dragonRewards,challenge.id) && !title.unlocked)) return [];
       const equipped = equippedTitle === title.name;
       return [`<li class="camp-item">
             <div><strong>${title.name}</strong><small>${renderer.escapeHtml(challenge.name)}</small>

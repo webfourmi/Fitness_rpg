@@ -122,7 +122,7 @@ test('la montée de rang affiche le portrait habillé et conserve le coffre de f
   assert.match(text, /Niv\. 9.*Niv\. 10/s);
   assert.match(text, /level-up-chest-button/);
   assert.match(text, /Débloqué en boutique/);
-  assert.match(text, /Gardien/);
+  assert.doesNotMatch(text, /Gardien|gardien\.webp/); // identité révélée uniquement à l’ouverture
   assert.match(nodes['#levelUpReward'].textContent, /Coffre de familier/);
   assert.doesNotMatch(text, /nouvelle apparence/i);
   assert.doesNotMatch(text, /level-up-gold-reward/);

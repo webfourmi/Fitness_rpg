@@ -73,11 +73,11 @@ window.FitnessRpgCampViews = (() => {
       `<div class="astral-row"><strong>${esc(p.name)}</strong><span>${p.camp.gold} PO</span></div>
       <div class="astral-row">${btn("view","shop","Boutique",'class="astral-primary"')}${go("forge","La Forge")}</div>
       ${box?.status==="pending"?go("chest","Ouvrir le coffre du Dragon Astral"):
-        box?go("chest","Revoir mon butin"):go("trophy","Découvrir le Dragon Astral")}`];
+        box?go("chest","Revoir mon butin"):go("trophy","Voir mes trophées")}`];
   }
   function chestScene(p,box) {
     if (!box) return ["",`<strong>Aucun coffre en attente</strong>
-      <p>La première victoire contre le Dragon Astral en semaine 4 de la Tour du Mage ouvre ce coffre. Les anciennes victoires restent dans la salle des trophées.</p>
+      <p>Les récompenses obtenues au fil de l’aventure apparaissent ici.</p>
       ${go("trophy","Voir le trophée")}`];
     const chosen=box.chosenId;
     const id=chosen || pick;
@@ -87,7 +87,7 @@ window.FitnessRpgCampViews = (() => {
       ${id==="egg"?go("pet","Suivre l’éclosion"):go("bag","Voir ma tenue")}`];
     const item=id==="crown"?camp().getItem(rules.crown):{...camp().getItem(rules.cape),constellation:true};
     const options=box.options.map(k=>btn("pick",k,sprite(k)+labels[k],`aria-pressed="${id===k}"`)).join("");
-    const description=id==="egg"?"Après cinq nouvelles séances, Pyrolins pourra prendre sa forme astrale.":
+    const description=id==="egg"?"Après cinq nouvelles séances, l’œuf éclora.":
       id==="finish"?"Un halo et des reflets lumineux pour la Cape étoilée.":"Un bijou à porter sur le front.";
     return [preview && id!=="egg"?portrait(item):icon,`
       <small>${p.camp.owned.includes(rules.cape)?"Cape étoilée déjà acquise":"Cape étoilée offerte à la fin de la campagne"} · Un seul choix</small>

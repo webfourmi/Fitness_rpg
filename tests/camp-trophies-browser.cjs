@@ -28,23 +28,8 @@ async function scenario(browser,url,gender){
     FitnessRpgCamp.resolveOvernight();
   },gender);
   await openCamp();await click("view","trophy");
-  assert.equal(await page.locator(".astral-statue.locked").count(),1);
-  await click("hall-filter","won");
-  assert.match(await page.locator(".astral-panel").innerText(),/Aucun combat/);
-  await click("hall-clear");await select("tier","advanced");
-  assert.equal(await page.locator('[data-hall="id"] option').count(),6);
-  await select("id","grand-maitre-arcanes");
-  assert.match(await caption(),/Djinn/);
-  await click("hall-step","-1");assert.match(await caption(),/S4/);
-  const stage=await page.locator(".astral-stage").boundingBox();
-  await page.mouse.move(stage.x+240,stage.y+140);await page.mouse.down();
-  await page.mouse.move(stage.x+115,stage.y+135,{steps:5});await page.mouse.up();
-  assert.match(await caption(),/Djinn/);
-  await click("program");
-  await page.waitForFunction(()=>FitnessRpgState.getPage()==="programs");
-  await page.goBack();
-  await page.waitForFunction(()=>FitnessRpgState.getPage()==="camp");
-  assert.match(await caption(),/Djinn/);
+  assert.equal(await page.locator(".astral-statue,.hall-selectors,.hall-dragon").count(),0);
+  assert.match(await page.locator(".astral-panel").innerText(),/Aucun trophée/);
   await click("view","camp");
   const count=await page.evaluate(async()=>{
     const s=FitnessRpgState,p=s.getProfile();
@@ -78,7 +63,7 @@ async function scenario(browser,url,gender){
   await proof("trophees");
   assert.equal(await page.evaluate(()=>{
     const seen=new Set(), hall=FitnessRpgTrophies;
-    for(let i=0;i<88;i++){
+    for(let i=0;i<4;i++){
       const key=hall.snapshot().key;
       const row=hall.catalog().get(key);
       const stage=document.querySelector(".astral-stage");
@@ -88,12 +73,12 @@ async function scenario(browser,url,gender){
       stage.querySelector('[data-astral="hall-step"][data-value="1"]').click();
     }
     return seen.size;
-  }),88);
+  }),4);
   await click("view","camp");await click("view","trophy");
   assert.deepEqual(await profile(),initial);
   await click("pin");
   await select("id","rempart-heros");
-  await page.locator(".hall-strip button").nth(1).click();
+  await page.locator(".hall-strip button").first().click();
   assert.match(await page.locator(".hall-record").innerText(),/Date inconnue/);
   await page.evaluate(()=>{
     const write=Storage.prototype.setItem;
@@ -111,7 +96,7 @@ async function scenario(browser,url,gender){
   await click("pin");await click("hall-dragon","dragon-apprenti");
   assert.match(await page.locator(".astral-panel").innerText(),/Écaille des Braises/);
   await proof("trophees-bronze");
-  await click("pin");await click("hall-dragon","dragon-maitre");
+  await click("pin");await select("id","dragon-maitre");
   assert.equal(await button("pin").count(),0);
   await page.getByText("Trois places occupées",{exact:false}).click();
   assert.match(await caption(),/1 \/ 3/);
@@ -132,7 +117,7 @@ async function scenario(browser,url,gender){
       if(place==="trophy"){
         await click("view","trophy");
         if(await dismiss.count())await dismiss.click();
-        await click("hall-dragon","dragon-disciple");
+        await click("hall-dragon","dragon-apprenti");
         await click("hall-step","-1");
 
       }

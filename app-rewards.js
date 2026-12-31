@@ -563,7 +563,7 @@ window.FitnessRpgRewards.getChestRewardMessage = function getChestRewardMessage(
     ? "Nouveau familier débloqué !"
     : "Familier déjà obtenu !";
 
-  const collection = `Collection : ${reward.unlockedCount} / ${reward.totalCount}`;
+  const collection = `Compagnons rencontrés : ${reward.unlockedCount}`;
 
   const complete = reward.collectionComplete
     ? "Collection complète !"

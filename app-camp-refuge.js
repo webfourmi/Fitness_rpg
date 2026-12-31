@@ -6,6 +6,7 @@ window.FitnessRpgCampRefuge = (() => {
   const names=["Bébé","Jeune","Adulte","Légende","Astral"];
   const perPage=4;
   let selection=null, preview=null;
+  const revealedEgg=new Set();
   const catalog=()=>rewards.getRewardFamiliars();
   const supports=id=>id===rules.dragon || /^familier-(0[1-9]|[12]\d|3[01])$/.test(id);
   const sprite=key=>window.FitnessRpgCampViews.sprite(key);
@@ -30,9 +31,9 @@ window.FitnessRpgCampRefuge = (() => {
     return `<div class="${id===rules.dragon?"astral-dragon":"refuge-figure"}" data-shape="${rules.forms[shape]}">${illustration(id,shape)}</div>`;
   }
   function reset(p,id){
-    const first=catalog()[0]?.id;
-    const fallback=p?.activeFamiliarId || (p?.camp?.legends?.incubation!==undefined ? rules.dragon : first);
-    selection=rewards.getFamiliarById(id)?.id || rewards.getFamiliarById(fallback)?.id || first;
+    const ids=new Set(rewards.getUnlockedFamiliarIds());
+    const first=catalog().find(item=>ids.has(item.id))?.id;
+    selection=[id,p?.activeFamiliarId,first].find(value=>ids.has(value)) || null;
     preview=null;
   }
   function choose(action,value,p,revision,source){
@@ -41,13 +42,14 @@ window.FitnessRpgCampRefuge = (() => {
       return "Le Refuge a changé. Vérifie ton choix.";
     }
     if(action==="pet-pick" || action==="pet-page"){
+      if(!rewards.hasFamiliar(value)) return "Compagnon indisponible.";
       reset(p,value);
       return "";
     }
     if(action==="look"){
-      if(value==="astral") reset(p,rules.dragon);
+      if(value==="astral" && rewards.hasFamiliar(rules.dragon)) reset(p,rules.dragon);
       const index=rules.forms.indexOf(value);
-      if(index>=0 && (index<4 || p.camp.legends.incubation!==undefined)) preview=index;
+      if(index>=0 && selection && (index<4 || (selection===rules.dragon && p.camp.legends.incubation===5))) preview=index;
       return "";
     }
     if(action==="activate" && value!==selection) return "Compagnon indisponible.";
@@ -56,67 +58,73 @@ window.FitnessRpgCampRefuge = (() => {
     preview=null;
     return action==="activate"?"Compagnon actif mis à jour.":action==="form"?"Apparence adoptée.":"Prénom enregistré.";
   }
-  function gallery(p,btn,items,owned){
+  function gallery(p,btn,items){
     const page=Math.floor(items.findIndex(item=>item.id===selection)/perPage);
     const pages=Math.ceil(items.length/perPage);
     const arrow=(direction,label,symbol)=>{
       const start=((page+direction+pages)%pages)*perPage;
-      return btn("pet-page",items[start].id,symbol,`aria-label="${label}" class="refuge-arrow"`);
+      return btn("pet-page",items[start].id,symbol,`aria-label="${label}" class="refuge-arrow" ${pages<=1?"disabled":""}`);
     };
     const cells=items.slice(page*perPage,(page+1)*perPage).map(item=>{
-      const found=owned.has(item.id),active=item.id===p.activeFamiliarId;
+      const active=item.id===p.activeFamiliarId;
       const pet=rules.pet(p,item.id);
-      const title=found && pet.nickname?pet.nickname:item.name;
+      const title=pet.nickname || item.name;
       return btn("pet-pick",item.id,
-        illustration(item.id,found?pet.shown:0)+`<span>${esc(title)}</span>${active?"<b>Actif</b>":found?"":"<b>À trouver</b>"}`,
-        `class="refuge-card" data-found="${found}" aria-pressed="${selection===item.id}" aria-label="${esc(item.name)} · ${active?"Actif":found?"Acquis":"À trouver"}"`);
+        illustration(item.id,pet.shown)+`<span>${esc(title)}</span>${active?"<b>Actif</b>":""}`,
+        `class="refuge-card" data-found="true" aria-pressed="${selection===item.id}" aria-label="${esc(item.name)} · ${active?"Actif":"Acquis"}"`);
     }).join("");
     return `<div class="refuge-gallery">
-      <div class="astral-row">${arrow(-1,"Page précédente","‹")}<span>${items.filter(x=>owned.has(x.id)).length} / ${items.length} acquis · Page ${page+1}/${pages}</span>${arrow(1,"Page suivante","›")}</div>
+      <div class="astral-row">${arrow(-1,"Page précédente","‹")}<span>${items.length} compagnon${items.length===1?"":"s"} · Page ${page+1}/${pages}</span>${arrow(1,"Page suivante","›")}</div>
       <div class="refuge-grid">${cells}</div></div>`;
   }
   function scene(p,btn){
-    const items=catalog(),owned=new Set(rewards.getUnlockedFamiliarIds());
-    if(!items.length) return ["","<p>Catalogue indisponible.</p>"];
+    const owned=new Set(rewards.getUnlockedFamiliarIds());
+    const items=catalog().filter(item=>owned.has(item.id));
+    const egg=p.camp.legends.incubation;
+    // Un œuf déjà acquis reste visible, mais son occupant demeure secret jusqu’à l’éclosion.
+    const incubating=egg!==undefined && egg<5;
+    const eggProgress=incubating?`<p>Œuf astral · ${egg} / 5 séances</p><progress max="5" value="${egg}" aria-label="Incubation"></progress>`:"";
     if(!items.some(x=>x.id===selection)) reset(p);
+    if(!items.length) return [incubating?`<div class="astral-egg">${sprite("egg")}</div>`:"",
+      "<p>Aucun compagnon rencontré pour le moment.</p>"+eggProgress+btn("familiars","","Tous mes familiers")];
     const id=selection, item=rewards.getFamiliarById(id);
-    const active=p.activeFamiliarId===id,found=owned.has(id),isDragon=id===rules.dragon;
-    const pet=rules.pet(p,id),egg=p.camp.legends.incubation;
+    const active=p.activeFamiliarId===id,isDragon=id===rules.dragon;
+    const pet=rules.pet(p,id);
     const shape=preview ?? pet.shown;
-    const available=found && (shape<=pet.rank || (isDragon && shape===4 && egg===5));
+    const available=shape<=pet.rank || (isDragon && shape===4 && egg===5);
     const next=rules.thresholds[pet.rank+1];
     const info=rewards.getFamiliarLevelInfo(id);
-    const title=found && pet.nickname?pet.nickname:item.name;
+    const title=pet.nickname || item.name;
     const species=rewards.getFamiliarSpecies(id);
-    const status=!found?"À découvrir":shape!==pet.shown?"Essayage":active?"À tes côtés":"Au Refuge";
-    const image=isDragon && !found && egg!==undefined && preview===null
-      ?`<div class="astral-egg">${sprite("egg")}</div>`:figure(p,id,shape);
+    const status=shape!==pet.shown?"Essayage":active?"À tes côtés":"Au Refuge";
+    const reveal=isDragon && egg===5 && !revealedEgg.has(p.id);
+    if(reveal) revealedEgg.add(p.id);
+    const image=reveal?figure(p,id,shape).replace('class="astral-dragon"','class="astral-dragon reward-discovery"'):figure(p,id,shape);
     const forms=rules.forms.map((key,i)=>{
-      if(i===4 && !(isDragon && egg!==undefined)) return "";
-      const locked=!found || (i===4?egg!==5:i>pet.rank);
+      if(i===4 && !(isDragon && egg===5)) return "";
+      const locked=i===4?egg!==5:i>pet.rank;
       const note=locked?(i===4?"Œuf":i===0?"Coffre":rules.thresholds[i]+" séances"):i===pet.shown?"✓ Portée":"Acquise";
       return btn("look",key,illustration(id,i)+names[i]+`<small>${note}</small>`,`aria-pressed="${i===shape}"`);
     }).join("");
-    const progress=found?`<div class="refuge-stats">
+    const progress=`<div class="refuge-stats">
       <div class="astral-row"><b>♥ ${info.points} · ${esc(info.title)}</b><span>${pet.sessions} séance${pet.sessions===1?"":"s"}</span></div>
       <progress aria-label="Affinité du rang actuel" value="${info.progress}" max="100"></progress>
       <small>${next?names[pet.rank+1]+" à "+next+" séances":"Toutes les formes classiques acquises"} · Passif +${rewards.getFamiliarPassiveXp(info.level)} XP</small>
-    </div>`:`<p>Découvre ce compagnon dans un coffre de familier, notamment à chaque montée de niveau dès le niveau 2.${isDragon?" L’œuf du Dragon Astral permet aussi de le rencontrer.":""}</p>`;
+    </div>`;
     const remaining=rules.thresholds[shape]-pet.sessions;
     const adopt=available && shape!==pet.shown ? btn("form",rules.forms[shape],"Adopter la forme · "+names[shape],'class="astral-primary"')
-      :found && !available ? `<small>${shape===4?"Fais éclore l’œuf astral.":"Encore "+remaining+" séance"+(remaining===1?"":"s")+" avec "+esc(title)+" pour cette forme."}</small>`:"";
-    const actions=found?`${active?btn("visibility","",p.camp.showFamiliar?"Masquer sur le portrait":"Afficher sur le portrait"):
+      :!available ? `<small>${shape===4?"Fais éclore l’œuf astral.":"Encore "+remaining+" séance"+(remaining===1?"":"s")+" avec "+esc(title)+" pour cette forme."}</small>`:"";
+    const actions=`${active?btn("visibility","",p.camp.showFamiliar?"Masquer sur le portrait":"Afficher sur le portrait"):
       btn("activate",id,"Voyager avec "+esc(title),'class="astral-primary"')}
       <details class="refuge-name"><summary>Prénom de ${esc(item.name)}</summary>
       <input aria-label="Prénom de ${esc(item.name)}" maxlength="48" value="${esc(pet.nickname)}" placeholder="${esc(item.name)}">
-      ${btn("name","","Enregistrer")}<p>24 caractères maximum. Un champ vide rétablit le nom d’origine.</p></details>`:"";
-    const incubation=egg===undefined?"":isDragon?
-      `<p>${egg===5?"Éclosion réussie · Forme astrale disponible":"Œuf astral · "+egg+" / 5 séances"}</p><progress max="5" value="${egg}" aria-label="Incubation"></progress>`:
-      (egg===5?btn("look","astral","Voir la forme astrale de Pyrolins"):btn("pet-pick",rules.dragon,`Œuf astral · ${egg} / 5 séances`));
+      ${btn("name","","Enregistrer")}<p>24 caractères maximum. Un champ vide rétablit le nom d’origine.</p></details>`;
+    const incubation=eggProgress || (egg===5 && owned.has(rules.dragon)?
+      (isDragon?"<p>Éclosion réussie · Forme astrale disponible</p>":btn("look","astral","Voir le compagnon astral")):"");
     return [image,`<div class="refuge-title" data-refuge-id="${id}"><strong>${esc(title)}</strong><span>${status}</span>
-      <small>${found && pet.nickname?esc(item.name)+" · ":""}${esc(species)}</small></div>
+      <small>${pet.nickname?esc(item.name)+" · ":""}${esc(species)}</small></div>
       ${progress}<div class="astral-options forms">${forms}</div>${adopt}${incubation}
-      ${gallery(p,btn,items,owned)}${actions}
+      ${gallery(p,btn,items)}${actions}
       <details><summary>Affinité et bonus</summary>
       <p>Le compagnon actif gagne de l’affinité même masqué. Son bonus s’applique à la première nouvelle séance guidée de programme du jour. Il passe à +2 XP à 50 points puis +3 XP à 100 points.</p>
       <p>Pour ses formes, chaque nouvelle séance complète compte une fois, boss et compléments guidés compris. Changer d’apparence conserve les bonus.</p></details>

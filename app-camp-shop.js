@@ -105,6 +105,7 @@ window.FitnessRpgCampShop = (() => {
     if(item.price===undefined) return "earn";
     return item.minLevel>camp.getLevel(p)?"level":"buy";
   }
+  const visible=(item,p)=>!!item && (!camp.getTrophy(item.id) || p.camp.owned.includes(item.id));
   function matches(item,p) {
     return (!criteria.set || catalog.membership.get(item.id)?.set.id===criteria.set)
       && (!criteria.slot || item.slot===criteria.slot)
@@ -136,7 +137,7 @@ window.FitnessRpgCampShop = (() => {
   function collection(p,btn){
     const {owned,equipped}=p.camp;
     const count=catalog.progress(selected,owned);
-    const items=selected.pieces.map(({ids,slot})=>camp.getItem(ids.includes(equipped[slot])?equipped[slot]:ids.find(id=>owned.includes(id))||ids[0]));
+    const items=selected.pieces.map(({ids,slot})=>camp.getItem(ids.includes(equipped[slot])?equipped[slot]:ids.find(id=>owned.includes(id))||ids[0])).filter(item=>visible(item,p));
     const previewOutfit={...equipped,...Object.fromEntries(items.map(i=>[i.slot,i.id])),aura:selected.aura.id};
     const aura=selected.aura;
     return [portrait({previewOutfit}),`
@@ -147,13 +148,13 @@ window.FitnessRpgCampShop = (() => {
       ${grid(items,p,btn)}
       <div class="gear-unlock">${icon(aura)}<div><strong>${aura.name}</strong>
       <p>${owned.includes(aura.id)?"Aura mythique obtenue":"Aura mythique offerte à 6 pièces"}</p></div></div>
-      ${selected.id==="jade"?"<small>Une seule ceinture du Dragon suffit, en bronze, argent ou or.</small>":""}
+
       ${count===6?btn("shop-wear",selected.id,"Équiper les six pièces",'class="astral-primary"'):""}
       ${owned.includes(aura.id)?btn("shop-toggle",aura.id,camp.isEquipped(aura.id)?"Retirer l’aura":"Équiper l’aura"):""}
       ${btn("shop-mode","browse","Retour à la boutique")}`];
   }
   function listing(p,btn){
-    const items=camp.shopCatalog(p).filter(item=>matches(item,p));
+    const items=camp.shopCatalog(p).filter(item=>visible(item,p) && matches(item,p));
     const pages=Math.max(1,Math.ceil(items.length/6));
     page=Math.min(page,pages-1);
     const count=Object.values(criteria).filter(Boolean).length;
@@ -207,6 +208,7 @@ window.FitnessRpgCampShop = (() => {
     if(typeof view.item==="string") chosen=camp.getItem(view.item);
   }
   function scene(p,btn){
+    if(chosen && !visible(chosen,p)){chosen=null;quote=null;}
     return chosen?detail(p,btn):fromSets?collection(p,btn):listing(p,btn);
   }
   function filter(target){
@@ -230,6 +232,7 @@ window.FitnessRpgCampShop = (() => {
       case "shop-page":page=Math.max(0,page+Number(value));break;
       case "shop-step":selected=catalog.sets[(selected.index+Number(value)+catalog.sets.length)%catalog.sets.length];break;
       case "shop-try":
+        if(!visible(camp.getItem(value),p)) break;
         scroll=window.scrollY;chosen=camp.getItem(value);quote=null;acquired=false;break;
       case "shop-back":chosen=null;quote=null;break;
       case "shop-cancel":quote=null;break;

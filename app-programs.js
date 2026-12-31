@@ -3182,7 +3182,7 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
     : null;
 
   const chestMessage = chestReward?.success
-    ? window.FitnessRpgRewards?.getChestRewardMessage?.(chestReward)
+    ? "Un coffre de familier t’attend."
     : "";
 
   window.FitnessRpgState.setPose?.("victory");
@@ -3224,9 +3224,7 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
   if (chestReward?.success) {
     rewards.push({
       icon: "🎁",
-      text: chestReward.familiar?.name
-        ? `Familier obtenu : ${chestReward.familiar.name}`
-        : "Coffre de familier obtenu"
+      text: "Coffre de familier obtenu"
     });
   }
 
