@@ -2263,6 +2263,7 @@ window.FitnessRpgRender.renderBadges = function renderBadges() {
  const rawBadges = window.FitnessRpgProgress.getBadgeStatusList();
 
 const badges = rawBadges
+  .filter(badge=>badge.unlocked || !["program","program-boss"].includes(badge.type))
   .map((badge, index) => {
     return {
       ...badge,
@@ -2278,11 +2279,10 @@ const badges = rawBadges
 
 const unlockedBadges = badges.filter((badge) => badge.unlocked);
   const unlockedCount = unlockedBadges.length;
-  const totalCount = badges.length;
 
   if (summary) {
     summary.innerHTML = `
-      <h2>${unlockedCount}/${totalCount} badge${totalCount > 1 ? "s" : ""} débloqué${totalCount > 1 ? "s" : ""}</h2>
+      <h2>${unlockedCount} badge${unlockedCount !== 1 ? "s" : ""} débloqué${unlockedCount !== 1 ? "s" : ""}</h2>
       <p>
         Les badges gagnés apparaissent ici sous forme d’images.
         Touche un badge débloqué pour le voir en grand.
@@ -3119,7 +3119,7 @@ window.FitnessRpgRender.renderWorkoutSummaryOverlay = function renderWorkoutSumm
                 <div class="camp-fitting-host"></div>
                 <p class="workout-summary-trophy-status" role="status" tabindex="-1"></p>
               </div>` : "";
-            return `<li${trophy ? ' class="workout-summary-trophy"' : ""}><span>${escape(icon)}</span><strong>${escape(text)}</strong>${action}</li>`;
+            return `<li${trophy ? ' class="workout-summary-trophy reward-discovery"' : ""}><span>${trophy?window.FitnessRpgCamp.itemArtwork(trophy):escape(icon)}</span><strong>${escape(text)}</strong>${action}</li>`;
           }).join("")}
         </ul>
       </section>
@@ -3300,9 +3300,6 @@ window.FitnessRpgRender.renderLevelUpChestHtml = function renderLevelUpChestHtml
     `;
   }
 
-  const safeName = window.FitnessRpgRender.escapeHtml(familiar.name || "Familier");
-  const safeImage = window.FitnessRpgRender.escapeHtml(familiar.image || "");
-
   return `
     <div class="level-up-chest-slot" id="levelUpChestSlot">
       <button
@@ -3324,11 +3321,7 @@ window.FitnessRpgRender.renderLevelUpChestHtml = function renderLevelUpChestHtml
         </span>
       </button>
 
-      <div class="level-up-chest-card hidden" id="levelUpChestCard">
-        <img src="${safeImage}" alt="${safeName}" />
-        <strong>${safeName}</strong>
-        <span>Nouveau familier débloqué</span>
-      </div>
+      <div class="level-up-chest-card hidden" id="levelUpChestCard" aria-live="polite"></div>
     </div>
   `;
 };
@@ -3353,12 +3346,21 @@ window.FitnessRpgRender.openLevelUpChestReward = function openLevelUpChestReward
     hint.textContent = "Coffre ouvert !";
   }
 
-  window.setTimeout(() => {
+  const level=window.FitnessRpgProgress.peekLevelUpModal()?.newLevel;
+  const reward=window.FitnessRpgState.getProfile()?.levelFamiliarRewards?.[String(level)];
+  const familiar=window.FitnessRpgRewards?.getFamiliarById?.(reward?.familiarId) ||
+    window.FitnessRpgState.getProfile()?.familiars?.find(item=>item?.id===reward?.familiarId);
+  if (!familiar) return;
+  const escape=window.FitnessRpgRender.escapeHtml;
+  const reveal=()=>{
+    card.innerHTML=`<img src="${escape(familiar.image)}" alt="${escape(familiar.name)}"><strong>${escape(familiar.name)}</strong><span>Nouveau familier débloqué</span>`;
     card.classList.remove("hidden");
     card.classList.add("is-visible");
 
     window.FitnessRpgRender.renderFamiliarsPage?.();
-  }, 950);
+  };
+  if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) reveal();
+  else window.setTimeout(reveal,950);
 };
 window.FitnessRpgRender.renderLevelUpOverlay = function renderLevelUpOverlay() {
   if (window.FitnessRpgRender.isWorkoutSummaryVisible?.()) return;
@@ -3376,7 +3378,7 @@ window.FitnessRpgRender.renderLevelUpOverlay = function renderLevelUpOverlay() {
   const profile = window.FitnessRpgState.getProfile?.();
   const levelReward = profile?.levelFamiliarRewards?.[String(newLevel)] || null;
   const familiar = levelReward?.familiarId
-    ? (profile.familiars || []).find((item) => item.id === levelReward.familiarId)
+    ? window.FitnessRpgRewards?.getFamiliarById?.(levelReward.familiarId) || (profile.familiars || []).find((item) => item?.id === levelReward.familiarId)
     : null;
 
   const heroName = window.FitnessRpgRender.escapeHtml(profile?.name || "Ton personnage");
@@ -3743,7 +3745,7 @@ window.FitnessRpgRender.renderChestRewardHtml = function renderChestRewardHtml(c
             </button>
           `
           : `
-            <div class="reward-familiar-card">
+            <div class="reward-familiar-card ${chestReward.isNew?"reward-discovery":""}">
               <img
                 src="${familiar.image}"
                 alt="${familiar.name}"
@@ -3756,9 +3758,7 @@ window.FitnessRpgRender.renderChestRewardHtml = function renderChestRewardHtml(c
                 ${chestReward.isNew ? "✨ Nouveau familier débloqué !" : "🔁 Familier déjà obtenu !"}
               </p>
 
-              <p class="reward-familiar-progress">
-                Collection : ${chestReward.unlockedCount} / ${chestReward.totalCount}
-              </p>
+
 
               ${
                 chestReward.collectionComplete
@@ -3857,15 +3857,14 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
   const unlockedIds = window.FitnessRpgRewards?.getUnlockedFamiliarIds?.() || [];
   const unlockedFamiliars = allFamiliars.filter((familiar) => unlockedIds.includes(familiar.id));
   const unlockedCount = unlockedFamiliars.length;
-  const totalCount = allFamiliars.length;
-  const lockedCount = Math.max(0, totalCount - unlockedCount);
+
   const activeFamiliar = window.FitnessRpgRewards?.getActiveFamiliar?.() || null;
   const activeInfo = activeFamiliar
     ? window.FitnessRpgRewards?.getFamiliarLevelInfo?.(activeFamiliar.id)
     : null;
 
   summary.innerHTML = `
-    <h2>${unlockedCount} / ${totalCount} familiers découverts</h2>
+    <h2>${unlockedCount} compagnon${unlockedCount===1?"":"s"} rencontré${unlockedCount===1?"":"s"}</h2>
     <button class="secondary-btn" data-open-refuge="" type="button">Le Refuge des familiers</button>
     ${activeFamiliar ? `
       <div class="familiar-active-summary">
@@ -3879,14 +3878,13 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
           <span>Passif · +${window.FitnessRpgRewards.getFamiliarPassiveXp(activeInfo?.level)} XP</span>
         </div>
       </div>
-    ` : `<p>Découvre tes compagnons au fil de l’aventure. Visite le Refuge pour découvrir leurs évolutions.</p>`}
+    ` : `<p>Tes compagnons apparaîtront ici au fil de tes aventures.</p>`}
   `;
 
-  if (!allFamiliars.length) {
+  if (!unlockedFamiliars.length) {
     grid.innerHTML = `
       <article class="card familiar-empty-card">
-        <h2>Aucun familier disponible</h2>
-        <p>La ménagerie n’a pas encore été chargée.</p>
+        <h2>Aucun compagnon rencontré pour le moment</h2>
       </article>
     `;
     return;
@@ -3918,32 +3916,17 @@ window.FitnessRpgRender.renderFamiliarsPage = function renderFamiliarsPage() {
     `;
   }).join("");
 
-  const mysteryCardHtml = lockedCount > 0
-    ? `
-      <article class="familiar-card locked familiar-mystery-card" aria-label="${lockedCount} familiers restent à découvrir">
-        <span class="familiar-locked-badge" aria-hidden="true">🔒</span>
-        <div class="familiar-image-frame familiar-mystery-frame" aria-hidden="true">
-          <span class="familiar-mystery-symbol">?</span>
-        </div>
-        <strong>${lockedCount} familier${lockedCount > 1 ? "s" : ""} à découvrir</strong>
-        <span class="familiar-level-line">Identité secrète</span>
-        <small class="familiar-locked-note">Progresse et ouvre les récompenses pour les révéler.</small>
-      </article>
-    `
-    : "";
-
-  const cardCount = unlockedFamiliars.length + (lockedCount > 0 ? 1 : 0);
+  const cardCount = unlockedFamiliars.length;
 
   grid.innerHTML = `
     <div class="familiar-carousel-shell">
       <button class="familiar-carousel-btn" type="button" data-direction="-1" aria-label="Familier précédent" ${cardCount <= 1 ? "disabled" : ""}>‹</button>
       <div id="familiarCarouselTrack" class="familiar-carousel-track" tabindex="0" aria-label="Familiers découverts">
         ${familiarCardsHtml}
-        ${mysteryCardHtml}
       </div>
       <button class="familiar-carousel-btn" type="button" data-direction="1" aria-label="Familier suivant" ${cardCount <= 1 ? "disabled" : ""}>›</button>
     </div>
-    <p class="familiar-carousel-help">Retrouve tes compagnons ici et découvre les autres au Refuge.</p>
+    <p class="familiar-carousel-help">Retrouve tes compagnons et leurs évolutions au Refuge.</p>
   `;
 };
 

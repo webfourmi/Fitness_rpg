@@ -2198,7 +2198,7 @@ small {
 .refuge-card b {font-size:.66rem;color:#b1fae2}
 .refuge-card span {flex:none;line-height:1.55;padding-block:.12rem;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .refuge-card svg {width:100%;height:56px}
-.refuge-card[data-found=false] svg {filter:grayscale(.85) brightness(.7)}
+
 .refuge-name input {min-height:44px;width:100%;font-size:1rem}
 .refuge-name button {width:100%}
 .astral[data-place="pet"] :is(button,input,summary,[role="status"]) {
@@ -2230,7 +2230,7 @@ small {
 .hall-selectors,.hall-filters,.hall-strip,.hall-dragon {display:grid;gap:.3rem}
 .hall-selectors {grid-template-columns:2fr 3fr}
 .astral .hall-selectors select {height:44px;margin:0;padding:.3rem;font:600 .8rem/1.25 Arial,sans-serif;white-space:nowrap}
-.hall-filters {grid-template-columns:minmax(44px,.75fr) 1.1fr 1.32fr 1fr}
+.hall-filters {grid-template-columns:repeat(3,minmax(44px,1fr))}
 @container (max-width:20rem) {
   .hall-filters {grid-template-columns:repeat(2,minmax(44px,1fr))}
   .hall-selectors {grid-template-columns:minmax(0,1fr)}
@@ -8315,6 +8315,16 @@ audio {
 }
 
 .workout-summary-rewards .workout-summary-trophy { flex-wrap: wrap; }
+.workout-summary-trophy .trophy-display {width:52px;height:52px;display:inline-grid;place-items:center}
+.workout-summary-trophy .trophy-display svg {max-width:48px;max-height:48px}
+/* Révélation uniquement dans les écrans de gain, jamais sur une récompense inconnue. */
+.reward-discovery {animation:rewardDiscovery .8s ease-out both}
+@keyframes rewardDiscovery {
+  0% {opacity:.25; transform:translateY(8px) scale(.96); filter:brightness(1.35)}
+  60% {opacity:1; transform:translateY(0) scale(1.015); filter:brightness(1.12)}
+  100% {opacity:1; transform:none; filter:none}
+}
+@media (prefers-reduced-motion:reduce) {.reward-discovery {animation:none}}
 .workout-summary-trophy-actions { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .workout-summary-trophy-actions p { margin: 0; color: var(--text-muted); }
 .workout-summary-trophy-actions p:empty { display: none; }
