@@ -1895,7 +1895,7 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
     // Keep the actual sessions completed in this calendar week visible, even
     // after progression moves to another campaign week.
     const done = essentialDays.filter(d => d.completedEntry && keys.includes(state.getEntryDateKey(d.completedEntry)));
-    essential.push(...done.slice(0, 3).map(d => item(id, d, "active-program")));
+    essential.push(...done.map(d => item(id, d, "active-program")));
     for (const d of essentialDays.filter(d => !d.completed && d.weekNumber >= week)) {
       if (essential.length >= 3) break;
       essential.push(item(id, d, "active-program", { forecast: d.weekNumber > week }));
@@ -1938,6 +1938,34 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
       const session = item(programId, details, source, { templateIndex: index });
       if (!selected.has(keyOf(session))) { selected.add(keyOf(session)); optional.push(session); }
     }
+  }
+
+  // Keep additional native complements actually performed, even in a later
+  // campaign week. A boss credited as a complement is a real boss entry,
+  // never a fabricated completion of the original optional workout.
+  for (const d of progress.weeks.flatMap(w => w.days).filter(d => d.day.optional
+    && d.completedEntry && keys.includes(state.getEntryDateKey(d.completedEntry)))) {
+    const session = item(id,d,"program-optional");
+    if (!selected.has(keyOf(session))) { selected.add(keyOf(session)); optional.push(session); }
+  }
+  const bossCredits = state.getAllEntries().filter(entry => entry.type === "program-boss"
+    && entry.programId === id && entry.planningSource === "boss-optional"
+    && keys.includes(state.getEntryDateKey(entry)));
+  for (const entry of new Map(bossCredits.map(entry => [Number(entry.weekNumber || 1),entry])).values()) {
+    const weekNumber = Number(entry.weekNumber || 1);
+    optional.push({ programId:id, weekNumber, dayNumber:0, source:"boss-optional",
+      title:P.getProgramBoss(id,weekNumber)?.title || entry.bossTitle || "Boss",
+      completed:true, completedThisWeek:true, actualDate:state.getEntryDateKey(entry) });
+  }
+  // An extra achievement fills a remaining complement place, but never hides
+  // a completed session or rewrites history. With no extra achievement, keep
+  // the original two identities visible (including unplaced sessions).
+  const extraCompletion = bossCredits.length || optional.length > 2;
+  if (extraCompletion) {
+    const finished = optional.filter(s=>s.completedThisWeek);
+    const replaced = new Set(bossCredits.map(entry=>entry.planningReplacedOptional).filter(Boolean));
+    const pending = optional.filter(s=>!s.completedThisWeek && !replaced.has(keyOf(s)));
+    optional.splice(0,optional.length,...finished,...pending.slice(0,Math.max(0,2-finished.length)));
   }
 
   // Completed sessions stay on their actual date (even if availability changed).
@@ -1983,7 +2011,28 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   // for the same program in the same calendar week.
   const bossDoneThisWeek = state.getAllEntries().some(entry => entry.type === "program-boss"
     && entry.programId === id && keys.includes(state.getEntryDateKey(entry)));
-  if (boss && !boss.defeated && !repeat && !bossDoneThisWeek) {
+  const availableBoss = boss && boss.unlocked && !boss.defeated && !repeat;
+  const optionalRemaining = Math.max(0, targets.optional - optional.filter(s=>s.completedThisWeek).length);
+  // A single optional card offers the choice. Show it on a future date first,
+  // otherwise on the remaining catch-up card. No reservation is persisted.
+  if (availableBoss && optionalRemaining) {
+    const eligible = days.filter(day=>!day.rest && !day.unavailable
+      && day.sessions.some(s=>s.source!=="active-program" && !s.completed));
+    let choice = eligible.find(day=>day.dateKey>=today);
+    // If the unlocked boss would only be offered on a past optional card,
+    // move that still-unperformed complement to a free remaining date.
+    if (!choice && eligible.length) {
+      const remainingDay = days.find(day=>day.dateKey>=today && !day.rest && !day.unavailable && !day.sessions.length);
+      if (remainingDay) {
+        const previous = eligible[0], position = previous.sessions.findIndex(s=>s.source!=="active-program" && !s.completed);
+        remainingDay.sessions.push(...previous.sessions.splice(position,1));
+        choice = remainingDay;
+      }
+    }
+    choice ||= eligible[0];
+    if (choice) choice.bossChoice = boss;
+  }
+  if (boss && !boss.defeated && !repeat && !bossDoneThisWeek && !days.some(day=>day.bossChoice)) {
     const lastEssential = Math.max(-1, ...days.filter(day => day.sessions.some(session =>
       session.source === "active-program" && session.weekNumber === boss.weekNumber && !session.completed
     )).map(day => day.index));
@@ -1991,8 +2040,16 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
       && day.dateKey >= today && (boss.unlocked || day.index > lastEssential));
     if (reminder) reminder.bossReminder = boss;
   }
+  // A voluntary next workout is accessible independently of the quota.
+  // Never unlock a forecast past a mandatory boss.
+  const next = progress.nextItem;
+  const nextVoluntary = !repeat && next?.type === "day"
+    && !days.some(day=>day.sessions.some(s=>s.source==="active-program" && !s.completed
+      && s.weekNumber===next.weekNumber && s.dayNumber===next.dayNumber))
+    ? { programId:id, weekNumber:next.weekNumber, dayNumber:next.dayNumber, title:next.day.title,
+        workout:P.getProgramDay(id,next.dayNumber,next.weekNumber), source:"active-program" } : null;
   return { programId:id, weekNumber:anchor, days, essential, optional, unplaced, targets, boss, repeat,
-    today, personalized, sport, campaignComplete:progress.campaignComplete };
+    nextVoluntary, optionalRemaining, today, personalized, sport, campaignComplete:progress.campaignComplete };
 };
 
 window.FitnessRpgPrograms.getTodayPlanningItem = function getTodayPlanningItem() {
@@ -3053,11 +3110,17 @@ window.FitnessRpgPrograms.finishProgramBossSession = function finishProgramBossS
   const weekNumber = Number(session.weekNumber || 1);
   const title = `${program.title} · Semaine ${weekNumber} · ${boss.title} · ${safeVariant.label || safeVariant.title}`;
 
+  const calendar = window.FitnessRpgPrograms.getPlanningCalendar();
+  const replacement = calendar.programId === session.programId && calendar.optionalRemaining > 0
+    ? calendar.days.find(day=>day.bossChoice)?.sessions.find(s=>s.source!=="active-program" && !s.completed)
+      || calendar.optional.find(s=>!s.completedThisWeek) : null;
   let completion;
   try {
     completion = window.FitnessRpgState.addTrainingEntry?.({
       id: session.id,
       type: "program-boss",
+      ...(replacement && { planningSource:"boss-optional",
+        planningReplacedOptional:`${replacement.programId}:${replacement.weekNumber}:${replacement.dayNumber}` }),
       sportId: "program-boss",
       sportTitle: "Boss de programme",
       programId: program.id,
