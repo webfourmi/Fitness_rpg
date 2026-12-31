@@ -253,15 +253,19 @@ async function exerciseWardrobe() {
     ]) {
       window.FitnessRpgNavigation.openMobileDestination(page);
       const track = document.querySelector(selector);
-      check(track && track.querySelector(card), "Collection accessible " + page);
-      check([...track.querySelectorAll(card)].every(node => node.getBoundingClientRect().width <= track.clientWidth),
-        "Fiches entièrement visibles dans leur colonne " + page);
       if (page === "badges") {
-        check(track.querySelectorAll(card).length === window.FitnessRpgProgress.getBadgeStatusList().length &&
-          [...track.querySelectorAll(".locked")].every(node => node.disabled), "Trophées complets et verrouillage conservé");
+        const visible=window.FitnessRpgProgress.getBadgeStatusList()
+          .filter(badge=>badge.unlocked || !["program","program-boss"].includes(badge.type));
+        check(track && track.querySelectorAll(card).length === visible.length &&
+          [...track.querySelectorAll(".locked")].every(node => node.disabled), "Badges de trophées cachés, autres verrouillages conservés");
       } else {
+        const count=window.FitnessRpgRewards.getUnlockedFamiliars().length;
+        check((track?.querySelectorAll(card).length || 0) === count &&
+          !document.querySelector(".familiar-mystery-card"), "Seulement les familiers acquis, même si collection vide");
         check(document.querySelector("[data-open-refuge]"), "Accès au refuge depuis la collection");
       }
+      if(track) check([...track.querySelectorAll(card)].every(node => node.getBoundingClientRect().width <= track.clientWidth),
+        "Fiches entièrement visibles dans leur colonne " + page);
     }
     window.FitnessRpgNavigation.openMobileDestination("backup");
     const backup = window.FitnessRpgBackup;

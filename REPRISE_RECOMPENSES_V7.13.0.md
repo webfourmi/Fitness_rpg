@@ -24,3 +24,7 @@
 2. Attendre la CI Tests Fitness RPG (Node, Chrome, installation PWA, incrément de version). Si échec, corriger sur cette branche et relancer.
 3. Vérifier spécifiquement les écrans Campement/Refuge/Trophées sur mobile et la révélation en mode mouvement réduit. Vérifier aussi l'ancien parcours d'incubation.
 4. Demander l'accord de Webfourmi avant fusion. Ne pas fusionner automatiquement. Après accord et CI verte, vérifier GitHub Pages et l'apparition de « Installer la mise à jour » dans la PWA.
+
+## CI — première exécution GitHub (53009723422)
+- 317/317 tests Node réussis sur le dépôt complet ; syntaxe OK.
+- Chrome : une assertion historique attendait le catalogue exhaustif des badges alors que les badges révélant les trophées doivent être cachés. Assertion corrigée, contrôles des cartes de familiers acquis ou collection vide renforcés. La CI sera relancée ; aucune fusion.
