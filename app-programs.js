@@ -1978,6 +1978,19 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   const boss = bossData && { programId:id, weekNumber:bossWeek, title:bossData.title,
     optional:bossData.optional, unlocked:P.isProgramBossUnlocked(id,bossWeek),
     defeated:Boolean(progress.weeks.find(w => w.weekNumber===bossWeek)?.boss?.defeated) };
+  // The weekend boss reminder is an invitation, not a workout slot. Never
+  // displace a planned session, override recovery, or invite a second boss
+  // for the same program in the same calendar week.
+  const bossDoneThisWeek = state.getAllEntries().some(entry => entry.type === "program-boss"
+    && entry.programId === id && keys.includes(state.getEntryDateKey(entry)));
+  if (boss && !boss.defeated && !repeat && !bossDoneThisWeek) {
+    const lastEssential = Math.max(-1, ...days.filter(day => day.sessions.some(session =>
+      session.source === "active-program" && session.weekNumber === boss.weekNumber && !session.completed
+    )).map(day => day.index));
+    const reminder = days.slice(5).find(day => !day.sessions.length && !day.rest && !day.unavailable
+      && day.dateKey >= today && (boss.unlocked || day.index > lastEssential));
+    if (reminder) reminder.bossReminder = boss;
+  }
   return { programId:id, weekNumber:anchor, days, essential, optional, unplaced, targets, boss, repeat,
     today, personalized, sport, campaignComplete:progress.campaignComplete };
 };
