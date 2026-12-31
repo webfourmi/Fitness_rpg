@@ -17,6 +17,22 @@ async function exerciseWardrobe() {
     window.FitnessRpgSport.promptForSportProfile();
     check(!profilePrompt.open, "Créer le héros avant de demander le profil sportif");
     state.createProfile({ name: "Test", gender: "femme" });
+    camp.resolveOvernight();
+    const rewardRoot=document.createElement("div");
+    for(const place of ["pet","trophy"]){
+      window.FitnessRpgCampViews.reset(place);
+      rewardRoot.innerHTML=window.FitnessRpgCampViews.html(state.getProfile());
+      check(!rewardRoot.querySelector(".refuge-card,.astral-statue,.hall-dragon,.hall-selectors"),
+        "Pas de catalogue secret pour un nouveau héros : "+place);
+    }
+    window.FitnessRpgCampViews.reset("camp");
+    const mystery=window.FitnessRpgRewards.getRewardFamiliars()[0];
+    const chest={success:true,familiar:mystery,isNew:true,unlockedCount:1,totalCount:31};
+    rewardRoot.innerHTML=render.renderChestRewardHtml(chest,false);
+    check(!rewardRoot.textContent.includes(mystery.name) && !rewardRoot.querySelector(".reward-familiar-image"),"Coffre secret fermé");
+    rewardRoot.innerHTML=render.renderChestRewardHtml(chest,true);
+    check(rewardRoot.querySelector(".reward-discovery") && rewardRoot.textContent.includes(mystery.name) &&
+      !rewardRoot.textContent.includes("1 / 31"),"Révélation du familier sans compteur");
     window.FitnessRpgSport.promptForSportProfile();
     check(profilePrompt.open, "Invitation affichée quand le profil sportif est vierge");
     const dismissed = new Promise(resolve => profilePrompt.addEventListener("close", resolve, { once: true }));
@@ -280,8 +296,15 @@ async function exerciseWardrobe() {
     ]) {
       render.renderProgramDetail(program);
       const preview = document.querySelector("#programDetail .program-trophy");
-      check(preview?.textContent.includes(name) && preview.textContent.includes("boss obligatoires"), name);
-      const bounds = preview.querySelector(".trophy-art--" + art).getBoundingClientRect();
+      const item=window.FitnessRpgCamp.campaignTrophy(program);
+      if(!state.profile.camp.owned.includes(item.id)) {
+        check(!preview, "Trophée non acquis caché : "+name);
+        state.profile.camp.owned.push(item.id);
+      }
+      render.renderProgramDetail(program);
+      const acquired=document.querySelector("#programDetail .program-trophy");
+      check(acquired?.textContent.includes(name) && acquired.textContent.includes("Dans ton vestiaire"), name);
+      const bounds = acquired.querySelector(".trophy-art--" + art).getBoundingClientRect();
       check(bounds.width > 0 && bounds.right <= innerWidth, "Illustration visible");
     }
     Object.assign(state.profile.camp, { gold: 100, owned: ["emerald-cloak", "trophy-trail-compass"],

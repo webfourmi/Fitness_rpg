@@ -205,7 +205,7 @@ for (const [programId, trophyId, badgeId] of finalTrophies) {
     window.setTimeout = () => {};
     programs.showMessage = () => {};
     camp.resolveOvernight();
-    assert.match(camp.programTrophyHtml(programId), /Termine les séances et les boss obligatoires/);
+    assert.equal(camp.programTrophyHtml(programId), "");
     assert.equal(camp.rewardTrophy(state.profile.camp, { type: 'program-boss', programId, weekNumber: 3 }), null);
     programs.getProgramProgressDetails = () => ({
       campaignComplete: state.getAllEntries().some(entry => entry.programId === programId && entry.weekNumber === 4)
@@ -292,7 +292,7 @@ test('chaque programme a un trophée unique, attribué aussi si une séance clô
   assert.equal(catalogue.length, 15);
   for (const { id } of catalogue) {
     complete = false;
-    assert.match(camp.programTrophyHtml(id), /Termine les séances/);
+    assert.equal(camp.programTrophyHtml(id), "");
     assert.equal(camp.rewardCampaignTrophy(state.profile.camp, id), null);
     complete = true;
     const entry = state.addTrainingEntry({ type: 'program', programId: id, dayNumber: 1, weekNumber: 1 });

@@ -39,8 +39,9 @@ async function scenario(browser,url,gender){
   await click("shop-mode","sets");
   for(const name of ["jade","braise","lune","sylphe","bastion","aube","givre","pins"]){
     await select("series",name);
-    assert.equal(await page.locator(".astral .gear-card").count(),6);
-    assert.equal(await page.locator(".astral-stage .astral-layer").count(),6);
+    const visible=await page.evaluate(()=>{const s=FitnessRpgCollections.sets.find(x=>x.id===FitnessRpgCampShop.snapshot().selected);return s.pieces.filter(piece=>!FitnessRpgCamp.getTrophy(piece.ids[0])).length});
+    assert.equal(await page.locator(".astral .gear-card").count(),visible);
+    assert.equal(await page.locator(".astral-stage .astral-layer").count(),visible);
     await shot(name);
   }
   await select("series","jade");

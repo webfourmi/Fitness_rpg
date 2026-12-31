@@ -30,19 +30,9 @@ async function scenario(browser,url,gender){
     FitnessRpgNavigation.openMobileDestination("familiars");
   },gender);
   await page.locator("#familiarCollectionSummary [data-open-refuge]").click();
-  assert.equal(await selected(),b);
+  assert.equal(await page.locator("[data-refuge-id],.refuge-card").count(),0);
+  assert.match(await page.locator(".astral-panel").innerText(),/Aucun compagnon/);
   assert.equal(await button("activate").count(),0);
-  await click("look","legend");
-  assert.equal(await button("form").count(),0);
-  assert.match(await page.locator(".astral-panel").innerText(),/coffre de familier/);
-  const roster=new Set();
-  for(let i=0;i<8;i++){
-    const ids=await page.locator(".refuge-card").evaluateAll(cards=>cards.map(c=>c.dataset.value));
-    ids.forEach(id=>roster.add(id));
-    await page.locator('[aria-label="Page suivante"]').click();
-  }
-  assert.equal(roster.size,31);
-  assert.equal(await selected(),b);
   await page.evaluate(()=>{
     const s=FitnessRpgState,p=s.getProfile();
     p.familiars=FitnessRpgRewards.getRewardFamiliars().map(x=>x.id);
