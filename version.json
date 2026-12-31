@@ -1,5 +1,5 @@
 {
-  "version": "7.11.0",
-  "date": "2026-12-30",
-  "notes": "Planning unifié : mêmes séances, progression et présentation en Standard et Personnalisé ; adaptation du contenu et des créneaux au profil sans retirer les séances d’un autre programme."
+  "version": "7.11.1",
+  "date": "2026-12-31",
+  "notes": "Planning : rappel Boss ou repos le samedi (ou dimanche si disponible), sans modifier les quotas, le repos déclaré ni le déblocage du boss."
 }
