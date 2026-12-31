@@ -193,6 +193,39 @@ async function main() {
     await click('[data-hero-plan="mode-personalized"]');
     assert.deepEqual(await calendar(), personalCalendar);
     console.log("Planning unifié : 3 essentielles, 2 facultatives, mêmes identités et dates dans les deux modes.");
+    // Le rappel ne représente pas une sixième séance. Simuler un samedi dans
+    // le profil de test, puis restaurer toutes ses données avant la suite.
+    assert.equal(await run(`(() => {
+      const state=window.FitnessRpgState, programs=window.FitnessRpgPrograms;
+      const render=window.FitnessRpgRender, nav=window.FitnessRpgNavigation;
+      const snapshot=structuredClone(state.getProfile()), originalToday=state.todayKey;
+      const keys=state.getWeekKeys(), reminder=()=>document.querySelector('#pagePlanning [data-boss-reminder="true"]');
+      try {
+        state.todayKey=()=>keys[0];
+        render.renderPlanningPage();
+        const locked=reminder();
+        if (!locked || locked.dataset.date!==keys[5] || !locked.textContent.includes("Boss verrouillé")
+            || locked.querySelector('button[data-source="program-boss"]')) return false;
+        const id=programs.getPlanningCalendar().programId;
+        programs.getProgramDaysForWeek(id,1).filter(d=>!d.optional).forEach((day,index)=>{
+          state.addTrainingEntry({id:"test-reminder-"+index,type:"program",date:keys[index*2],
+            programId:id,weekNumber:1,dayNumber:day.day,xp:0});
+        });
+        state.todayKey=()=>keys[5];
+        render.renderPlanningPage();
+        const unlocked=reminder(), button=unlocked?.querySelector('button[data-source="program-boss"]');
+        if (!unlocked?.closest("#planningToday") || !unlocked.textContent.includes("Boss débloqué") ||
+            !button || button.dataset.programId!==id || button.dataset.weekNumber!=="1" ||
+            !document.querySelector("#planningWeekQuota").textContent.includes("3/3 essentielles · 2/2 facultatives")) return false;
+        button.click();
+        return Boolean(document.querySelector("#programDetail .program-boss-choice")) &&
+          !state.getActiveProgramSession();
+      } finally {
+        state.todayKey=originalToday;
+        state.setProfile(snapshot);state.saveProfile();nav.openPlanning();
+      }
+    })()`), true);
+    console.log("Rappel Boss ou repos vérifié dans Chrome : aucun quota consommé, verrouillage, déblocage, accès direct sans démarrage.");
     assert.match(await run('document.querySelector("#pagePlanning").textContent'), /Complément facultatif/);
     assert.equal(await run('document.querySelectorAll(`#pagePlanning [data-hero-plan="preview"][data-optional-program]`).length >= 2'), true);
     assert.equal(await run('Boolean(document.querySelector(\'[data-hero-plan="preview"][data-day="1"]\'))'), true);
