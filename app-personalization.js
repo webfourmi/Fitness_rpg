@@ -100,9 +100,9 @@
     const hold = /plank|^core$|hollow/.test(item.exerciseId);
     const cap = rate === 4 ? 30 : hold ? 60 / rate
       : family === "cardio" ? 20 * 60 / rate : 120 / rate;
-    // Do not truncate a dose already prescribed by the source program just
+    // Do not truncate a dose or duration already prescribed by the source program just
     // because it exceeds the generic ceiling; the ceiling still limits increases.
-    const ceiling = rate === 4 ? Math.max(cap, Number(item.amount)) : cap;
+    const ceiling = Math.max(cap, Number(item.amount));
     const value = Math.min(ceiling, item.amount * factor);
     const step = rate === 4 ? (equalSides(item) ? 2 : 1) : 0.1;
     const amount = Math.round(Math.floor(value / step + 1e-8) * step * 10) / 10;
@@ -134,14 +134,66 @@
       (pref.position === "floor" ? Number(floorMove(b)) - Number(floorMove(a)) : 0));
   }
 
+  const effortRank = { light: 0, moderate: 1, vigorous: 2 };
+  const loadEquipment = new Set(["dumbbells", "kettlebell", "resistance-band", "assist-machine", "water-bottle", "punching-bag", "pull-up-bar", "treadmill", "bicycle"]);
+
+  // A deliberately harder setting can select one explicitly reviewed variant,
+  // not a different exercise family or an additional external load.
+  function harderVariant(item, candidates, sport, pref) {
+    const source = Catalogue.getMetadata(item.exerciseId);
+    if (!source || equalSides(item) || item.distanceKm) return null;
+    return candidates.filter(id => id !== item.exerciseId).find(id => {
+      const meta = Catalogue.getMetadata(id);
+      const difficultyDelta = rank[meta.difficulty] - rank[source.difficulty];
+      const effortDelta = effortRank[meta.intensity] - effortRank[source.intensity];
+      return (difficultyDelta > 0 || effortDelta > 0) && difficultyDelta >= 0 && effortDelta >= 0
+        && difficultyDelta <= 1 && effortDelta <= 1
+        && rank[meta.difficulty] <= rank[pref.physicalLevel]
+        && rank[meta.difficulty] <= rank[sport.level]
+        && meta.impact === source.impact
+        && !meta.equipment.some(e => loadEquipment.has(e) && !source.equipment.includes(e));
+    }) || null;
+  }
+
+  // Extra time is a ceiling, not a compulsory target. Extend only existing
+  // work, with the original prescription as the ceiling reference.
+  function extendTime(items, prepared, minutes, intensity, id, upgraded) {
+    if (estimate(items) + 2 > minutes) return items;
+    const factor = { normal: 1.15, dynamic: 1.2, demanding: 1.3 }[intensity];
+    if (!factor) return items;
+    const groups = new Map();
+    items.forEach((item, index) => {
+      if (!working(item) || upgraded?.to === item.exerciseId || performanceSignal(item.exerciseId, item.unit, id) === "reduce") return;
+      const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
+      const family = Catalogue.getMetadata(item.exerciseId)?.family;
+      if (intensity === "normal" && (rate === 4 || family !== "cardio")) return;
+      const original = prepared.find(p=>p.exerciseId===item.exerciseId && p.phase===item.phase && p.unit===item.unit);
+      if (!original) return;
+      const target = dose(original, factor);
+      if (!target || target.amount <= item.amount) return;
+      const key = `${item.exerciseId}/${item.unit}/${item.amount}/${target.amount}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push([index,target]);
+    });
+    let result=items;
+    for (const group of groups.values()) {
+      const next=result.slice();
+      for (const [index,target] of group) next[index]={...next[index],amount:target.amount};
+      if (estimate(next) <= minutes) result=next;
+    }
+    return result;
+  }
+
   function fit(items, minutes) {
     const budget = minutes * 60;
     let result = items.map(item => ({ ...item }));
     // Retirer d’abord un dernier tour complet, en conservant la préparation et la fin.
-    const cycles = () => [...new Set(result.map(item => item.phase?.match(/Cycle (\d+)/)?.[1]).filter(Boolean))];
-    while (estimate(result) * 60 > budget && cycles().length > 2) {
-      const last = cycles().at(-1);
-      result = result.filter(item => item.phase?.match(/Cycle (\d+)/)?.[1] !== last);
+    while (estimate(result) * 60 > budget) {
+      const block = Programs.getProgramExerciseBlocks(result).filter(b=>b.cycles.length > 2
+        && b.cycles.every(c=>c.explicit) && b.type !== "warmup" && b.type !== "cooldown").at(-1);
+      if (!block) break;
+      const remove = new Set(block.cycles.at(-1).items.map(item=>item.originalIndex));
+      result = result.filter((_,index)=>!remove.has(index));
     }
     const fixed = result.filter(item => !working(item));
     const adjustable = result.filter(working);
@@ -241,12 +293,30 @@
         amount: seconds(item) / 5, unit: "sec", excludeEndurance: true })) : [item]);
     const effectiveSport = constrainedSport(sport, pref, light);
     const paused = coach?.paused || [];
+    const canExtend = !light && !boss && !optional && readiness === "ready"
+      && !paused.length && !sport.kneeFriendly && !sport.trainingProfile?.limitations?.length
+      && !Programs.getRepeatWeek(id) && sport.trainingProfile?.activity === "regular"
+      && rank[pref.physicalLevel] >= rank[sport.level];
+    const canUpgrade = canExtend && ["dynamic", "demanding"].includes(pref.intensity)
+      && rank[sport.level] >= rank.intermediate;
+    let upgraded = null;
     let substitutions = 0;
     const omittedIds = [];
     let prepared = (source.exercises || []).flatMap(item => {
       const candidates = alternatives(item, effectiveSport, pref, paused, light);
       const requestedChoice = override?.replacements?.[item.exerciseId];
-      const chosen = candidates.includes(requestedChoice) ? requestedChoice : candidates[0];
+      let chosen = candidates.includes(requestedChoice) ? requestedChoice : candidates[0];
+      if (light && !requestedChoice && working(item)) {
+        chosen = [...candidates].sort((a,b) => rank[Catalogue.getMetadata(a).difficulty] - rank[Catalogue.getMetadata(b).difficulty])[0];
+      }
+      if (canUpgrade && !requestedChoice && working(item) && chosen === item.exerciseId
+        && performanceSignal(item.exerciseId, item.unit, id) !== "reduce") {
+        if (!upgraded) {
+          const harder = harderVariant(item,candidates,sport,pref);
+          if (harder) upgraded = { from:item.exerciseId,to:harder };
+        }
+        if (upgraded?.from === item.exerciseId && candidates.includes(upgraded.to)) chosen = upgraded.to;
+      }
       if (!chosen) { omittedIds.push(item.exerciseId); return []; }
       if (chosen === item.exerciseId) return [{ ...item }];
       substitutions++;
@@ -274,23 +344,27 @@
       const emphasized = override?.emphasis === "cardio" ? family === "cardio"
         : override?.emphasis === "strength" ? ["trunk", "push", "pull", "squat", "hinge", "carry"].includes(family) : false;
       const scaled = protectedPhase(item) || recoveryMove(item) ? { ...item }
-        : working(item) && !boss ? dose(item, Math.min(1.3, factor * (emphasized && !light ? 1.1 : 1)) * reduction) : dose(item, 1);
+        : working(item) && !boss ? dose(item, (upgraded?.to === item.exerciseId ? 1 : Math.min(1.3, factor * (emphasized && !light ? 1.1 : 1))) * reduction) : dose(item, 1);
       return scaled ? [scaled] : [];
     });
+    const beforeExtension = pieces;
+    if (canExtend && minutes >= estimate(prepared) + 2) pieces = extendTime(pieces, prepared, minutes, pref.intensity, id, upgraded);
+    const extended = pieces !== beforeExtension;
     // Un tour supplémentaire réutilise la même séquence et ses récupérations.
     // La croissance par rapport au programme source reste plafonnée à 50 %.
-    const main = pieces.filter(item => !protectedPhase(item));
     const sourceWork = prepared.filter(working).reduce((sum, item) => sum + seconds(item), 0);
-    const cycleIds = [...new Set(main.map(item => item.phase?.match(/Cycle (\d+)/)?.[1]).filter(Boolean))];
-    if (!light && !boss && !optional && ["dynamic", "demanding"].includes(pref.intensity)
-      && cycleIds.length && estimate(pieces) < minutes * 0.8) {
-      const lastCycle = cycleIds.at(-1);
-      const extra = main.filter(item => item.phase?.match(/Cycle (\d+)/)?.[1] === lastCycle)
-        .map(item => ({ ...item, phase: item.phase.replace(/Cycle \d+/, `Cycle ${Number(lastCycle) + 1}`) }));
+    const cycleBlocks = Programs.getProgramExerciseBlocks(pieces).filter(block =>
+      block.cycles.some(cycle => cycle.explicit) && block.type !== "warmup" && block.type !== "cooldown");
+    let addedCycle = false;
+    if (canExtend && !upgraded && !extended && ["dynamic", "demanding"].includes(pref.intensity)
+      && cycleBlocks.length && estimate(pieces) < minutes * 0.8) {
+      const last = cycleBlocks.at(-1).cycles.at(-1);
+      const extra = last.items.map(({originalIndex,...item}) => ({ ...item, phase: item.phase.replace(/(Cycle|Tour)\s+\d+/i, `$1 ${last.number+1}`) }));
       const newWork = pieces.concat(extra).filter(working).reduce((sum, item) => sum + seconds(item), 0);
-      if (extra.some(working) && newWork <= sourceWork * 1.5 && estimate(pieces.concat(extra)) <= minutes) {
-        const cooldown = pieces.findIndex(item => phaseType(item) === "cooldown");
-        pieces.splice(cooldown < 0 ? pieces.length : cooldown, 0, ...extra);
+      const after = last.items.at(-1).originalIndex + 1;
+      if (after > 0 && extra.some(working) && newWork <= sourceWork * 1.5 && estimate(pieces.concat(extra)) <= minutes) {
+        pieces.splice(after, 0, ...extra);
+        addedCycle = true;
       }
     }
     const missingPhase = ["warmup", "cooldown"].some(type => source.exercises.some(item => phaseType(item) === type)
@@ -302,7 +376,7 @@
     const acceptedKey = State.getProfile()?.adaptiveCoach?.history?.[0]?.comparisonKey;
     const sameSessionKind = !acceptedKey || acceptedKey === [id, boss ? "program-boss" : "program", workout.day].join("/");
     const progress = advance(exercises, id, coach,
-      allowIncrease && progressionAllowed && sameSessionKind && readiness === "ready", minutes, effectiveSport, pref);
+      allowIncrease && !upgraded && !addedCycle && progressionAllowed && sameSessionKind && readiness === "ready", minutes, effectiveSport, pref);
     if (progress) exercises = progress.exercises;
     const actualMinutes = estimate(exercises);
     const short = exercises.length && actualMinutes < requested * 0.7;
@@ -311,9 +385,12 @@
       : short ? "La séance reste plus courte que ton créneau pour respecter la progression du programme."
       : light ? "Séance allégée selon la récupération et le profil."
       : "Travail ajusté à ta condition physique et au temps disponible.";
+    const adjustmentNote = exercises.length && [upgraded && `Variante technique : ${Data.getExerciseById(upgraded.to)?.title || upgraded.to}.`,
+      extended && "Temps supplémentaire utilisé pour prolonger le travail prévu.", addedCycle && "Un tour supplémentaire du même circuit."].filter(Boolean).join(" ");
+    const coachNote = [reason, adjustmentNote].filter(Boolean).join(" ");
     return { exercises, minutes, actualMinutes, focus, progressionAllowed, increased: Boolean(progress),
-      substitutions, omitted: omittedIds.length, omittedIds, coachNote: reason,
-      explanation: [intensities[pref.intensity], positions[pref.position], reason], personalizationVersion: 1 };
+      substitutions, omitted: omittedIds.length, omittedIds, coachNote,
+      explanation: [intensities[pref.intensity], positions[pref.position], coachNote], personalizationVersion: 1 };
   }
 
   const overrideKey = (id, week, day) => [id, Number(week), Number(day)].join("/");
@@ -399,7 +476,7 @@
     if (!editor || !value) return null;
     const result = adapt(editor.id, editor.workout, { weekNumber: editor.week, planningSource: editor.planningSource, override: value });
     const status = document.querySelector("#personalSessionStatus");
-    status.textContent = `${result.actualMinutes?.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) || 0} min estimées. ${result.coachNote || "Profil à adapter."}`;
+    status.textContent = `${Math.round(result.actualMinutes || 0)} min estimées. ${result.coachNote || "Profil à adapter."}`;
     document.querySelector("#personalSessionPreview").innerHTML = Render.renderProgramExerciseBlocksHtml(result.exercises);
     return result;
   }

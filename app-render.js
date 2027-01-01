@@ -517,7 +517,7 @@ window.FitnessRpgRender.renderGuildMission = function renderGuildMission() {
       const info = document.createElement("span");
       info.className = "guild-info";
       const duration = /\d+\s*min/i.test(workout?.difficultyLabel) ? workout.difficultyLabel : program?.duration;
-      const parts = [dayNumber && "Semaine " + weekNumber + " · Jour " + dayNumber, duration];
+      const parts = [dayNumber && "Semaine " + weekNumber + " · Jour " + dayNumber, !personalized && render.roundSessionDurationLabel(duration)];
       if (day.classList.contains("done")) parts.push("Validée");
       else if (workout) {
         const xp = workout.optional && workout.xp === 0
@@ -761,7 +761,7 @@ window.FitnessRpgRender.renderTodayCard = function renderTodayCard() {
   window.FitnessRpgRender.setText("#todayProgramTitle", quest.title);
   window.FitnessRpgRender.setText(
     "#todayProgramDescription",
-    quest.description || program?.objective || "Prépare ta prochaine séance."
+    window.FitnessRpgRender.roundSessionDurationLabel(quest.description || program?.objective || "Prépare ta prochaine séance.")
   );
 
   const position = isBoss
@@ -788,7 +788,7 @@ window.FitnessRpgRender.renderTodayCard = function renderTodayCard() {
     : 0;
 
   window.FitnessRpgRender.setText("#todayQuestPosition", position);
-  window.FitnessRpgRender.setText("#todayQuestDuration", duration);
+  window.FitnessRpgRender.setText("#todayQuestDuration", window.FitnessRpgRender.roundSessionDurationLabel(duration));
   window.FitnessRpgRender.setText("#todayQuestXp", xp > 0 ? `${xp} XP` : "Sans XP");
 
   if (status) {
@@ -1177,6 +1177,12 @@ window.FitnessRpgRender.renderActiveProgramSession = function renderActiveProgra
 
   
   
+window.FitnessRpgRender.roundSessionDurationLabel = function roundSessionDurationLabel(label) {
+  return String(label ?? "").replace(/(\d+)\s*min\s+(\d+)\s*(?:sec(?:ondes?)?|s)\b/gi,
+    (_,minutes,seconds) => `${Math.round(Number(minutes)+Number(seconds)/60)} min`)
+    .replace(/(\d+)[,.](\d+)\s*min\b/gi, (_,whole,fraction)=>`${Math.round(Number(whole+"."+fraction))} min`);
+};
+
 window.FitnessRpgRender.planningActionsHtml = function planningActionsHtml(attributes, { canStart = true } = {}) {
   return `<div class="planning-session-actions">
     <button type="button" class="secondary-btn" ${attributes("preview")}>Voir la séance</button>
@@ -1277,7 +1283,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
   const R = window.FitnessRpgRender, state = window.FitnessRpgState, programs = window.FitnessRpgPrograms;
   const hero = window.FitnessRpgHeroPlanning, weight = window.FitnessRpgWeightPlanning;
   const esc = R.escapeHtml;
-  const format = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const format = (n) => Math.round(Number(n));
   const sessionPresentation = new Map();
   const view = (session) => {
     if (sessionPresentation.has(session)) return sessionPresentation.get(session);
@@ -1288,7 +1294,7 @@ window.FitnessRpgRender.renderSharedPlanning = function renderSharedPlanning(sum
       : null;
     const sourceDuration = session.workout?.difficultyLabel;
     const duration = adapted ? (adapted.exercises?.length ? format(adapted.actualMinutes ?? adapted.minutes) + " min" : "À adapter")
-      : /\d+\s*min/i.test(sourceDuration) ? sourceDuration : program?.duration || "";
+      : R.roundSessionDurationLabel(/\d+\s*min/i.test(sourceDuration) ? sourceDuration : program?.duration || "");
     const result = { program, adapted, duration };
     sessionPresentation.set(session,result);
     return result;
@@ -1763,7 +1769,7 @@ window.FitnessRpgRender.renderProgramBossChoiceHtml = function renderProgramBoss
       <article class="program-boss-variant-card">
         <h4>${variant.label || variant.title || "Boss"}</h4>
         <p>${variant.mission || ""}</p>
-        <p><strong>${variant.difficultyLabel || boss.difficultyLabel || ""}</strong></p>
+        <p><strong>${window.FitnessRpgRender.roundSessionDurationLabel(variant.difficultyLabel || boss.difficultyLabel || "")}</strong></p>
         ${programId === "coeur-dragon" && variant.instructions
           ? `<p>${window.FitnessRpgRender.escapeHtml(variant.instructions)}</p>` : ""}
         <ul>${exercisesPreview}</ul>
@@ -2150,7 +2156,7 @@ window.FitnessRpgRender.renderProgramDetail = function renderProgramDetail(progr
 
             <div class="selected-program-day-meta">
               <span>🧩 ${exerciseCount} exercice${exerciseCount > 1 ? "s" : ""}</span>
-              <span>⏱️ ${adaptedPreview?.exercises?.length ? Number(adaptedPreview.actualMinutes ?? adaptedPreview.minutes).toLocaleString("fr-FR",{maximumFractionDigits:1}) + " min adaptées" : hasSpecificInstructions ? day.difficultyLabel : program.duration}</span>
+              <span>⏱️ ${matchingSession && Number.isFinite(session.adaptation?.estimatedDurationMinutes) ? Math.round(session.adaptation.estimatedDurationMinutes) + " min adaptées" : adaptedPreview?.exercises?.length ? Math.round(Number(adaptedPreview.actualMinutes ?? adaptedPreview.minutes)) + " min adaptées" : window.FitnessRpgRender.roundSessionDurationLabel(hasSpecificInstructions ? day.difficultyLabel : program.duration)}</span>
               <span>${isComplement
                 ? (window.FitnessRpgState.canRewardProgramComplement(program.id, selection.weekNumber, day.day) && !isRepeatDay
                     ? `✨ ${window.FitnessRpgConfig.xpRules.optionalProgramComplement} XP et 5 PO` : "Sans récompense supplémentaire")
@@ -2997,14 +3003,7 @@ window.FitnessRpgRender.formatWorkoutDuration = function formatWorkoutDuration(s
   const value = Number(seconds);
   if (!Number.isFinite(value) || value < 0) return "Non chronométrée";
 
-  const rounded = Math.max(0, Math.round(value));
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const rest = rounded % 60;
-
-  if (hours > 0) return `${hours} h ${String(minutes).padStart(2, "0")} min`;
-  if (minutes > 0) return `${minutes} min ${String(rest).padStart(2, "0")} s`;
-  return `${rest} s`;
+  return `${Math.round(value / 60)} min`;
 };
 
 window.FitnessRpgRender.formatWorkoutItemAmount = function formatWorkoutItemAmount(item = {}) {
