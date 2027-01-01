@@ -1877,8 +1877,9 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   const labels = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
   const dayIds = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const sport = state.getSportProfile?.() || {};
-  const targets = { essential: personalized ? Math.min(3, sport.sessionsPerWeek || 3) : 3,
-    optional: personalized ? (window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2) : 2 };
+  // Calendar preferences belong to the player, not to the prescription mode.
+  const targets = { essential: Math.min(3, sport.sessionsPerWeek || 3),
+    optional: window.FitnessRpgPersonalization?.preferences(sport).optionalCount ?? sport.personalization?.optionalCount ?? 2 };
   const progress = P.getProgramProgressDetails(id);
   const repeat = P.getRepeatWeek(id);
   const week = repeat?.weekNumber || P.getSuggestedProgramPosition(id).weekNumber;
@@ -1978,7 +1979,7 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   // Other sessions are assigned to a compatible slot, never erased by unrelated activities.
   const days = keys.map((dateKey,index) => ({ index, dateKey, label: labels[index], sessions: [],
     rest: Boolean(hero?.declaredRest?.(dateKey)),
-    unavailable: personalized && Boolean(sport.trainingProfile?.availableDays?.length)
+    unavailable: Boolean(sport.trainingProfile?.availableDays?.length)
       && !sport.trainingProfile.availableDays.includes(dayIds[index]) }));
   const completedEssentials = [], completedOptionals = [];
   for (const [list, positions] of [[essential,completedEssentials],[optional,completedOptionals]]) {
@@ -1991,11 +1992,11 @@ window.FitnessRpgPrograms.getPlanningCalendar = function getPlanningCalendar({
   const pendingEssential = essential.filter(s => !s.completedThisWeek);
   const pendingOptional = optional.filter(s => !s.completedThisWeek);
   const used = [...new Set([...completedEssentials,...completedOptionals])];
-  // Standard defaults to the same 3/2 Mon–Fri calendar, while personalized
-  // may change the dates/counts. Declared recovery days are respected in both.
+  // Both modes place exactly the same sessions using the same availability,
+  // quota and declared recovery. Only the workout prescription is adapted.
   const blocked = hero?.calendarBlocked?.(keys) || [];
   const slotSport = { ...sport, sessionsPerWeek: targets.essential,
-    trainingProfile: personalized ? sport.trainingProfile : { availableDays: [] },
+    trainingProfile: sport.trainingProfile,
     personalization: { ...sport.personalization, optionalCount: targets.optional } };
   const slots = hero?.sessionSlots?.(slotSport, { essentialCount: pendingEssential.length,
     optionalCount: pendingOptional.length, used, essentialUsed: completedEssentials,

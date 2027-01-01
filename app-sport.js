@@ -860,7 +860,7 @@
     if (!adaptation) return "";
 
     const parts = [];
-    const minutes = Number(adaptation.estimatedDurationMinutes) || Number(adaptation.preferredDuration) || 20;
+    const minutes = Math.round(Number(adaptation.estimatedDurationMinutes) || Number(adaptation.preferredDuration) || 20);
     const approximate = adaptation.durationPrediction?.sampleCount > 0 ? "≈ " : "";
     parts.push(`${approximate}${minutes} min`);
 
@@ -891,7 +891,7 @@
     if (!adaptation) return [];
 
     const details = [];
-    const minutes = Number(adaptation.estimatedDurationMinutes) || Number(adaptation.preferredDuration) || 20;
+    const minutes = Math.round(Number(adaptation.estimatedDurationMinutes) || Number(adaptation.preferredDuration) || 20);
     const predictionCount = Number(adaptation.durationPrediction?.sampleCount || 0);
 
     if (predictionCount > 0) {

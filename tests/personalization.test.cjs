@@ -1006,3 +1006,176 @@ test("chaque programme conserve les validations manuelles et propose la suite ou
   }
   assert.equal(count,config.programs.length);
 });
+
+test("tous les programmes partagent les mêmes créneaux, quotas et repos dans les deux modes", () => {
+  const {state, hero, programs, window}=boot();
+  const keys=state.getWeekKeys(); state.todayKey=()=>keys[0];
+  const config=window.FitnessRpgConfig;
+  const calendar=m=>plain({days:m.days,targets:m.targets,unplaced:m.unplaced,
+    boss:m.boss,nextVoluntary:m.nextVoluntary,optionalRemaining:m.optionalRemaining});
+  const scenarios=[
+    {n:3,o:2,days:["tue","wed","thu","sat","sun"]},
+    {n:2,o:1,days:["mon","thu","sat"]},
+    {n:3,o:2,days:["tue","thu"]},
+    {n:3,o:2,days:[]}
+  ];
+  for(const program of config.programs){
+    for(const {n,o,days} of scenarios){
+      state.updateSportProfile({level:config.getProgramTier(program),sessionsPerWeek:n,
+        personalization:{optionalCount:o},trainingProfile:{availableDays:days}});
+      state.getProfile().heroPlanning={goalId:state.getGoalId(),focus:"entretien",programId:program.id};
+      state.getProfile().heroPlanningRest={};
+      const a=programs.getPlanningCalendar({personalized:false});
+      const b=programs.getPlanningCalendar({personalized:true});
+      assert.deepEqual(calendar(a),calendar(b),program.id+"/"+days);
+      const capacity=days.length||7;
+      assert.equal(b.days.flatMap(d=>d.sessions).filter(s=>s.source==="active-program").length,Math.min(n,capacity),program.id);
+      assert.equal(b.days.flatMap(d=>d.sessions).filter(s=>s.source!=="active-program").length,Math.min(o,Math.max(0,capacity-n)),program.id);
+      for(const d of b.days) if(d.unavailable) assert.equal(d.sessions.length,0);
+      assert.equal(b.days.flatMap(d=>d.sessions).length+b.unplaced.length,b.essential.length+b.optional.length);
+      // A declared rest is also identical after an actual mode switch and reload.
+      state.getProfile().heroPlanningRest={[keys[1]]:true};
+      state.getProfile().planningMode="standard"; state.saveProfile(); state.loadProfile();
+      const standard=programs.getPlanningCalendar();
+      state.getProfile().planningMode="personalized"; state.saveProfile(); state.loadProfile();
+      const personal=programs.getPlanningCalendar();
+      assert.deepEqual(calendar(standard),calendar(personal),program.id);
+      assert.equal(personal.days[1].sessions.length,0);
+      assert.equal(personal.days[1].rest,true);
+    }
+  }
+});
+
+test("la prescription neutre du Phénix garde les répétitions de chaque séance et les doses bilatérales restent paires",()=>{
+  const {state,hero,programs,window}=boot();
+  const sport=state.updateSportProfile({level:"advanced",preferredDuration:90,
+    equipment:window.FitnessRpgSport.equipmentOptions.map(([id])=>id),
+    personalization:{physicalLevel:"advanced",intensity:"normal",useFavorites:false},
+    trainingProfile:{activity:"regular",recovery:"good"}});
+  assert.ok(hero.saveSettings("perte-poids",sport,{explicitProgram:"phenix-ardent"}));
+  hero.saveRecovery("ready");
+  const id="phenix-ardent";
+  const reps=workout=>plain(workout.exercises.filter(x=>x.unit==="répétitions").map(x=>[x.exerciseId,x.phase,x.amount]));
+  for(let week=1;week<=4;week++)for(let day=1;day<=3;day++){
+    const source=programs.getProgramDay(id,day,week),before=plain(source);
+    const neutral=hero.adaptWorkout(id,source,{weekNumber:week,sport});
+    assert.deepEqual(reps(neutral),reps(source),`${week}/${day}`);
+    const shorter=hero.adaptWorkout(id,source,{weekNumber:week,sport:{...sport,preferredDuration:50}});
+    assert.ok(shorter.exercises.length,`${week}/${day}`);
+    for(const x of shorter.exercises.filter(x=>x.unit==="répétitions"&&/deux parts égales/i.test(x.cue)))
+      assert.equal(x.amount%2,0,x.exerciseId);
+    assert.deepEqual(plain(source),before);
+  }
+});
+
+test("le calibrage temporel sans réduction ne tronque pas une répétition source supérieure au plafond générique",()=>{
+  const {p}=boot();
+  const source=[{exerciseId:"squats",amount:32,unit:"répétitions",phase:"Cycle 1"}];
+  assert.equal(p.fit(source,10)[0].amount,32);
+  assert.ok(p.fit(source,1.5)[0].amount<32);
+  const timed=[{exerciseId:"walk",amount:25,unit:"min",phase:"Endurance"}];
+  assert.equal(p.fit(timed,30)[0].amount,25);
+  assert.ok(p.fit(timed,15)[0].amount<25);
+});
+
+test("l'intensité choisie peut adapter la technique sans cumuler une hausse de dose sur le mouvement promu",()=>{
+  const {state,p,hero}=boot();
+  const sport=state.updateSportProfile({level:"intermediate",preferredDuration:20,equipment:["chair","wall","kettlebell"],
+    trainingProfile:{activity:"regular"},personalization:{physicalLevel:"intermediate",useFavorites:false}});
+  hero.saveRecovery("ready");
+  const source={day:1,exercises:[{exerciseId:"chair_squat",amount:10,unit:"répétitions",phase:"Cycle 1"},
+    {exerciseId:"walk",amount:5,unit:"min",phase:"Endurance"}]};
+  const run=intensity=>p.adapt("dragon-apprenti",source,{sport,override:{intensity}});
+  const normal=run("normal"), gentle=run("gentle"), dynamic=run("dynamic"), demanding=run("demanding");
+  assert.equal(normal.exercises[0].exerciseId,"chair_squat");
+  assert.equal(normal.exercises[0].amount,10);
+  assert.ok(gentle.exercises[0].amount<10);
+  for(const plan of [dynamic,demanding]){
+    assert.equal(plan.exercises[0].exerciseId,"squats");
+    assert.equal(plan.exercises[0].amount,10);
+    assert.ok(plan.exercises[1].amount>normal.exercises[1].amount);
+    assert.match(plan.coachNote,/Variante technique/);
+    assert.ok(plan.actualMinutes<=20);
+  }
+  hero.saveRecovery("tired");
+  const tired=run("demanding");
+  assert.equal(tired.exercises[0].exerciseId,"chair_squat");
+  assert.ok(tired.exercises[0].amount<10);
+  assert.doesNotMatch(tired.coachNote,/Variante technique/);
+});
+
+test("un temps disponible plus long prolonge le cardio prévu sans modifier les répétitions normales ni les pauses",()=>{
+  const {state,p,hero}=boot();
+  const sport=state.updateSportProfile({level:"intermediate",equipment:["chair","wall"],
+    trainingProfile:{activity:"regular"},personalization:{physicalLevel:"intermediate",intensity:"normal"}});
+  hero.saveRecovery("ready");
+  const source={day:1,exercises:[{exerciseId:"march_on_spot",amount:1,unit:"min",phase:"Échauffement"},
+    {exerciseId:"chair_squat",amount:10,unit:"répétitions",phase:"Cycle 1"},
+    {exerciseId:"walk",amount:5,unit:"min",phase:"Endurance"},
+    {exerciseId:"slow_breathing",amount:1,unit:"min",phase:"Retour au calme"}]};
+  const short=p.adapt("dragon-apprenti",source,{sport:{...sport,preferredDuration:8}});
+  const long=p.adapt("dragon-apprenti",source,{sport:{...sport,preferredDuration:20}});
+  assert.deepEqual(plain(short.exercises.map(x=>x.amount)),[1,10,5,1]);
+  assert.deepEqual(plain(long.exercises.map(x=>x.amount)),[1,10,5.7,1]);
+  assert.ok(long.actualMinutes>short.actualMinutes && long.actualMinutes<=20);
+  assert.match(long.coachNote,/Temps supplémentaire/);
+});
+
+test("les 19 programmes et quatre intensités gardent l'identité, les contraintes et la durée maximale",()=>{
+  const {state,p,hero,programs,window}=boot();
+  const C=window.FitnessRpgConfig, catalogue=window.FitnessRpgExerciseAdaptation;
+  let count=0;
+  for(const program of C.programs){
+    const level=C.getProgramTier(program);
+    const sport=state.updateSportProfile({level,preferredDuration:90,equipment:window.FitnessRpgSport.equipmentOptions.map(([id])=>id),
+      trainingProfile:{activity:"regular"},personalization:{physicalLevel:level,useFavorites:false}});
+    state.getProfile().heroPlanning.programId=program.id;
+    hero.saveRecovery("ready");
+    const first=programs.getProgramDaysForWeek(program.id,1).filter(d=>!d.optional);
+    for(const day of first){
+      const source=programs.getProgramDay(program.id,day.day,1), before=plain(source);
+      for(const intensity of ["gentle","normal","dynamic","demanding"]){
+        const plan=p.adapt(program.id,source,{sport,weekNumber:1,override:{intensity}});
+        assert.ok(plan && !plan.restricted);
+        if(intensity==="normal")assert.ok(plan.exercises.length,program.id);
+        assert.ok(p.estimate(plan.exercises)<=plan.minutes+1e-6,program.id);
+        for(const item of plan.exercises){
+          const meta=catalogue.getMetadata(item.exerciseId);
+          assert.ok(meta?.automatic,program.id+"/"+item.exerciseId);
+          assert.ok(meta.equipment.every(e=>sport.equipment.includes(e)));
+          assert.ok(item.amount>0);
+        }
+        assert.deepEqual(plain(source),before,program.id);
+        count++;
+      }
+    }
+  }
+  assert.ok(count>=19*3*4);
+  console.log("Comparaisons intensités/programmes :",count);
+});
+
+test("les durées totales sont arrondies à la minute, les durées des exercices restent précises",()=>{
+  const {window}=boot();const R=window.FitnessRpgRender;
+  assert.equal(R.roundSessionDurationLabel("30 min 29 s"),"30 min");
+  assert.equal(R.roundSessionDurationLabel("30 min 30 s"),"31 min");
+  assert.equal(R.roundSessionDurationLabel("≈ 45 à 60 min selon récupération"),"≈ 45 à 60 min selon récupération");
+  assert.equal(R.roundSessionDurationLabel("20,7 min"),"21 min");
+  assert.equal(R.formatWorkoutDuration(1835),"31 min");
+  assert.equal(R.formatWorkoutDuration(null),"Non chronométrée");
+  assert.match(R.formatWorkoutItemAmount({amount:45,unit:"sec"}),/45/);
+});
+
+test("un tour ajouté reste dans son défi et précède le finisher",()=>{
+  const {state,p,hero}=boot();
+  const sport=state.updateSportProfile({level:"intermediate",preferredDuration:60,equipment:[],
+    trainingProfile:{activity:"regular"},personalization:{physicalLevel:"intermediate",intensity:"dynamic"}});
+  hero.saveRecovery("ready");
+  const move=phase=>({exerciseId:"squats",amount:30,unit:"répétitions",phase});
+  const pause=phase=>({exerciseId:"slow_breathing",amount:60,unit:"sec",phase});
+  const source={day:1,exercises:[...Array.from({length:3},(_,i)=>[move(`Défi 1 · Cycle ${i+1}`),pause(`Défi 1 · Cycle ${i+1}`)]).flat(),
+    ...Array.from({length:2},(_,i)=>[move(`Défi 2 · Cycle ${i+1}`),pause(`Défi 2 · Cycle ${i+1}`)]).flat(),move("Finisher")]};
+  const plan=p.adapt("dragon-apprenti",source,{sport});
+  assert.deepEqual(plain(plan.exercises.map(x=>x.phase)),[...source.exercises.slice(0,-1).map(x=>x.phase),"Défi 2 · Cycle 3","Défi 2 · Cycle 3","Finisher"]);
+  assert.ok(plan.actualMinutes<=60);
+  assert.match(plan.coachNote,/tour supplémentaire/);
+});
