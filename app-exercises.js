@@ -1085,6 +1085,7 @@ window.FitnessRpgExercises.renderCustomProgramGuided = function renderCustomProg
   const description = window.FitnessRpgExercises.escapeHtml(
     exercise.description || exercise.shortDescription || ""
   );
+  const guideAttributes = `data-guide-target="${amount} ${unit}" data-guide-unit="${unit}" data-guide-cue="${window.FitnessRpgExercises.escapeHtml(item.cue || "")}"`;
   const coachTip = window.FitnessRpgExercises.escapeHtml(exercise.coachTip || "");
   const progress = Math.round(((index + 1) / total) * 100);
   const isFirst = index === 0;
@@ -1149,6 +1150,7 @@ window.FitnessRpgExercises.renderCustomProgramGuided = function renderCustomProg
           class="exercise-image-button custom-program-run-image"
           type="button"
           data-exercise-id="${window.FitnessRpgExercises.escapeHtml(exercise.id)}"
+          ${guideAttributes}
           title="Voir l’explication"
         >
           <img
@@ -1167,6 +1169,7 @@ window.FitnessRpgExercises.renderCustomProgramGuided = function renderCustomProg
             ${amount} ${unit}
           </p>
 
+          <button class="ghost-btn exercise-guide-button" type="button" data-exercise-id="${window.FitnessRpgExercises.escapeHtml(exercise.id)}" ${guideAttributes}>Comment faire ?</button>
           ${description ? `<p class="muted">${description}</p>` : ""}
 
           ${coachTip ? `
@@ -1409,7 +1412,8 @@ window.FitnessRpgExercises.exerciseCardHtml = function exerciseCardHtml(exercise
   );
   const phase = window.FitnessRpgExercises.escapeHtml(item.phase || "");
   const stat = window.FitnessRpgExercises.escapeHtml(exercise.stat || "");
-  const description = window.FitnessRpgExercises.escapeHtml(exercise.description || "");
+  const guide = window.FitnessRpgExerciseGuide?.getGuide(exercise);
+  const description = window.FitnessRpgExercises.escapeHtml(guide ? guide.steps.map(step => step.replace(/[.]+$/, "")).join(". ") + "." : (exercise.description || ""));
   const amount = isProgramCard ? item.amount : exercise.defaultValue;
   const unit = isProgramCard ? item.unit : exercise.unit;
   const safeAmount = window.FitnessRpgExercises.escapeHtml(amount ?? "");
@@ -1468,6 +1472,11 @@ window.FitnessRpgExercises.exerciseCardHtml = function exerciseCardHtml(exercise
     ? ` data-exercise-key="${safeExerciseKey}"`
     : "";
 
+  const guideAttributes = isProgramCard
+    ? `data-guide-target="${safeAmount} ${safeUnit}" data-guide-unit="${safeUnit}" data-guide-cue="${window.FitnessRpgExercises.escapeHtml(item.cue || "")}"`
+    : "";
+  const guideButton = `<button class="ghost-btn exercise-guide-button" type="button" data-exercise-id="${safeExerciseId}" ${guideAttributes}>Comment faire ?</button>`;
+
   if (isProgramCard) {
     const instruction = item.cue ? window.FitnessRpgExercises.escapeHtml(item.cue) : description;
     const instructionHtml = instruction
@@ -1478,7 +1487,7 @@ window.FitnessRpgExercises.exerciseCardHtml = function exerciseCardHtml(exercise
       <article class="${articleClasses}" data-exercise-id="${safeExerciseId}" ${keyAttribute} style="--category-color:${color}">
         <div class="program-session-index">${Number(options.index || 0) + 1}</div>
 
-        <button class="${imageClasses}" type="button" data-exercise-id="${safeExerciseId}" ${keyAttribute} title="Voir l’explication">
+        <button class="${imageClasses}" type="button" data-exercise-id="${safeExerciseId}" ${keyAttribute} ${guideAttributes} title="Voir l’explication">
           <img src="${image}" alt="${title}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=window.FitnessRpgExercises.getDefaultExerciseImage()">
         </button>
 
@@ -1491,6 +1500,7 @@ window.FitnessRpgExercises.exerciseCardHtml = function exerciseCardHtml(exercise
           </div>
           <p class="program-exercise-category">${icon} ${window.FitnessRpgExercises.escapeHtml(category?.title || "Exercice")}</p>
           ${instructionHtml}
+          ${guideButton}
           ${options.actionsHtml ? `<div class="program-session-actions">${options.actionsHtml}</div>` : ""}
         </div>
       </article>
@@ -1516,6 +1526,7 @@ window.FitnessRpgExercises.exerciseCardHtml = function exerciseCardHtml(exercise
 
       <div class="exercise-card-body">
         <p class="exercise-stat">${stat || "Entraînement"}</p>
+        ${guideButton}
         <div class="exercise-top-controls">${amountControl}${distanceField}</div>
         <div class="exercise-control-row">
           ${timerButton}
@@ -1542,7 +1553,7 @@ window.FitnessRpgExercises.shortUnit = function shortUnit(unit) {
   return unit || "";
 };
 
-window.FitnessRpgExercises.openExerciseDetails = function openExerciseDetails(exerciseId) {
+window.FitnessRpgExercises.openExerciseDetails = function openExerciseDetails(exerciseId, context = {}) {
   const exercise = window.FitnessRpgExercises.getExercise?.(exerciseId);
 
   if (!exercise) {
@@ -1562,6 +1573,35 @@ window.FitnessRpgExercises.openExerciseDetails = function openExerciseDetails(ex
   const adaptation = window.FitnessRpgExerciseAdaptation?.describeExercise(
     exercise, window.FitnessRpgState?.getSportProfile?.()
   ) || [];
+
+  const guide = window.FitnessRpgExerciseGuide?.getGuide(exercise, context.unit || exercise.unit);
+  if (guide) {
+    const sections = [
+      ...(guide.plainName ? [{ text: guide.plainName }] : []),
+      ...(context.target ? [{ title: "Objectif de cette séance", text: context.target }] : []),
+      ...(context.cue ? [{ title: "Consigne spécifique à la séance", text: context.cue }] : []),
+      { title: "Position de départ", text: guide.position },
+      { title: "Comment faire ?", steps: guide.steps },
+      ...(guide.reference ? [{ title: "Consigne détaillée", text: guide.reference }] : []),
+      { title: "Respiration", text: guide.breath },
+      { title: "Comment compter ?", text: guide.count },
+      { title: "À éviter", text: guide.avoid },
+      { title: "Sécurité", text: "Reste dans une amplitude confortable. Arrête si tu ressens une douleur ou un malaise ; choisis une variante adaptée si nécessaire." },
+      ...(exercise.coachTip ? [{ title: "Conseil du coach", text: exercise.coachTip }] : []),
+      ...(Array.isArray(exercise.difficultyVariants) && exercise.difficultyVariants.length
+        ? [{ title: "Variantes", lines: exercise.difficultyVariants.map(v => `${v.label || `Version ${v.version}`} : ${v.description}`) }] : []),
+      ...(adaptation.length ? [{ title: "Adaptation à ton profil", lines: adaptation }] : []),
+      ...(!context.target && exercise.defaultValue && exercise.unit
+        ? [{ title: "Objectif proposé dans la bibliothèque", text: `${exercise.defaultValue} ${exercise.unit}` }] : []),
+      ...(exercise.hasTimer ? [{ text: "Le timer permet de suivre la durée." }] : []),
+      ...(exercise.hasDistance ? [{ text: "Tu peux aussi noter la distance en kilomètres." }] : []),
+      ...(!guide.reference && exercise.description ? [{ title: "Consigne de référence", text: exercise.description, collapsed: true }] : [])
+    ];
+    window.FitnessRpgRender?.showModal?.({
+      icon: "📜", title: exercise.title || "Exercice", sections, okText: "Compris"
+    });
+    return;
+  }
 
   const message = [
     exercise.description || exercise.shortDescription || "Aucune description détaillée pour cet exercice.",
@@ -2574,7 +2614,7 @@ window.FitnessRpgExercises.handleDocumentClick = function handleDocumentClick(ev
   // ============================================================
 
   const imageButton = target.closest(
-    ".exercise-image-button, .v3-exercise-image-button, .v3-program-exercise-image"
+    ".exercise-image-button, .v3-exercise-image-button, .v3-program-exercise-image, .exercise-guide-button"
   );
 
   if (imageButton) {
@@ -2583,7 +2623,7 @@ window.FitnessRpgExercises.handleDocumentClick = function handleDocumentClick(ev
     const exerciseId = imageButton.dataset.exerciseId;
 
     if (exerciseId) {
-      window.FitnessRpgExercises.openExerciseDetails(exerciseId);
+      window.FitnessRpgExercises.openExerciseDetails(exerciseId, { target: imageButton.dataset.guideTarget, unit: imageButton.dataset.guideUnit, cue: imageButton.dataset.guideCue });
     }
 
     return;

@@ -116,7 +116,21 @@ window.FitnessRpgRender.showModal = function showModal(options = {}) {
   if (title) title.textContent = modalTitle;
 
   if (message) {
-    if (Array.isArray(modalMessage)) {
+    if (message.style) message.style.textAlign = Array.isArray(options.sections) ? "left" : "";
+    if (Array.isArray(options.sections)) {
+      const escape = window.FitnessRpgRender.escapeHtml;
+      message.innerHTML = options.sections.map(section => {
+        const heading = section.title ? `<strong>${escape(section.title)}</strong>` : "";
+        const content = [
+          section.text ? `<p>${escape(section.text)}</p>` : "",
+          Array.isArray(section.steps) ? `<ol>${section.steps.map(step => `<li>${escape(step)}</li>`).join("")}</ol>` : "",
+          Array.isArray(section.lines) ? section.lines.map(line => `<p>${escape(line)}</p>`).join("") : ""
+        ].join("");
+        return section.collapsed
+          ? `<details><summary>${heading}</summary>${content}</details>`
+          : `<section>${heading}${content}</section>`;
+      }).join("");
+    } else if (Array.isArray(modalMessage)) {
       message.innerHTML = modalMessage
         .map((line) => `<p>${window.FitnessRpgRender.escapeHtml(line)}</p>`)
         .join("");
@@ -142,7 +156,15 @@ window.FitnessRpgRender.showModal = function showModal(options = {}) {
   const okButton = overlay.querySelector("#rpgModalOkButton");
 
   if (okButton) {
-    okButton.focus();
+    if (Array.isArray(options.sections) && title?.focus) {
+      // La fiche longue s'ouvre en haut, sans faire défiler jusqu'au bouton final.
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      const card = overlay.querySelector(".rpg-modal-card");
+      if (card) card.scrollTop = 0;
+    } else {
+      okButton.focus();
+    }
 
     okButton.onclick = () => {
       window.FitnessRpgRender.closeModal();

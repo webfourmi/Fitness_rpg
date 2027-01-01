@@ -1279,7 +1279,7 @@ window.FitnessRpgNavigation.handleExerciseClick = function handleExerciseClick(e
 
   // Image d’exercice : fiche détail
   const exerciseImageButton = target.closest(
-    ".exercise-image-button, .v3-exercise-image-button, .v3-program-exercise-image"
+    ".exercise-image-button, .v3-exercise-image-button, .v3-program-exercise-image, .exercise-guide-button"
   );
 
   if (exerciseImageButton) {
@@ -1289,7 +1289,7 @@ window.FitnessRpgNavigation.handleExerciseClick = function handleExerciseClick(e
 
     if (exerciseId) {
       if (window.FitnessRpgExercises?.openExerciseDetails) {
-        window.FitnessRpgExercises.openExerciseDetails(exerciseId);
+        window.FitnessRpgExercises.openExerciseDetails(exerciseId, { target: exerciseImageButton.dataset.guideTarget, unit: exerciseImageButton.dataset.guideUnit, cue: exerciseImageButton.dataset.guideCue });
       } else {
         window.FitnessRpgExercises?.openExerciseImage?.(exerciseId);
       }
