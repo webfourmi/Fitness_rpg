@@ -90,6 +90,9 @@
   const floorMove = id => Catalogue.getMetadata(id)?.supports?.includes("floor") ||
     ["pushups", "incline_pushups"].includes(id);
 
+  // A total explicitly split equally between both sides must stay even.
+  const equalSides = item => /deux parts égales/i.test(item.cue || "");
+
   function dose(item, factor) {
     const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
     if (!rate || !Number.isFinite(Number(item.amount)) || item.amount <= 0) return null;
@@ -97,8 +100,12 @@
     const hold = /plank|^core$|hollow/.test(item.exerciseId);
     const cap = rate === 4 ? 30 : hold ? 60 / rate
       : family === "cardio" ? 20 * 60 / rate : 120 / rate;
-    const value = Math.min(cap, item.amount * factor);
-    const amount = rate === 4 ? Math.floor(value) : Math.floor(value * 10) / 10;
+    // Do not truncate a dose already prescribed by the source program just
+    // because it exceeds the generic ceiling; the ceiling still limits increases.
+    const ceiling = rate === 4 ? Math.max(cap, Number(item.amount)) : cap;
+    const value = Math.min(ceiling, item.amount * factor);
+    const step = rate === 4 ? (equalSides(item) ? 2 : 1) : 0.1;
+    const amount = Math.round(Math.floor(value / step + 1e-8) * step * 10) / 10;
     return amount >= (rate === 60 ? 0.1 : 1) ? { ...item, amount } : null;
   }
 
@@ -190,10 +197,10 @@
         }
       }
       const rate = window.FitnessRpgWeightPlanning.secondsPerUnit(item.unit);
-      const extra = rate === 4 ? item.amount >= 10 ? 1 : 0 :
+      const extra = rate === 4 ? (item.amount >= (equalSides(item) ? 20 : 10) ? (equalSides(item) ? 2 : 1) : 0) :
         Math.floor(Math.min(item.amount * 0.1, 5 / rate) * 10) / 10;
       if (!extra) continue;
-      const proposed = dose({ ...item, amount: item.amount + extra }, 1);
+      const proposed = dose(item, (item.amount + extra) / item.amount);
       if (!proposed || proposed.amount <= item.amount) continue;
       const next = items.map((move, position) => position === index ? proposed : move);
       if (estimate(next) > minutes) continue;
@@ -275,7 +282,8 @@
     const main = pieces.filter(item => !protectedPhase(item));
     const sourceWork = prepared.filter(working).reduce((sum, item) => sum + seconds(item), 0);
     const cycleIds = [...new Set(main.map(item => item.phase?.match(/Cycle (\d+)/)?.[1]).filter(Boolean))];
-    if (!light && !boss && !optional && cycleIds.length && estimate(pieces) < minutes * 0.8) {
+    if (!light && !boss && !optional && ["dynamic", "demanding"].includes(pref.intensity)
+      && cycleIds.length && estimate(pieces) < minutes * 0.8) {
       const lastCycle = cycleIds.at(-1);
       const extra = main.filter(item => item.phase?.match(/Cycle (\d+)/)?.[1] === lastCycle)
         .map(item => ({ ...item, phase: item.phase.replace(/Cycle \d+/, `Cycle ${Number(lastCycle) + 1}`) }));

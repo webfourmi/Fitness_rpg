@@ -1006,3 +1006,71 @@ test("chaque programme conserve les validations manuelles et propose la suite ou
   }
   assert.equal(count,config.programs.length);
 });
+
+test("tous les programmes partagent les mêmes créneaux, quotas et repos dans les deux modes", () => {
+  const {state, hero, programs, window}=boot();
+  const keys=state.getWeekKeys(); state.todayKey=()=>keys[0];
+  const config=window.FitnessRpgConfig;
+  const calendar=m=>plain({days:m.days,targets:m.targets,unplaced:m.unplaced,
+    boss:m.boss,nextVoluntary:m.nextVoluntary,optionalRemaining:m.optionalRemaining});
+  const scenarios=[
+    {n:3,o:2,days:["tue","wed","thu","sat","sun"]},
+    {n:2,o:1,days:["mon","thu","sat"]},
+    {n:3,o:2,days:["tue","thu"]},
+    {n:3,o:2,days:[]}
+  ];
+  for(const program of config.programs){
+    for(const {n,o,days} of scenarios){
+      state.updateSportProfile({level:config.getProgramTier(program),sessionsPerWeek:n,
+        personalization:{optionalCount:o},trainingProfile:{availableDays:days}});
+      state.getProfile().heroPlanning={goalId:state.getGoalId(),focus:"entretien",programId:program.id};
+      state.getProfile().heroPlanningRest={};
+      const a=programs.getPlanningCalendar({personalized:false});
+      const b=programs.getPlanningCalendar({personalized:true});
+      assert.deepEqual(calendar(a),calendar(b),program.id+"/"+days);
+      const capacity=days.length||7;
+      assert.equal(b.days.flatMap(d=>d.sessions).filter(s=>s.source==="active-program").length,Math.min(n,capacity),program.id);
+      assert.equal(b.days.flatMap(d=>d.sessions).filter(s=>s.source!=="active-program").length,Math.min(o,Math.max(0,capacity-n)),program.id);
+      for(const d of b.days) if(d.unavailable) assert.equal(d.sessions.length,0);
+      assert.equal(b.days.flatMap(d=>d.sessions).length+b.unplaced.length,b.essential.length+b.optional.length);
+      // A declared rest is also identical after an actual mode switch and reload.
+      state.getProfile().heroPlanningRest={[keys[1]]:true};
+      state.getProfile().planningMode="standard"; state.saveProfile(); state.loadProfile();
+      const standard=programs.getPlanningCalendar();
+      state.getProfile().planningMode="personalized"; state.saveProfile(); state.loadProfile();
+      const personal=programs.getPlanningCalendar();
+      assert.deepEqual(calendar(standard),calendar(personal),program.id);
+      assert.equal(personal.days[1].sessions.length,0);
+      assert.equal(personal.days[1].rest,true);
+    }
+  }
+});
+
+test("la prescription neutre du Phénix garde les répétitions de chaque séance et les doses bilatérales restent paires",()=>{
+  const {state,hero,programs,window}=boot();
+  const sport=state.updateSportProfile({level:"advanced",preferredDuration:90,
+    equipment:window.FitnessRpgSport.equipmentOptions.map(([id])=>id),
+    personalization:{physicalLevel:"advanced",intensity:"normal",useFavorites:false},
+    trainingProfile:{activity:"regular",recovery:"good"}});
+  assert.ok(hero.saveSettings("perte-poids",sport,{explicitProgram:"phenix-ardent"}));
+  hero.saveRecovery("ready");
+  const id="phenix-ardent";
+  const reps=workout=>plain(workout.exercises.filter(x=>x.unit==="répétitions").map(x=>[x.exerciseId,x.phase,x.amount]));
+  for(let week=1;week<=4;week++)for(let day=1;day<=3;day++){
+    const source=programs.getProgramDay(id,day,week),before=plain(source);
+    const neutral=hero.adaptWorkout(id,source,{weekNumber:week,sport});
+    assert.deepEqual(reps(neutral),reps(source),`${week}/${day}`);
+    const shorter=hero.adaptWorkout(id,source,{weekNumber:week,sport:{...sport,preferredDuration:50}});
+    assert.ok(shorter.exercises.length,`${week}/${day}`);
+    for(const x of shorter.exercises.filter(x=>x.unit==="répétitions"&&/deux parts égales/i.test(x.cue)))
+      assert.equal(x.amount%2,0,x.exerciseId);
+    assert.deepEqual(plain(source),before);
+  }
+});
+
+test("le calibrage temporel sans réduction ne tronque pas une répétition source supérieure au plafond générique",()=>{
+  const {p}=boot();
+  const source=[{exerciseId:"squats",amount:32,unit:"répétitions",phase:"Cycle 1"}];
+  assert.equal(p.fit(source,10)[0].amount,32);
+  assert.ok(p.fit(source,1.5)[0].amount<32);
+});

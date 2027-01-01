@@ -95,6 +95,7 @@ test('les 20 séances et 8 variantes gardent leurs références et des durées e
 test('planning et navigation distinguent les deux compléments de la semaine du boss', () => {
   const { state, programs, navigation } = boot();
   const keys = state.getWeekKeys();
+  state.todayKey = () => keys[0];
   for (const dayNumber of [1, 2, 3]) state.addTrainingEntry({
     type: 'program', programId: id, weekNumber: 1, dayNumber, date: keys[(dayNumber - 1) * 2]
   });
