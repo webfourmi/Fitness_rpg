@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
       - name: Prepare source
@@ -22,7 +22,7 @@ jobs:
           mkdir -p v61b-source
           cp app-exercises.js v61b-source/app-exercises.js
       - name: Upload source
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Fitness_RPG_V61B_source_exercices
           path: v61b-source/app-exercises.js
