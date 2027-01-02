@@ -34,7 +34,7 @@ try {
   const changed = git(["diff", "--name-only", base, "HEAD"]).split("\n").filter(Boolean);
   const requiresVersion = changed.filter((filename) => (
     !/^(?:docs\/|tests\/|scripts\/|\.github\/)/.test(filename)
-    && !["README.md", "AGENTS.md"].includes(filename)
+    && !["README.md", "AGENTS.md", ".gitignore"].includes(filename)
   ));
   if (!requiresVersion.length) {
     console.log("Aucun fichier de l'application modifié, incrément inutile.");
